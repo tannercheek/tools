@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Split · component check</title>
+<!-- Throwaway check page for step 1.7, extended in 13.2 (starts with _ so
+     the dashboard skips it). Shows every shared component; theme and accent
+     here only set the <html> attributes, they don't save anything. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+  import { ACCENTS, EFFORT_VALUES } from './js/model.js';
+  import { formatTime, parseTime, formatWeight } from './js/units.js';
+  import { PATHS } from './js/ui/icons.js';
+  import {
+    h, icon, button, iconButton, field, stepper, QUICK_STEPS, quickOption, effortPicker,
+    segmented, switchControl, switchRow, chip, chipRow, tag,
+    card, list, listRow, sectionLabel, emptyState, confirmSheet, screenHeader,
+  } from './js/ui/components.js';
+
+  const root = document.documentElement;
+  const app = document.getElementById('app');
+  const section = (label, ...kids) => h('section', { class: 'section' }, sectionLabel(label), ...kids);
+  const rowOf = (...kids) => h('div', { style: 'display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center' }, kids);
+
+  let theme = 'system';
+  let equipment = new Set(['barbell']);
+  let muscle = 'all';
+
+  function setTheme(t) {
+    theme = t;
+    if (t === 'system') delete root.dataset.theme; else root.dataset.theme = t;
+    render();
+  }
+
+  function setAccent(a) { root.dataset.accent = a; render(); }
+
+  const result = h('p', { class: 'empty__line', 'aria-live': 'polite' }, 'Result: –');
+
+  async function ask(opts) {
+    const ok = await confirmSheet(opts);
+    result.textContent = `Result: ${ok ? 'confirmed' : 'cancelled'}`;
+  }
+
+  function render() {
+    const accent = root.dataset.accent ?? 'lime';
+    app.replaceChildren(h('main', { class: 'screen' },
+      screenHeader({ title: 'Components', kicker: 'Step 13.2 check',
+        action: iconButton({ icon: 'settings', label: 'Settings', variant: 'filled' }) }),
+
+      section('Theme',
+        chipRow(['system', 'light', 'dark'].map((t) =>
+          chip({ label: t[0].toUpperCase() + t.slice(1), selected: theme === t, onClick: () => setTheme(t) })), { label: 'Theme' }),
+        chipRow(ACCENTS.map((a) => chip({ label: a, selected: accent === a, onClick: () => setAccent(a) })), { label: 'Accent' })),
+
+      section('Buttons',
+        button({ label: 'Log', variant: 'primary', icon: 'check', block: true, size: 'lg' }),
+        button({ label: 'Start', variant: 'strong', block: true }),
+        rowOf(
+          button({ label: 'Finish', variant: 'secondary', size: 'sm' }),
+          button({ label: 'Add set', variant: 'quiet', icon: 'plus' }),
+          button({ label: 'Disabled', variant: 'secondary', size: 'sm', disabled: true, onClick: () => { result.textContent = 'Result: disabled button fired (bug)'; } })),
+        button({ label: 'Start empty workout', variant: 'outline', block: true }),
+        button({ label: 'Discard workout', variant: 'danger', size: 'sm' }),
+        rowOf(
+          iconButton({ icon: 'chevron-left', label: 'Back', variant: 'filled' }),
+          iconButton({ icon: 'ellipsis', label: 'Set options', variant: 'filled', size: 'lg' }),
+          iconButton({ icon: 'chevron-left', label: 'Earlier', variant: 'filled', size: 'sm', disabled: true }),
+          iconButton({ icon: 'chevron-right', label: 'Later', variant: 'filled', size: 'sm' }),
+          iconButton({ icon: 'x', label: 'Close' }),
+          iconButton({ icon: 'plus', label: 'New routine', variant: 'primary', size: 'lg' })),
+        card({ dense: true },
+          h('p', { class: 'label' }, 'Inside a card'),
+          rowOf(
+            button({ label: 'Add set', variant: 'quiet', icon: 'plus' }),
+            button({ label: 'Previous', variant: 'secondary', size: 'sm' }),
+            iconButton({ icon: 'ellipsis', label: 'More', variant: 'filled' })))),
+
+      section('Segmented and switches',
+        segmented({ label: 'View', visibleLabel: false, value: 'muscles',
+          options: [{ value: 'muscles', label: 'Muscles' }, { value: 'lifts', label: 'Lifts' }, { value: 'cardio', label: 'Cardio' }] }),
+        h('div', { class: 'section-label' }, h('span', { class: 'label', id: 'kit-range' }, 'Sets per week'),
+          segmented({ size: 'sm', labelledBy: 'kit-range', value: 'week',
+            options: [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'all', label: 'All' }] })),
+        switchRow({ label: 'Keep screen awake', checked: true }),
+        rowOf(switchControl({ label: 'Off example' }), switchControl({ label: 'On example', checked: true }))),
+
+      section('Effort picker and options',
+        effortPicker({ scale: 'rir', values: EFFORT_VALUES.rir, selected: 2 }),
+        effortPicker({ scale: 'rpe', values: EFFORT_VALUES.rpe, selected: 8, format: String, center: 8.5 }),
+        h('div', { class: 'quick-chips' },
+          quickOption({ label: 'Default (2:00)', selected: true }),
+          quickOption({ label: 'Off' }))),
+
+      section('Inputs',
+        field({ label: 'Name (on the page)', placeholder: 'Workout name' }),
+        card({ dense: true },
+          field({ label: 'Name (in a card or sheet)', placeholder: 'Exercise name' }),
+          field({ label: 'Weight', numeric: true }))),
+
+      section('Steppers',
+        stepper({ label: 'Weight', name: 'weight', value: 102.5, unit: 'lb', step: 5, quick: QUICK_STEPS.lb, format: (v) => formatWeight(v, 'lb') }),
+        stepper({ label: 'Reps', name: 'reps', value: 5, step: 1, min: 1, inputmode: 'numeric' }),
+        stepper({ label: 'Time', name: 'time', value: 45, step: 15, quick: QUICK_STEPS.time, format: formatTime, parse: parseTime }),
+        stepper({ label: 'Start weight (blank)', name: 'start weight', value: null, unit: 'kg', step: 2.5, quick: QUICK_STEPS.kg, format: (v) => formatWeight(v, 'kg') })),
+
+      section('Chips',
+        chipRow(['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Bodyweight', 'Kettlebell', 'Band', 'Other'].map((name) => {
+          const id = name.toLowerCase();
+          return chip({ label: name, multi: true, selected: equipment.has(id),
+            onClick: () => { equipment.has(id) ? equipment.delete(id) : equipment.add(id); render(); } });
+        }), { label: 'Equipment' }),
+        chipRow([['all', 'All', 86], ['chest', 'Chest', 14], ['lats', 'Lats', 9], ['quadriceps', 'Quadriceps', 12], ['shoulders', 'Shoulders', 11]].map(([id, name, n]) =>
+          chip({ label: name, count: n, selected: muscle === id, onClick: () => { muscle = id; render(); } })), { label: 'Muscle' })),
+
+      section('Tags',
+        rowOf(tag({ text: 'Superset' }), tag({ text: '45 min', num: true }), tag({ text: 'Done', tone: 'done', icon: 'check' }), tag({ text: 'PR', tone: 'pr' }), tag({ text: 'small', small: true }))),
+
+      section('Cards and lists',
+        h('div', { class: 'stack' },
+          card({},
+            h('p', { class: 'label' }, 'Greyskull'),
+            h('p', { style: 'font-size:var(--fs-section);font-weight:var(--weight-semibold)' }, 'Upper A'),
+            h('p', { class: 'row__sub' }, '6 exercises · last Sep 26'),
+            button({ label: 'Start', variant: 'strong', block: true })),
+          card({ current: true, dense: true }, h('p', { class: 'label' }, 'In progress'), h('p', {}, 'Current card border'))),
+        sectionLabel('November 2026', '9'),
+        list([
+          listRow({ icon: 'dumbbell', title: 'Upper A', sub: 'Fri, Nov 20 · 6 exercises', trailing: '52:10', href: '#' }),
+          listRow({ icon: 'dumbbell', title: 'A very long workout name that has to truncate on one line', sub: 'Wed, Nov 18 · 5 exercises', trailing: '1:02:09', href: '#' }),
+          listRow({ title: 'Button row, no icon', sub: 'Sub line', onClick: () => {} , chevron: true }),
+          listRow({ icon: 'hard-drive', title: 'Plain row (sync indicator)' }),
+        ])),
+
+      section('Empty state',
+        emptyState({ title: 'No active routines', line: 'Turn one on in Plan, or start an empty workout.', action: { label: 'Open Plan', href: '#' } }),
+        emptyState({ title: 'No sessions yet', line: 'Finished workouts show up here.' })),
+
+      section('Confirmation sheet',
+        button({ label: 'Discard workout', variant: 'danger', size: 'sm',
+          onClick: () => ask({ title: 'Discard this workout?', line: '16 logged sets will be lost.', confirm: 'Discard', cancel: 'Keep going' }) }),
+        button({ label: 'Finish', variant: 'secondary', size: 'sm',
+          onClick: () => ask({ title: 'Finish with 9 sets not done?', line: 'Sets not ticked are dropped.', confirm: 'Finish', cancel: 'Keep going', tone: 'primary' }) }),
+        result),
+
+      section('Icons',
+        rowOf(Object.keys(PATHS).map((name) => h('span', { title: name, style: 'color:var(--text-2);padding:var(--space-2)' }, icon(name, 'lg'))))),
+    ));
+  }
+
+  render();
+</script>
+</body>
+</html>

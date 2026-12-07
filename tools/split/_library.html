@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Split · library check</title>
+<!-- Throwaway check page for step 1.8 (starts with _ so the dashboard skips
+     it). Opens the Library sheet on the real store, the same data the app
+     uses, until Plan (1.10) and Session (1.12) open it themselves. Theme
+     chips here only set the <html> attribute; they don't save anything. -->
+<script>
+  (function () {
+    var s = {}; try { s = JSON.parse(localStorage.getItem('split-theme')) || {}; } catch (e) {}
+    var r = document.documentElement;
+    if (s.theme === 'light' || s.theme === 'dark') r.dataset.theme = s.theme;
+    if (s.accent) r.dataset.accent = s.accent;
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+  import { loadStore } from './js/store.js';
+  import { exerciseIndex, equipmentLabel } from './js/library.js';
+  import { h, button, chip, chipRow, list, listRow, sectionLabel, screenHeader } from './js/ui/components.js';
+  import { openLibrary, loadBuiltIn } from './js/ui/library-sheet.js';
+
+  const root = document.documentElement;
+  const app = document.getElementById('app');
+  const store = await loadStore();
+  const builtIn = await loadBuiltIn();
+  window.split = store;
+
+  let theme = root.dataset.theme ?? 'system';
+  let picked = [];
+
+  function setTheme(t) {
+    theme = t;
+    if (t === 'system') delete root.dataset.theme; else root.dataset.theme = t;
+    render();
+  }
+
+  async function pick() {
+    picked = await openLibrary({ store });
+    render();
+    app.querySelector('[data-focus-key="open"]')?.focus();
+  }
+
+  function render() {
+    const { settings, customExercises } = store.state.config;
+    const index = exerciseIndex(builtIn, customExercises);
+    const section = (label, trailing, ...kids) => h('section', { class: 'section' }, sectionLabel(label, trailing), ...kids);
+    app.replaceChildren(h('main', { class: 'screen' },
+      screenHeader({ title: 'Library', kicker: 'Step 1.8 check' }),
+
+      section('Theme', null,
+        chipRow(['system', 'light', 'dark'].map((t) =>
+          chip({ label: t[0].toUpperCase() + t.slice(1), selected: theme === t, onClick: () => setTheme(t) })), { label: 'Theme' })),
+
+      section('Pick', null,
+        button({ label: 'Open library', variant: 'primary', block: true, icon: 'plus', onClick: pick, focusKey: 'open' }),
+        picked.length > 0
+          ? list(picked.map((id, i) => listRow({ title: index.get(id)?.name ?? id, sub: id, trailing: String(i + 1) })), { label: 'Picked' })
+          : h('p', { class: 'empty__line' }, 'Nothing picked yet.')),
+
+      section('Remembered equipment', String(settings.equipment.length),
+        h('p', { class: 'empty__line' }, settings.equipment.length ? settings.equipment.map(equipmentLabel).join(' · ') : 'Any')),
+
+      section('Custom exercises', String(customExercises.length),
+        customExercises.length > 0
+          ? list(customExercises.map((e) => listRow({
+            title: e.name,
+            sub: [e.id, e.kind, e.equipment ?? 'no equipment', e.muscles.primary.join(', ')].join(' · '),
+            trailing: e.hidden ? 'hidden' : '',
+          })))
+          : h('p', { class: 'empty__line' }, 'None yet.')),
+
+      section('Storage', null, h('p', { class: 'empty__line' }, `${store.statusLabel} (${store.backend})`)),
+    ));
+  }
+
+  store.onChange(render);
+  store.onStatus(render);
+  render();
+</script>
+</body>
+</html>

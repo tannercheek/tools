@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Split</title>
+<meta name="description" content="Hybrid workout tracker">
+<meta name="icon" content="folder">  <!-- switch to "dumbbell" once added to ICONS (Lucide) -->
+<meta name="tags" content="fitness, health">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Split">
+<script>
+  // Theme and accent before first paint (DESIGN §2.1). store.js keeps this
+  // copy of the settings in localStorage.
+  (function () {
+    var s = {}; try { s = JSON.parse(localStorage.getItem('split-theme')) || {}; } catch (e) {}
+    var r = document.documentElement;
+    if (s.theme === 'light' || s.theme === 'dark') r.dataset.theme = s.theme;
+    if (s.accent) r.dataset.accent = s.accent;
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div id="app"></div>
+</body>
+</html>

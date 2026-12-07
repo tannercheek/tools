@@ -1,0 +1,609 @@
+/* ==========================================================================
+   Split — design tokens
+   Every design value lives here. Components use tokens, never raw values.
+
+   Theme   : light values are the base. Dark values override them when the
+             OS prefers dark (unless <html data-theme="light">) or when
+             <html data-theme="dark"> is set. Theme setting "System" = no
+             data-theme attribute.
+   Accent  : <html data-accent="lime|orange|blue|white|pink|violet|aqua|sand">.
+             No attribute = lime.
+   Motion  : prefers-reduced-motion collapses movement tokens at the bottom.
+   Order   : 1 theme-independent  2 accents  3 light (base)  4 dark
+             5 responsive  6 reduced motion
+   ========================================================================== */
+
+
+/* --------------------------------------------------------------------------
+   1. Theme-independent tokens
+   -------------------------------------------------------------------------- */
+:root {
+  /* ---- Fonts -------------------------------------------------------- */
+  --font-ui: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Values: Geist too, always with tabular-nums so digits line up [13]. */
+  --font-num: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* ---- Type scale: words (Geist) ------------------------------------ */
+  --fs-micro: 11px;        /* tab bar labels                             */
+  --fs-label: 12px;        /* tags, counts                               */
+  --fs-caption: 13px;      /* sub lines, why line, input labels, units   */
+  --fs-body-sm: 14px;      /* chips, secondary copy, empty-state line    */
+  --fs-body: 16px;         /* default text, buttons, inputs (never < 16 in inputs: iOS zooms) */
+  --fs-button-lg: 17px;    /* the dock's Log button                      */
+  --fs-title: 19px;        /* card titles                                */
+  --fs-sheet-title: 22px;  /* sheet titles [13]                          */
+  --fs-section: 20px;      /* in-page section headings ("Recent")        */
+  --fs-screen: 34px;       /* screen titles ("Train", "History")         */
+
+  /* ---- Type scale: numbers (Geist, tabular) ------------------------- */
+  --fs-num-xs: 12px;       /* A1/A2 badges, numeric tags                 */
+  --fs-num-sm: 15px;       /* trailing values in list rows, set chips    */
+  --fs-num-row: 18px;      /* logged set rows                            */
+  --fs-num-row-current: 20px; /* the current set row                     */
+  --fs-num-row-upcoming: 17px;
+  --fs-num-md: 24px;       /* elapsed time, collapsed-exercise weight    */
+  --fs-num-lg: 34px;       /* exercise target hero, stepper value        */
+  --fs-num-xl: 52px;       /* lift-card e1RM, summary hero               */
+  --fs-num-display: 72px;  /* rest countdown, hold timer                 */
+
+  /* ---- Units beside numbers (--text-3) ------------------------------ */
+  --fs-unit-sm: 13px;      /* beside --fs-num-md                         */
+  --fs-unit: 15px;         /* beside --fs-num-lg                         */
+  --fs-unit-lg: 16px;      /* beside --fs-num-xl                         */
+  --unit-gap: 4px;         /* number ↔ unit                             */
+
+  /* ---- Tracking ------------------------------------------------------ */
+  --tracking-label: 0;        /* labels: sentence case, untracked [13]   */
+  --tracking-column: 0;       /* set-table column headers                */
+  --tracking-tag: 0;          /* PR tag                                  */
+  --tracking-title: -0.01em;  /* 19px titles                             */
+  --tracking-section: -0.02em;
+  --tracking-screen: -0.03em;
+  --tracking-num: -0.01em;    /* numbers ≤ 24px                          */
+  --tracking-num-lg: -0.03em; /* numbers ≥ 34px                          */
+
+  /* ---- Line height --------------------------------------------------- */
+  --lh-none: 1;
+  --lh-tight: 1.1;
+  --lh-snug: 1.25;
+  --lh-body: 1.4;
+  --lh-prose: 1.5;
+
+  /* ---- Space (4px grid) --------------------------------------------- */
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ---- Layout -------------------------------------------------------- */
+  --page-x: 20px;            /* screen side padding                      */
+  --page-x-dense: 16px;      /* Session, Library sheet                   */
+  --page-top: 16px;          /* below the safe-area inset                */
+  --app-max-w: 480px;        /* centre column on wide screens            */
+  --stack-gap: 12px;         /* between cards in a list                  */
+  --section-gap: 32px;       /* between labelled sections                */
+  --card-pad: 20px;
+  --card-pad-dense: 16px;    /* session exercise cards, list rows        */
+  --card-gap: 16px;          /* inside a card                            */
+  --rail-card-w: 80%;        /* card in a sideways row; next one peeks   */
+  --row-pad-y: 14px;         /* grouped list rows: padding and gap       */
+  --list-row-h: 56px;        /* grouped list rows: minimum height [13]   */
+  --gap-hair: 2px;           /* list-row title ↔ sub line                */
+  --empty-pad-y: 28px;       /* empty-state card, top and bottom         */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --dock-pad-bottom: max(16px, calc(var(--safe-bottom) + 8px));
+
+  /* ---- Radii --------------------------------------------------------- */
+  --radius-tag: 6px;
+  --radius-check: 10px;      /* status boxes and set chips               */
+  --radius-input: 14px;      /* inputs, quick-adjust chips, icon tiles   */
+  --radius-row: 16px;        /* set rows, stepper buttons                */
+  --radius-tile: 24px;       /* settings tiles and switch rows (= card) [13] */
+  --radius-card: 24px;
+  --radius-bar: 28px;        /* floating tab bar                         */
+  --radius-sheet: 32px;      /* bottom-sheet top corners                 */
+  --radius-pill: 999px;
+
+  /* ---- Sizes --------------------------------------------------------- */
+  --tap-min: 44px;           /* targets in a session                     */
+  --tap-min-calm: 36px;      /* targets everywhere else                  */
+  --control-h: 52px;         /* buttons, inputs, steppers                */
+  --control-h-sm: 44px;      /* header pills, quick chips, segments      */
+  --control-h-lg: 56px;      /* dock buttons                             */
+  --btn-pad-x: 28px;         /* button side padding                      */
+  --btn-pad-x-sm: 18px;      /* button side padding at 44px tall         */
+  --sheet-max-h: 92dvh;      /* bottom sheets                            */
+  --chip-h: 36px;            /* chip visual; hit area stays --tap-min    */
+  --tag-h: 24px;
+  --tag-h-sm: 22px;
+  --icon-btn: 44px;
+  --icon-btn-lg: 52px;
+  --icon-btn-sm: 32px;       /* small icon button visual; hit area 44px  */
+  --icon-tile: 40px;
+  --check-box: 32px;         /* status box drawn inside a 44px button    */
+  --swatch: 44px;
+  --swatch-ring: 2px;        /* selected accent swatch: ring width       */
+  --swatch-ring-offset: 3px; /*   … and its gap from the swatch          */
+  --switch-w: 52px;
+  --switch-h: 32px;
+  --switch-thumb: 26px;
+  --grabber-w: 36px;
+  --grabber-h: 4px;
+  --tabbar-h: 72px;
+  --tabbar-inset: 12px;
+  --tab-min-w: 64px;
+  --progress-h: 6px;         /* session segments                         */
+  --progress-h-lg: 8px;      /* card progress bar                        */
+  --progress-gap: 3px;
+  --bars-h: 48px;            /* mini history bars on lift cards          */
+  --bars-gap: 6px;
+  --bar-radius: 4px;
+  --chart-h: 180px;          /* e1RM line chart on exercise detail       */
+  --figure-w-sm: 96px;       /* small figure: front and back, each       */
+  --figure-w-xs: 64px;       /* planning strip's figure: each view       */
+  --figure-w-2xs: 44px;      /* last workout's thumbnail: each view      */
+  --legend-swatch: 12px;     /* muscle map and calendar legend shapes    */
+
+  /* ---- Icons (Lucide) ----------------------------------------------- */
+  --icon-xs: 14px;
+  --icon-sm: 16px;
+  --icon-md: 18px;
+  --icon: 20px;
+  --icon-lg: 24px;
+  --icon-stroke: 2;
+
+  /* ---- Lines --------------------------------------------------------- */
+  --hairline: 1px;
+  --outline-w: 1.5px;        /* empty check box                          */
+  --ring-current: 1.5px;     /* current set row                          */
+  --ring-check-current: 2px; /* current set's empty check box            */
+  --focus-w: 2px;
+  --focus-offset: 2px;
+  --input-focus-w: 1.5px;
+  --edge-w: 1px;             /* glass edge on round and floating controls [13] */
+  --mask-solid: #000;        /* mask layers only: never painted, only its alpha counts */
+
+  /* ---- Set rows ------------------------------------------------------ */
+  --row-h: 52px;
+  --row-h-current: 56px;
+  --row-h-upcoming: 48px;
+  --row-pad-left: 10px;
+  --row-gap: 6px;            /* between rows                             */
+  --col-gap: 8px;            /* between cells                            */
+  --col-set: 28px;
+  --col-effort: 44px;
+  --col-action: 44px;
+  --cols-weighted:        var(--col-set) minmax(0, 1fr) minmax(0, 1fr) var(--col-effort) var(--col-action);
+  --cols-weighted-plain:  var(--col-set) minmax(0, 1fr) minmax(0, 1fr) var(--col-action);
+  --cols-bodyweight:      var(--col-set) minmax(0, 1fr) minmax(0, 1fr) var(--col-effort) var(--col-action);
+  --cols-bodyweight-plain: var(--col-set) minmax(0, 1fr) minmax(0, 1fr) var(--col-action);
+  --cols-timed:           var(--col-set) minmax(0, 1fr) minmax(0, 1fr) var(--col-action);
+  --cols-timed-plain:     var(--col-set) minmax(0, 1fr) var(--col-action);
+  --cols-timed-effort:    var(--col-set) minmax(0, 1fr) minmax(0, 1fr) var(--col-effort) var(--col-action);
+  --cols-timed-effort-plain: var(--col-set) minmax(0, 1fr) var(--col-effort) var(--col-action);
+  --cols-cardio:          var(--col-set) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) var(--col-action);
+
+  /* ---- Layers -------------------------------------------------------- */
+  --z-header: 10;
+  --z-dock: 20;
+  --z-tabbar: 30;
+  --z-scrim: 40;
+  --z-sheet: 50;
+
+  /* ---- Motion -------------------------------------------------------- */
+  --dur-instant: 80ms;       /* press feedback                           */
+  --dur-fast: 140ms;         /* toggles, chips, segment thumb            */
+  --dur-base: 220ms;         /* expand / collapse, fades                 */
+  --dur-move: 320ms;         /* sheets sliding                           */
+  --dur-fade: 160ms;         /* kept under reduced motion                */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --press-scale: 0.97;
+  --move-sheet: 100%;        /* sheet enters from translateY(this)       */
+  --move-sm: 8px;            /* small enter nudge                        */
+  --disabled-opacity: 0.4;
+
+  /* ---- Component tokens (theme-agnostic: they point at semantic tokens) */
+  /* [13] Primary is white (dark) or near-black (light): the accent marks
+     state, not actions. Primary and Strong now look the same. */
+  --button-primary-bg: var(--strong);
+  --button-primary-fg: var(--on-strong);
+  --button-strong-bg: var(--strong);
+  --button-strong-fg: var(--on-strong);
+  --button-secondary-bg: var(--fill-secondary);
+  --button-secondary-fg: var(--text);
+  --button-outline-border: var(--line-2);
+  --button-quiet-bg: var(--fill-secondary);
+  --button-quiet-fg: var(--text-2);
+  --button-danger-bg: var(--danger-tint);
+  --button-danger-fg: var(--danger);
+
+  --input-bg: var(--surface);        /* on the page                      */
+  --input-bg-inset: var(--raised);   /* inside a sheet or card           */
+
+  /* Grouped lists and tiles inside a sheet step down to --raised, like
+     fields [13]; a pressed row steps down once more. */
+  --list-bg-inset: var(--raised);
+  --row-press-bg: var(--raised);
+  --row-press-bg-inset: var(--raised-2);
+  --input-border: transparent;       /* the border shows on focus only   */
+  --input-border-focus: var(--accent-ink);
+  --input-fg: var(--text);
+  --input-placeholder: var(--text-3);
+  --input-label: var(--text-2);
+
+  --card-bg: var(--surface);
+  --card-border: var(--line-1);
+  --card-border-current: var(--line-2);
+  --card-empty-bg: var(--surface);   /* empty states: no edge, no dashes [13] */
+
+  --chip-bg: var(--fill-secondary);
+  --chip-border: transparent;
+  --chip-fg: var(--text);
+  --chip-selected-bg: var(--strong);
+  --chip-selected-fg: var(--on-strong);
+  --chip-count-fg: var(--text-2);
+  --chip-count-selected-fg: color-mix(in srgb, var(--chip-selected-fg) 70%, transparent);
+
+  --tag-neutral-bg: var(--fill-secondary);
+  --tag-neutral-fg: var(--text-2);
+  --tag-pr-bg: var(--accent);
+  --tag-pr-fg: var(--on-accent);
+
+  --seg-text: var(--text-2);
+  --seg-text-active: var(--text);
+
+  --pick-bg: var(--fill-secondary);  /* effort picker track             */
+  --pick-border: transparent;
+  --pick-fg: var(--text-2);
+  --pick-selected-bg: var(--strong);
+  --pick-selected-fg: var(--on-strong);
+
+  --switch-off-track: var(--raised-2);
+  --switch-off-thumb: var(--text-3);
+  --switch-on-track: var(--accent-ink);
+
+  --stepper-bg: var(--raised);
+  --stepper-border: transparent;
+  --stepper-button-bg: var(--glass-fill); /* round, with the glass edge */
+  --quick-chip-bg: var(--fill-secondary);
+  --quick-chip-fg: var(--text);
+
+  --row-bg-logged: var(--raised);
+  --row-border-upcoming: var(--line-2);
+  --row-ring-current: var(--accent-ink);
+  --row-fg-upcoming: var(--text-3);
+  --check-empty: var(--text-4);
+
+  --state-done: var(--ok);
+  --state-done-bg: var(--ok-tint);
+  --state-missed: var(--danger);
+  --state-missed-bg: var(--danger-tint);
+  --state-skipped: var(--warn);
+  --state-skipped-bg: var(--warn-tint);
+
+  --delta-up: var(--ok);
+  --delta-hold: var(--text-2);
+  --delta-down: var(--warn);
+
+  --progress-track: var(--raised-2);
+  --progress-fill: var(--accent-ink);
+
+  --tabbar-bg: var(--surface);       /* solid; --tabbar-glass when frosted */
+  --tab-active: var(--text);
+  --tab-inactive: var(--text-2);
+  --tab-capsule: var(--raised-2);    /* behind the active tab [13]      */
+  --tab-active-icon: var(--accent-ink);
+
+  --sheet-bg: var(--surface);
+  --sheet-grabber: var(--raised-2);
+  --dock-bg: var(--bg);
+  --dock-border: var(--line-1);
+  --header-bg: var(--bg);
+  --header-border: var(--line-1);
+
+  --focus-ring: var(--accent-ink);
+  --accent-tint: color-mix(in srgb, var(--accent-ink) 16%, transparent);
+
+  /* Charts (hand-written SVG) */
+  --chart-line: var(--accent-ink);
+  --chart-line-w: 2px;
+  --chart-point: var(--accent-ink);
+  --chart-point-r: 4px;
+  --chart-grid: var(--line-1);
+  --chart-axis: var(--text-3);
+  --chart-bar: var(--raised-2);
+  --chart-bar-pr: var(--accent-ink);
+
+  /* Muscle levels: 0 = untrained, 1–3 by zone or relative share */
+  --muscle-1: color-mix(in oklab, var(--accent-ink) 40%, var(--muscle-0));
+  --muscle-2: color-mix(in oklab, var(--accent-ink) 70%, var(--muscle-0));
+  --muscle-3: var(--accent-ink);
+  --muscle-gap: var(--surface);      /* stroke between muscle shapes   */
+  --muscle-gap-w: 1.5px;
+
+  /* Training calendar: change its look here. Sizes are a share of a day's
+     width, so the shapes scale with the grid and in the legend. Cardio's
+     colour, --calendar-cardio, differs by theme: it's in the light block
+     and both dark blocks, and its value for each accent is in section 2. */
+  --calendar-strength: var(--accent-ink);
+  --calendar-none: var(--raised-2);
+  --calendar-today: var(--text);
+  --calendar-gap: 3px;               /* between days                   */
+  --calendar-dot: 94%;               /* strength dot, across           */
+  --calendar-ring: 94%;              /* cardio ring, across (outside)  */
+  --calendar-ring-w: 14%;            /*   … and its line               */
+  --calendar-dot-both: 45%;          /* strength dot inside the ring   */
+  --calendar-dot-none: 32%;          /* no training                    */
+  --calendar-today-ring: 126%;       /* today, across (outside); wider
+                                        than a day, it uses the gap    */
+  --calendar-today-ring-w: 7%;       /*   … and its line               */
+}
+
+
+/* --------------------------------------------------------------------------
+   2. Accents — raw values per accent (theme picks which one to use)
+      fill  : buttons, PR tags, switch track (dark)
+      on    : text/icons on the fill
+      ink   : text and thin lines on the LIGHT theme (dark uses fill)
+      fill-light / on-light : only when the fill can't sit on light (white)
+      Each accent's calendar partner is in its own block below.
+   -------------------------------------------------------------------------- */
+:root,
+:root[data-accent="lime"]   { --acc-fill: #D4F75E; --acc-on: #0E0E0E; --acc-ink: #4D6600; }
+:root[data-accent="orange"] { --acc-fill: #FF8A4C; --acc-on: #0E0E0E; --acc-ink: #B84A0E; }
+:root[data-accent="blue"]   { --acc-fill: #7CB4FF; --acc-on: #0E0E0E; --acc-ink: #2160C4; }
+:root[data-accent="white"]  { --acc-fill: #F5F5F5; --acc-on: #0A0A0A; --acc-ink: #0A0A0A;
+                              --acc-fill-light: #0A0A0A; --acc-on-light: #FFFFFF; }
+:root[data-accent="pink"]   { --acc-fill: #FF8FC8; --acc-on: #0E0E0E; --acc-ink: #B0246C; }
+:root[data-accent="violet"] { --acc-fill: #B79CFF; --acc-on: #0E0E0E; --acc-ink: #6A44D4; }
+:root[data-accent="aqua"]   { --acc-fill: #5FD8EA; --acc-on: #0E0E0E; --acc-ink: #0B7686; }
+:root[data-accent="sand"]   { --acc-fill: #E3CFA4; --acc-on: #0E0E0E; --acc-ink: #76653F; }
+
+/* The training calendar's cardio colour: another accent's fill and ink,
+   copied from above, paired so it never matches the current accent. */
+:root,
+:root[data-accent="lime"]   { --acc-cardio-fill: #B79CFF; --acc-cardio-ink: #6A44D4; } /* violet */
+:root[data-accent="orange"] { --acc-cardio-fill: #7CB4FF; --acc-cardio-ink: #2160C4; } /* blue */
+:root[data-accent="blue"]   { --acc-cardio-fill: #FF8A4C; --acc-cardio-ink: #B84A0E; } /* orange */
+:root[data-accent="white"]  { --acc-cardio-fill: #7CB4FF; --acc-cardio-ink: #2160C4; } /* blue */
+:root[data-accent="pink"]   { --acc-cardio-fill: #5FD8EA; --acc-cardio-ink: #0B7686; } /* aqua */
+:root[data-accent="violet"] { --acc-cardio-fill: #D4F75E; --acc-cardio-ink: #4D6600; } /* lime */
+:root[data-accent="aqua"]   { --acc-cardio-fill: #FF8FC8; --acc-cardio-ink: #B0246C; } /* pink */
+:root[data-accent="sand"]   { --acc-cardio-fill: #7CB4FF; --acc-cardio-ink: #2160C4; } /* blue */
+
+/* Settings' accent swatches show every accent at once, whatever data-accent
+   is: each one's fill. White's depends on the theme (light block, both dark
+   blocks). */
+:root {
+  --swatch-lime: #D4F75E;
+  --swatch-orange: #FF8A4C;
+  --swatch-blue: #7CB4FF;
+  --swatch-pink: #FF8FC8;
+  --swatch-violet: #B79CFF;
+  --swatch-aqua: #5FD8EA;
+  --swatch-sand: #E3CFA4;
+}
+
+
+/* --------------------------------------------------------------------------
+   3. Light theme (base)
+   -------------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  /* Surfaces: cool neutral greys [13] */
+  --bg: #F2F2F7;
+  --surface: #FFFFFF;
+  --raised: #F2F2F5;          /* fills inside cards                      */
+  --raised-2: #E5E5EA;        /* tracks, bars, segment track             */
+  --raised-3: #C7C7CC;        /* latest (non-PR) history bar             */
+  --fill-secondary: #E5E5EA;  /* control fills: secondary and quiet buttons, chips, tracks */
+  --tabbar-glass: rgba(255, 255, 255, 0.86); /* --surface at 86% */
+  --scrim: rgba(0, 0, 0, 0.32);
+
+  /* Lines: translucent, so they sit right on any surface */
+  --line-1: rgba(0, 0, 0, 0.08);
+  --line-2: rgba(0, 0, 0, 0.13);
+
+  /* Text */
+  --text: #0A0A0A;
+  --text-2: #4A4A4F;
+  --text-3: #6C6C70;
+  --text-4: #8E8E93;          /* icons and empty boxes only, never text */
+  --text-hover: #000000;
+
+  /* Inverse fill ("strong") */
+  --strong: #0A0A0A;
+  --on-strong: #FFFFFF;
+
+  /* Status: coloured text on a tint of the same hue */
+  --ok: #1A7F37;
+  --ok-tint: rgba(52, 199, 89, 0.14);
+  --warn: #8A5A00;
+  --warn-tint: rgba(255, 204, 0, 0.22);
+  --danger: #C41E1E;
+  --danger-tint: rgba(255, 59, 48, 0.10);
+
+  /* Accent mapping */
+  --accent: var(--acc-fill-light, var(--acc-fill));
+  --on-accent: var(--acc-on-light, var(--acc-on));
+  --accent-ink: var(--acc-ink);
+  --calendar-cardio: var(--acc-cardio-ink);
+  --swatch-white: #0A0A0A;
+
+  /* Depth [13]: glass fill and edge on round and floating controls, and
+     the one shadow, for floating layers only (DESIGN rule 7). The edge is
+     lit from above: --edge-hi at the top fading to --edge-lo below. */
+  --glass-fill: rgba(120, 120, 128, 0.12);
+  --edge-hi: rgba(0, 0, 0, 0.06);
+  --edge-lo: rgba(0, 0, 0, 0.10);
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06);
+
+  /* Components whose mapping differs by theme */
+  --row-bg-current: var(--surface);
+  --seg-track: var(--fill-secondary);
+  --seg-border: transparent;
+  --seg-thumb: var(--surface);
+  --switch-on-thumb: #FFFFFF;
+  --chart-bar-latest: var(--raised-3);
+  --muscle-0: #E1E1E6;
+  --figure-base: #EDEDF0;      /* head, hands, joints                    */
+}
+
+
+/* --------------------------------------------------------------------------
+   4. Dark theme — the reference look. Two identical blocks: one follows
+      the OS, one forces dark. Keep them identical.
+   -------------------------------------------------------------------------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --bg: #000000;
+    --surface: #171717;
+    --raised: #222222;
+    --raised-2: #2C2C2C;
+    --raised-3: #3D3D3D;
+    --fill-secondary: rgba(255, 255, 255, 0.08);
+    --tabbar-glass: rgba(23, 23, 23, 0.86);
+    --scrim: rgba(0, 0, 0, 0.64);
+
+    --line-1: rgba(255, 255, 255, 0.08);
+    --line-2: rgba(255, 255, 255, 0.12);
+
+    --text: #FFFFFF;
+    --text-2: #A3A3A3;
+    --text-3: #8C8C8C;
+    --text-4: #6E6E6E;
+    --text-hover: #FFFFFF;
+
+    --strong: #FFFFFF;
+    --on-strong: #000000;
+
+    --ok: #30D158;
+    --ok-tint: rgba(48, 209, 88, 0.16);
+    --warn: #FFD60A;
+    --warn-tint: rgba(255, 214, 10, 0.14);
+    --danger: #FF453A;
+    --danger-tint: rgba(255, 69, 58, 0.14);
+
+    --accent: var(--acc-fill);
+    --on-accent: var(--acc-on);
+    --accent-ink: var(--acc-fill);
+    --calendar-cardio: var(--acc-cardio-fill);
+    --swatch-white: #F5F5F5;
+    --glass-fill: rgba(255, 255, 255, 0.08);
+    --edge-hi: rgba(255, 255, 255, 0.20);
+    --edge-lo: rgba(255, 255, 255, 0.04);
+    --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.30);
+
+    --row-bg-current: var(--raised);
+    --seg-track: var(--fill-secondary);
+    --seg-border: transparent;
+    --seg-thumb: rgba(255, 255, 255, 0.14); /* see-through, so it lifts off the track anywhere */
+    --switch-on-thumb: var(--on-accent);
+    --chart-bar-latest: var(--raised-3);
+    --muscle-0: #2C2C2C;
+    --figure-base: #222222;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #000000;
+  --surface: #171717;
+  --raised: #222222;
+  --raised-2: #2C2C2C;
+  --raised-3: #3D3D3D;
+  --fill-secondary: rgba(255, 255, 255, 0.08);
+  --tabbar-glass: rgba(23, 23, 23, 0.86);
+  --scrim: rgba(0, 0, 0, 0.64);
+
+  --line-1: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.12);
+
+  --text: #FFFFFF;
+  --text-2: #A3A3A3;
+  --text-3: #8C8C8C;
+  --text-4: #6E6E6E;
+  --text-hover: #FFFFFF;
+
+  --strong: #FFFFFF;
+  --on-strong: #000000;
+
+  --ok: #30D158;
+  --ok-tint: rgba(48, 209, 88, 0.16);
+  --warn: #FFD60A;
+  --warn-tint: rgba(255, 214, 10, 0.14);
+  --danger: #FF453A;
+  --danger-tint: rgba(255, 69, 58, 0.14);
+
+  --accent: var(--acc-fill);
+  --on-accent: var(--acc-on);
+  --accent-ink: var(--acc-fill);
+  --calendar-cardio: var(--acc-cardio-fill);
+  --swatch-white: #F5F5F5;
+  --glass-fill: rgba(255, 255, 255, 0.08);
+  --edge-hi: rgba(255, 255, 255, 0.20);
+  --edge-lo: rgba(255, 255, 255, 0.04);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.30);
+
+  --row-bg-current: var(--raised);
+  --seg-track: var(--fill-secondary);
+  --seg-border: transparent;
+  --seg-thumb: rgba(255, 255, 255, 0.14); /* see-through, so it lifts off the track anywhere */
+  --switch-on-thumb: var(--on-accent);
+  --chart-bar-latest: var(--raised-3);
+  --muscle-0: #2C2C2C;
+  --figure-base: #222222;
+}
+
+
+/* --------------------------------------------------------------------------
+   5. Narrow screens (≤ 374px, e.g. 360)
+   -------------------------------------------------------------------------- */
+@media (max-width: 374px) {
+  :root {
+    --page-x: 16px;
+    --page-x-dense: 12px;
+    --card-pad: 16px;
+    --card-pad-dense: 14px;
+    --fs-screen: 30px;
+    --fs-num-xl: 46px;
+    --fs-num-display: 64px;
+  }
+}
+
+
+/* --------------------------------------------------------------------------
+   6. Reduced motion — movement collapses, short fades stay.
+      Durations use 1ms (not 0) so transitionend still fires.
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-instant: 1ms;
+    --dur-fast: 1ms;
+    --dur-base: 1ms;
+    --dur-move: 1ms;
+    --dur-fade: 120ms;
+    --press-scale: 1;
+    --move-sheet: 0px;
+    --move-sm: 0px;
+  }
+}

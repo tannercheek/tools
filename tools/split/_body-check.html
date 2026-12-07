@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Split · body check</title>
+<!-- Throwaway check page for steps 4.4 and 4.5 (starts with _ so the
+     dashboard skips it).
+     4.5: the muscle views side by side on the same fixed sample weeks, with
+     every count from js/muscles.js.
+     4.4: data/body.js front and back, full size and small, at levels 0–3 or
+     one muscle at a time.
+     Theme and accent here only set the <html> attributes; nothing is
+     saved. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+<style>
+  /* The figure (DESIGN §7.17). A shape's level is its class. */
+  .figure {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .figure__shape {
+    fill: var(--figure-base);
+    stroke: var(--muscle-gap);
+    stroke-width: var(--muscle-gap-w);
+    stroke-linejoin: round;
+  }
+
+  .figure__shape--0 { fill: var(--muscle-0); }
+  .figure__shape--1 { fill: var(--muscle-1); }
+  .figure__shape--2 { fill: var(--muscle-2); }
+  .figure__shape--3 { fill: var(--muscle-3); }
+
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pair .label {
+    text-align: center;
+  }
+
+  .pair--small {
+    grid-template-columns: repeat(2, calc(var(--space-12) * 2));
+    justify-content: center;
+  }
+
+  .picker {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    text-align: center;
+  }
+
+  .every {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--stack-gap);
+  }
+
+  .every__name {
+    font-size: var(--fs-body-sm);
+    text-align: center;
+  }
+
+  /* ---- 4.5: the views ---- */
+  .views {
+    display: flex;
+    flex-direction: column;
+    gap: var(--section-gap);
+    margin-top: var(--section-gap);
+  }
+
+  .figure-check {
+    margin-top: var(--section-gap);
+  }
+
+  .view {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .view__title {
+    font-size: var(--fs-section);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-section);
+  }
+
+  /* The figure's legend (§7.17): a swatch and its set range per level. */
+  .legend {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-caption);
+    color: var(--text-2);
+  }
+
+  .legend li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .legend__swatch {
+    width: var(--space-3);
+    height: var(--space-3);
+    border-radius: var(--bar-radius);
+  }
+
+  .level--0 { background: var(--muscle-0); }
+  .level--1 { background: var(--muscle-1); }
+  .level--2 { background: var(--muscle-2); }
+  .level--3 { background: var(--muscle-3); }
+
+  /* Body tiles: front on the left, back on the right, head to toe. Text is
+     on --raised, never on a level's fill. */
+  .tile-heads {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    text-align: center;
+  }
+
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tile {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-2);
+    background: var(--raised);
+    border-radius: var(--radius-check);
+  }
+
+  .tile--front { grid-column: 1; }
+  .tile--back { grid-column: 2; }
+  .tile--both { grid-column: 1 / -1; }
+  .tile--tall { grid-row: span 2; }
+
+  .tile__text {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1);
+  }
+
+  .tile__name {
+    font-size: var(--fs-body-sm);
+    white-space: nowrap;
+  }
+
+  .tile__sets {
+    font-size: var(--fs-num-sm);
+  }
+
+  /* Three steps, filled up to the level, so the level reads without colour. */
+  .meter {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--progress-gap);
+  }
+
+  .meter span {
+    height: var(--progress-h);
+    border-radius: var(--bar-radius);
+  }
+
+  /* Week dots: name, 7 days, total. A dot's area is that day's sets. */
+  .dots {
+    position: relative;
+  }
+
+  .dots__grid {
+    display: grid;
+    grid-template-columns: auto repeat(7, minmax(0, 1fr)) auto;
+    align-items: center;
+    row-gap: var(--space-1);
+  }
+
+  .dots__day {
+    font-size: var(--fs-micro);
+    font-weight: var(--weight-medium);
+    text-align: center;
+    color: var(--text-3);
+  }
+
+  .dots__day--today {
+    font-weight: var(--weight-bold);
+    color: var(--text);
+  }
+
+  .dots__name {
+    padding-right: var(--space-2);
+    font-size: var(--fs-body-sm);
+    white-space: nowrap;
+  }
+
+  .dots__cell {
+    display: grid;
+    place-items: center;
+    height: var(--space-5);
+  }
+
+  .dots__dot {
+    width: max(var(--progress-h), calc(var(--space-5) * var(--size)));
+    aspect-ratio: 1;
+    border-radius: var(--radius-pill);
+    background: var(--muscle-3);
+  }
+
+  .dots__rest {
+    width: var(--gap-hair);
+    height: var(--gap-hair);
+    border-radius: var(--radius-pill);
+    background: var(--text-4);
+  }
+
+  .dots__total {
+    padding-left: var(--space-2);
+    font-size: var(--fs-num-sm);
+    text-align: right;
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+  import { ACCENTS } from './js/model.js';
+  import { MUSCLES, exerciseIndex, muscleLabel } from './js/library.js';
+  import { sessionsInRange, sessionSets, muscleVolume, dailySets } from './js/muscles.js';
+  import { muscleMap } from './js/ui/muscles.js';
+  import { BODY } from './data/body.js';
+  import {
+    h, card, chip, chipRow, iconButton, screenHeader, sectionLabel, segmented,
+  } from './js/ui/components.js';
+
+  const root = document.documentElement;
+  const VIEWS = [['front', 'Front'], ['back', 'Back']];
+  const WIDTH = Number(BODY.viewBox.split(' ')[2]);
+
+  // ── Drawing ───────────────────────────────────────────────────────
+
+  function svgElement(name, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    return node;
+  }
+
+  // One view, in drawing order. Each half shape is followed by its mirror.
+  function figure(view, label) {
+    const svg = svgElement('svg', { class: 'figure', viewBox: BODY.viewBox, role: 'img', 'aria-label': label });
+    for (const { muscle, whole, d } of BODY[view]) {
+      const attrs = { class: 'figure__shape', d, ...(muscle && { 'data-muscle': muscle }) };
+      svg.append(svgElement('path', attrs));
+      if (!whole) svg.append(svgElement('path', { ...attrs, transform: `translate(${WIDTH} 0) scale(-1 1)` }));
+    }
+    return svg;
+  }
+
+  function pair({ small = false, labels = true } = {}) {
+    return h('div', { class: small ? 'pair pair--small' : 'pair' },
+      VIEWS.map(([view, label]) => h('div', {}, figure(view, label), labels && h('p', { class: 'label' }, label))));
+  }
+
+  function setLevels(node, levelOf) {
+    for (const path of node.querySelectorAll('[data-muscle]')) {
+      path.setAttribute('class', `figure__shape figure__shape--${levelOf(path.dataset.muscle)}`);
+    }
+  }
+
+  // ── 4.5: sample weeks ─────────────────────────────────────────────
+
+  // Every sample is the week ending on this date, whatever today is.
+  // TODAY is a Saturday, so the window is Sun, Nov 22 to Sat, Nov 28.
+  const TODAY = '2026-11-28';
+
+  // { day of November: [[exercise id, done sets], …] }
+  const SAMPLES = {
+    typical: {
+      23: [['Barbell_Bench_Press_-_Medium_Grip', 3], ['Bent_Over_Barbell_Row', 3],
+        ['Standing_Military_Press', 3], ['Barbell_Curl', 2]],
+      24: [['Barbell_Squat', 3], ['Romanian_Deadlift', 3], ['Leg_Press', 3],
+        ['Standing_Calf_Raises', 3], ['Plank', 3]],
+      26: [['Incline_Dumbbell_Press', 3], ['Pullups', 3], ['Side_Lateral_Raise', 3], ['Triceps_Pushdown', 2]],
+      28: [['Trail_Running_Walking', 1]],
+    },
+    untrained: {},
+    one: { 25: [['Lying_Leg_Curls', 3]] },
+    busy: {
+      22: [['Rowing_Stationary', 1], ['Face_Pull', 3], ['Barbell_Shrug', 3]],
+      23: [['Barbell_Bench_Press_-_Medium_Grip', 5], ['Bent_Over_Barbell_Row', 5],
+        ['Standing_Military_Press', 4], ['Barbell_Curl', 4], ['EZ-Bar_Skullcrusher', 4]],
+      24: [['Barbell_Squat', 5], ['Romanian_Deadlift', 4], ['Leg_Press', 4], ['Thigh_Abductor', 3],
+        ['Thigh_Adductor', 2], ['Standing_Calf_Raises', 4], ['Hanging_Leg_Raise', 4]],
+      25: [['Lying_Face_Down_Plate_Neck_Resistance', 3], ['Plank', 3], ['Farmers_Walk', 3], ['Dead_Hang', 3]],
+      26: [['Incline_Dumbbell_Press', 5], ['Pullups', 5], ['Side_Lateral_Raise', 4], ['Triceps_Pushdown', 4]],
+      27: [['Barbell_Deadlift', 5], ['Front_Barbell_Squat', 4], ['Barbell_Hip_Thrust', 4], ['Lying_Leg_Curls', 4]],
+      28: [['Trail_Running_Walking', 1]],
+    },
+  };
+
+  const library = await (await fetch('data/library.json')).json();
+  const known = exerciseIndex(library, []);
+  const exerciseOf = (id) => {
+    if (!known.has(id)) throw new Error(`Not in the library: ${id}`);
+    return known.get(id);
+  };
+
+  // A sample as finished sessions, each at 6 pm local time.
+  const sessionsOf = (sample) => Object.entries(SAMPLES[sample]).map(([day, done]) => {
+    const at = new Date(2026, 10, Number(day), 18).toISOString();
+    return {
+      id: `sample-${day}`,
+      startedAt: at,
+      finishedAt: at,
+      entries: done.map(([exerciseId, count]) => ({
+        exerciseId, sets: Array.from({ length: count }, () => ({ done: true })),
+      })),
+    };
+  });
+
+  // ── 4.5: views ────────────────────────────────────────────────────
+
+  const EMPTY = 'Nothing trained this week';
+
+  const setsText = (sets) => `${sets} ${sets === 1 ? 'set' : 'sets'}`;
+
+  // The untrained line, as the bars draw it.
+  const untrainedLine = ({ untrained }) => untrained.length > 0 && h('p', { class: 'muscle-bars__untrained' },
+    h('span', { class: 'muscle-bars__lead' }, 'Untrained'),
+    ` · ${muscleLabel(untrained.join(', '))}`);
+
+  // Nothing here calls loadBody(), so muscleMap draws only the bars.
+  const barsView = ({ volume }) => muscleMap(volume, { emptyTitle: EMPTY });
+
+  // Levels no count can reach have no range, so they're left out.
+  function legend({ ranges }) {
+    return h('ul', { class: 'legend', 'aria-label': 'Sets per level' },
+      ranges.filter(({ min }) => min !== null).map(({ level, min, max }) => h('li', {},
+        h('span', { class: `legend__swatch level--${level}`, 'aria-hidden': 'true' }),
+        h('span', { class: 'num' }, min === max ? String(min) : `${min}–${max}`))));
+  }
+
+  function figureView({ volume }) {
+    const figures = pair();
+    const levels = new Map(volume.muscles.map(({ muscle, level }) => [muscle, level]));
+    setLevels(figures, (muscle) => levels.get(muscle));
+    return h('div', { class: 'stack' },
+      card({ dense: true }, figures, legend(volume)),
+      barsView({ volume }));
+  }
+
+  // Head to toe. Four front tiles and six back ones: abdominals and
+  // quadriceps are two rows tall, so both columns come out even.
+  const TILES = [
+    ['neck', 'both'],
+    ['traps', 'both'],
+    ['shoulders', 'both'],
+    ['chest', 'front'], ['middle back', 'back'],
+    ['biceps', 'front'], ['triceps', 'back'],
+    ['abdominals', 'front', 'tall'], ['lats', 'back'], ['lower back', 'back'],
+    ['forearms', 'both'],
+    ['abductors', 'both'],
+    ['adductors', 'both'],
+    ['quadriceps', 'front', 'tall'], ['glutes', 'back'], ['hamstrings', 'back'],
+    ['calves', 'both'],
+  ];
+
+  function tilesView({ volume }) {
+    const byMuscle = new Map(volume.muscles.map((m) => [m.muscle, m]));
+    return card({ dense: true, className: 'muscle-bars' },
+      untrainedLine(volume),
+      h('div', { class: 'tile-heads', 'aria-hidden': 'true' },
+        VIEWS.map(([, label]) => h('p', { class: 'label' }, label))),
+      h('ul', { class: 'tiles', 'aria-label': 'Muscles, head to toe' }, TILES.map(([muscle, side, tall]) => {
+        const { sets, level } = byMuscle.get(muscle);
+        return h('li', { class: ['tile', `tile--${side}`, tall && 'tile--tall'] },
+          h('div', { class: 'tile__text' },
+            h('span', { class: 'tile__name' }, muscleLabel(muscle)),
+            h('span', { class: 'tile__sets num' },
+              String(sets),
+              h('span', { class: 'visually-hidden' }, sets === 1 ? ' set' : ' sets'))),
+          h('div', { class: 'meter', 'aria-hidden': 'true' },
+            [1, 2, 3].map((step) => h('span', { class: `level--${step <= level ? level : 0}` }))));
+      })));
+  }
+
+  // 'YYYY-MM-DD' alone parses as UTC, so it's formatted in UTC too.
+  const dayFormat = (options) => {
+    const format = new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' });
+    return (day) => format.format(new Date(day));
+  };
+  const dayInitial = dayFormat({ weekday: 'narrow' });
+  const dayName = dayFormat({ weekday: 'short', month: 'short', day: 'numeric' });
+
+  // The trained muscles in the bars' order. The grid is only drawn; screen
+  // readers get the list after it.
+  function dotsView({ volume, daily }) {
+    if (volume.trained.length === 0) return barsView({ volume });
+    const byMuscle = new Map(daily.muscles.map((m) => [m.muscle, m]));
+    const rows = volume.trained.map(({ muscle }) => byMuscle.get(muscle));
+    const most = Math.max(...rows.flatMap((row) => row.days));
+    return card({ dense: true, className: 'muscle-bars dots' },
+      untrainedLine(volume),
+      h('div', { class: 'dots__grid', 'aria-hidden': 'true' },
+        h('span'),
+        daily.days.map((day) => h('span', {
+          class: ['dots__day', day === TODAY && 'dots__day--today'],
+        }, dayInitial(day))),
+        h('span'),
+        rows.map(({ muscle, days, total }) => [
+          h('span', { class: 'dots__name' }, muscleLabel(muscle)),
+          days.map((sets) => h('span', { class: 'dots__cell' }, sets > 0
+            ? h('span', { class: 'dots__dot', style: `--size: ${Math.sqrt(sets / most).toFixed(3)}` })
+            : h('span', { class: 'dots__rest' }))),
+          h('span', { class: 'dots__total num' }, String(total)),
+        ])),
+      h('div', { class: 'visually-hidden' },
+        h('ul', { 'aria-label': 'Sets per day' }, rows.map(({ muscle, days, total }) => h('li', {},
+          `${muscleLabel(muscle)}: ${days
+            .map((sets, i) => sets > 0 && `${dayName(daily.days[i])}, ${setsText(sets)}`)
+            .filter(Boolean).join('; ')}. Total ${setsText(total)}.`)))));
+  }
+
+  const COMPARE = [
+    ['bars', 'Bars', barsView],
+    ['figure', 'Our figure', figureView],
+    ['tiles', 'Body tiles', tilesView],
+    ['dots', 'Week dots', dotsView],
+  ];
+
+  const compare = { sample: 'typical', view: 'all' };
+  const views = h('div', { class: 'views' });
+
+  function drawViews() {
+    const week = sessionsInRange(sessionsOf(compare.sample), 'week', TODAY);
+    const results = {
+      volume: muscleVolume(sessionSets(week, exerciseOf)),
+      daily: dailySets(week, TODAY, exerciseOf),
+    };
+    views.replaceChildren(...COMPARE
+      .filter(([id]) => compare.view === 'all' || compare.view === id)
+      .map(([id, title, draw]) => h('section', { class: 'view', 'data-view': id },
+        h('h2', { class: 'view__title' }, title),
+        draw(results))));
+  }
+
+  const compareControl = (key, label, options) => segmented({
+    label,
+    options: options.map(([value, text]) => ({ value, label: text })),
+    value: compare[key],
+    onChange: (value) => { compare[key] = value; drawViews(); },
+  });
+
+  // ── 4.4: controls ─────────────────────────────────────────────────
+
+  // 'mixed' shows all four levels at once; '0'–'3' is every muscle at that
+  // level; 'one' is one muscle at level 3 with the rest untrained.
+  let mode = 'mixed';
+  let current = 0;
+
+  const levelFor = {
+    mixed: (muscle) => MUSCLES.indexOf(muscle) % 4,
+    one: (muscle) => (muscle === MUSCLES[current] ? 3 : 0),
+  };
+
+  const full = pair();
+  const small = pair({ small: true });
+  const name = h('p', { 'aria-live': 'polite' });
+  const picker = h('div', { class: 'picker' },
+    iconButton({ icon: 'chevron-left', label: 'Previous muscle', variant: 'filled', onClick: () => step(-1) }),
+    name,
+    iconButton({ icon: 'chevron-right', label: 'Next muscle', variant: 'filled', onClick: () => step(1) }));
+
+  function step(by) {
+    current = (current + by + MUSCLES.length) % MUSCLES.length;
+    paint();
+  }
+
+  // How many shapes each view draws for a muscle (before mirroring).
+  const shapeCount = (muscle) => VIEWS
+    .map(([view, label]) => `${label} ${BODY[view].filter((s) => s.muscle === muscle).length}`)
+    .join(' · ');
+
+  function paint() {
+    const levelOf = levelFor[mode] ?? (() => Number(mode));
+    setLevels(full, levelOf);
+    setLevels(small, levelOf);
+    picker.hidden = mode !== 'one';
+    picker.style.display = picker.hidden ? 'none' : '';
+    const muscle = MUSCLES[current];
+    name.replaceChildren(muscleLabel(muscle), h('br'), h('span', { class: 'row__sub' }, shapeCount(muscle)));
+  }
+
+  function setTheme(theme) {
+    if (theme === 'system') delete root.dataset.theme; else root.dataset.theme = theme;
+  }
+
+  const accents = ACCENTS.map((accent) => chip({
+    label: accent[0].toUpperCase() + accent.slice(1),
+    selected: accent === ACCENTS[0],
+    onClick: () => {
+      root.dataset.accent = accent;
+      accents.forEach((node, i) => node.setAttribute('aria-pressed', String(ACCENTS[i] === accent)));
+    },
+  }));
+
+  // ── Page ──────────────────────────────────────────────────────────
+
+  const section = (label, trailing, ...kids) =>
+    h('section', { class: 'section' }, sectionLabel(label, trailing), ...kids);
+
+  const every = MUSCLES.map((muscle) => {
+    const figures = pair({ labels: false });
+    setLevels(figures, (m) => (m === muscle ? 3 : 0));
+    return card({ dense: true }, figures, h('p', { class: 'every__name' }, muscleLabel(muscle)));
+  });
+
+  document.getElementById('app').append(h('main', { class: 'screen' },
+    screenHeader({ title: 'Body check', kicker: 'Steps 4.4 and 4.5' }),
+    h('section', { class: 'section' },
+      segmented({
+        label: 'Theme',
+        options: [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([value, label]) => ({ value, label })),
+        value: 'system',
+        onChange: setTheme,
+      }),
+      chipRow(accents, { label: 'Accent' }),
+      compareControl('sample', 'Sample week',
+        [['typical', 'Typical'], ['untrained', 'None'], ['one', 'One'], ['busy', 'Busy']]),
+      compareControl('view', 'View',
+        [['all', 'All'], ['bars', 'Bars'], ['figure', 'Figure'], ['tiles', 'Tiles'], ['dots', 'Dots']])),
+    views,
+    h('section', { class: 'section figure-check' },
+      h('h2', { class: 'view__title' }, 'Figure check (4.4)'),
+      segmented({
+        label: 'Levels',
+        options: [['mixed', 'Mix'], ['0', '0'], ['1', '1'], ['2', '2'], ['3', '3'], ['one', 'One']]
+          .map(([value, label]) => ({ value, label })),
+        value: mode,
+        onChange: (value) => { mode = value; paint(); },
+      }),
+      picker),
+    section('Full size', null, card({ dense: true }, full)),
+    section('Small', null, card({ dense: true }, small)),
+    section('Every muscle', String(MUSCLES.length), h('div', { class: 'every' }, every))));
+
+  paint();
+  drawViews();
+</script>
+</body>
+</html>
