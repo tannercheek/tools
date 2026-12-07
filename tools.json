@@ -110,5 +110,17 @@
     "url": "tools/song-seed/",
     "updated": "2026-11-12T23:59:49-08:00",
     "synced": true
+  },
+  {
+    "name": "Split",
+    "desc": "Hybrid workout tracker",
+    "icon": "folder",
+    "tags": [
+      "fitness",
+      "health"
+    ],
+    "url": "tools/split/",
+    "updated": "2026-12-06T20:07:22-08:00",
+    "synced": true
   }
 ]
