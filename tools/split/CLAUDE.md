@@ -10,7 +10,7 @@ Rules for Claude Code working in `tools/split/`. Before doing anything, read **S
 - Text in SPEC and DESIGN tagged with a later phase applies once its PLAN step is done. Until then, keep the current behaviour.
 - If SPEC is silent or ambiguous, **stop and ask**. Don't invent features, settings, fields or screens.
 - If a step shows SPEC is wrong or missing something, propose the SPEC edit as a diff rather than working around it.
-- Don't edit SPEC.md, PLAN.md, DESIGN.md or tokens.css unless the step says to or I agree.
+- Don't edit SPEC.md, PLAN.md, DESIGN.md or tokens.css unless the step says to or I agree, except ticking the finished step's box in PLAN.md (see PLAN.md, top).
 
 ## How to work
 
@@ -59,6 +59,7 @@ tools/split/
 │  ├─ library.js         ← merge, search, filters, option counts      (pure)
 │  ├─ io.js              ← export object, import validation           (pure)
 │  ├─ retention.js       ← months to prune for Keep history           (pure)
+│  ├─ blocks.js          ← supersets and order for slots and entries  (pure)
 │  ├─ e1rm.js            ← phase 2                                    (pure)
 │  ├─ timers.js          ← phase 3                                    (pure)
 │  ├─ wakelock.js        ← phase 3

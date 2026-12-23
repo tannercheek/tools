@@ -1,6 +1,6 @@
 // Split — the workout editor, #/plan/<routineId>/<workoutId> (SPEC §3
 // Plan, DESIGN §8 Workout editor): the name, the whole routine's planned
-// week as a muscle strip, the exercise list with superset badges, each
+// week as a muscle strip (none for a solo workout, which has no week), the exercise list with superset badges, each
 // slot's ⋯ menu, Add exercise (the Library sheet) and the Exercise settings
 // sheet (plan, rule override, effort target, increment, rest, set type).
 // Every edit is a pure function in js/plan.js, and the strip's counts come
@@ -9,7 +9,7 @@
 import { exerciseIndex, exerciseDetails, muscleLabel } from '../library.js';
 import { plannedWeeklySets, zoneVolume } from '../muscles.js';
 import {
-  findRoutine, findWorkout, renameWorkout, slotFor, addSlots, removeSlot, moveSlot, canMoveSlot,
+  findRoutine, findWorkout, isSolo, renameWorkout, slotFor, addSlots, removeSlot, moveSlot, canMoveSlot,
   supersetWithNext, canSupersetWithNext, ungroup, updateSlot, supersetLabels, slotTarget,
   slotFields, slotRuleChoices, slotSetType, fitRepRange, incrementChanges, restChanges, formatRest, parseRest,
   SLOT_LIMITS,
@@ -23,6 +23,7 @@ import {
   h, icon, card, nextId, button, iconButton, pageNameField, stepper, quickOption, QUICK_STEPS, sectionLabel, emptyState,
   screenHeader, list, listRow, openSheet, actionSheet, segmented, effortPicker, tag,
 } from './components.js';
+import { minutesStepper } from './cardio-sheet.js';
 import { openLibrary, builtInNow, loadInstructions } from './library-sheet.js';
 import { planStrip, exerciseFigure, muscleSwatch, EXERCISE_LEVELS } from './muscles.js';
 import { ruleSheet, ruleLabel, RULE_LABELS, RULE_LINES } from './rule-sheet.js';
@@ -30,11 +31,14 @@ import { ruleSheet, ruleLabel, RULE_LABELS, RULE_LINES } from './rule-sheet.js';
 const enc = encodeURIComponent;
 
 // { header, content }, or { redirect } when the routine or workout is gone.
+// A solo workout's Back goes to Plan, since Solo workouts have no editor
+// page (DESIGN §8 Plan [15]).
 export function workoutEditor({ routineId, workoutId, store, ids }) {
-  const back = `#/plan/${enc(routineId)}`;
-  if (!store) return { header: screenHeader({ title: 'Workout', back }), content: null };
-  const routines = () => store.state.config.routines;
+  const routines = () => store?.state.config.routines ?? [];
   const routine = findRoutine(routines(), routineId);
+  const solo = isSolo(routine);
+  const back = solo ? '#/plan' : `#/plan/${enc(routineId)}`;
+  if (!store) return { header: screenHeader({ title: 'Workout', back }), content: null };
   if (!routine) return { redirect: '#/plan' };
   const workout = findWorkout(routines(), routineId, workoutId);
   if (!workout) return { redirect: back };
@@ -42,7 +46,8 @@ export function workoutEditor({ routineId, workoutId, store, ids }) {
   const current = () => findWorkout(routines(), routineId, workoutId);
   const save = (next) => { if (next !== routines()) store.saveConfig({ routines: next }); };
   // The kicker says where this workout lives (DESIGN §8 Plan).
-  const header = screenHeader({ title: workout.name, kicker: `Workout · ${routine.name}`, truncateKicker: true, back });
+  const where = solo ? 'Solo workouts' : routine.name;
+  const header = screenHeader({ title: workout.name, kicker: `Workout · ${where}`, truncateKicker: true, back });
 
   // The list needs each exercise's name and kind. app.js loads the library
   // at boot and re-renders when it lands.
@@ -78,7 +83,7 @@ export function workoutEditor({ routineId, workoutId, store, ids }) {
     const routine = findRoutine(routines(), routineId);
     const { defaultRest } = store.state.config.settings;
     const changes = await slotSheet({ slot, exercise, routine, units, effortSetting, defaultRest });
-    if (changes) save(updateSlot(routines(), routineId, workoutId, slot.id, changes));
+    if (changes) save(updateSlot(routines(), routineId, workoutId, slot.id, changes, { kind: exercise.kind }));
   }
 
   async function slotMenu(slot) {
@@ -113,7 +118,7 @@ export function workoutEditor({ routineId, workoutId, store, ids }) {
   };
   const content = [
     h('div', { class: 'form form--page' }, nameField),
-    planStrip(zoneVolume(plannedWeeklySets(routine, (id) => exercises.get(id)))),
+    !solo && planStrip(zoneVolume(plannedWeeklySets(routine, (id) => exercises.get(id)))),
     h('section', { class: 'section' },
       sectionLabel('Exercises', slots.length > 0 ? String(slots.length) : null),
       slots.length === 0
@@ -397,10 +402,8 @@ function slotSheet({ slot, exercise, routine, units, effortSetting, defaultRest 
         format: formatTime, parse: parseTime, inputmode: 'numeric', quick: QUICK_STEPS.time,
         onChange: (v) => { changes.seconds = v; },
       }),
-      minutes: () => stepper({
-        label: 'Time', name: 'time', unit: 'min', ...SLOT_LIMITS.minutes,
+      minutes: () => minutesStepper({
         value: draft().seconds === undefined ? null : Math.round(draft().seconds / 60),
-        inputmode: 'numeric', parse: whole,
         onChange: (v) => { changes.seconds = v * 60; },
       }),
       startWeight: () => stepper({

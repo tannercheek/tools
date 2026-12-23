@@ -5,16 +5,22 @@ import { makeIds, createRoutine, createWorkout, createSlot, RULES } from '../js/
 import { countLabel } from '../js/ui/plan.js';
 import { RULE_LABELS, RULE_LINES } from '../js/ui/rule-sheet.js';
 import {
-  cleanName, copyName, findRoutine, addRoutine, renameRoutine, setRoutineActive, setRoutineRule, deleteRoutine,
+  cleanName, copyName, findRoutine, addRoutine, renameRoutine, setRoutineActive, setRoutineRule, deleteRoutine, moveRoutine,
   workoutsPerWeek, perWeekChoice, setRoutinePerWeek, setNextWorkout, PICKER_RULES,
-  findWorkout, addWorkout, renameWorkout, duplicateWorkout, deleteWorkout, moveWorkout,
-  canMove, moveItem,
+  findWorkout, addWorkout, renameWorkout, duplicateWorkout, deleteWorkout, moveWorkout, reorderWorkouts,
+  canMove, moveItem, cardioWorkout, isSolo, soloRoutine, ensureSolo, planRoutines, canMoveRoutine, reorderRoutines,
+  workoutFromSession, savableCounts, savedWorkoutName, saveWorkoutTo,
   SLOT_DEFAULTS, SLOT_LIMITS, slotFields, slotRuleChoices, slotSetType, fitRepRange, incrementChanges, restChanges, snapRest, formatRest, parseRest, slotFor, findSlot, addSlots, removeSlot,
   moveSlotIn, canMoveSlot, moveSlot, canSupersetWithNext, supersetWithNextIn, supersetWithNext,
   ungroupIn, ungroup, withSettings, updateSlot, supersetLabels, slotTarget,
 } from '../js/plan.js';
 import { KINDS } from '../js/model.js';
 import { loadStore, localBackend } from '../js/store.js';
+import { todayRows, nextWorkout, startableWorkouts } from '../js/routine.js';
+import { plannedWeeklySets } from '../js/muscles.js';
+import { canLogAsDone, cardioTarget, logCardio, startSession } from '../js/session.js';
+import { buildExport, parseImport, importPlan } from '../js/io.js';
+import { defaultSettings, SCHEMA } from '../js/model.js';
 
 // A predictable UUID source: 00000001-…, 00000002-…, …
 function fixedIds(start = 0) {
@@ -108,6 +114,99 @@ test('deleteRoutine removes one routine and its workouts', () => {
   assert.deepEqual(next.map((r) => r.id), ['r2']);
   assert.equal(routines.length, 2, 'input untouched');
   assert.equal(deleteRoutine(routines, 'nope'), routines);
+});
+
+// PLAN 15.2: routine order. Three active routines, so the middle one can go
+// either way and Train shows them all.
+const threeRoutines = () => [
+  ...plan().map((r) => ({ ...r, active: true })),
+  { id: 'r3', name: 'Mobility', active: true, rule: 'repeat', workouts: [] },
+];
+
+test('moveRoutine moves a routine up or down one place', () => {
+  const routines = threeRoutines();
+  assert.deepEqual(moveRoutine(routines, 'r2', -1).map((r) => r.id), ['r2', 'r1', 'r3']);
+  assert.deepEqual(moveRoutine(routines, 'r2', 1).map((r) => r.id), ['r1', 'r3', 'r2']);
+  assert.deepEqual(routines.map((r) => r.id), ['r1', 'r2', 'r3'], 'input untouched');
+  assert.equal(moveRoutine(routines, 'r2', 1)[2], routines[1], 'the routine itself is unchanged');
+});
+
+test('moveRoutine does nothing at either end or for an unknown id', () => {
+  const routines = threeRoutines();
+  assert.equal(moveRoutine(routines, 'r1', -1), routines);
+  assert.equal(moveRoutine(routines, 'r3', 1), routines);
+  assert.equal(moveRoutine(routines, 'nope', -1), routines);
+  assert.equal(moveRoutine(routines, 'nope', 1), routines);
+  // Move up / Move down are disabled exactly where nothing would happen.
+  assert.deepEqual([canMove(routines, 'r1', -1), canMove(routines, 'r1', 1)], [false, true]);
+  assert.deepEqual([canMove(routines, 'r3', -1), canMove(routines, 'r3', 1)], [true, false]);
+});
+
+test('Train follows a moved routine, and the order survives a save and reload', async () => {
+  const routines = moveRoutine(threeRoutines(), 'r3', -1);
+  assert.deepEqual(todayRows(routines, []).map((row) => row.routine.id), ['r1', 'r3', 'r2']);
+
+  const items = new Map();
+  const storage = { getItem: (k) => (items.has(k) ? items.get(k) : null), setItem: (k, v) => items.set(k, String(v)) };
+  const now = () => '2026-12-12T12:00:00.000Z';
+  const store = await loadStore({ backend: localBackend(storage), now });
+  store.saveConfig({ routines });
+  const reloaded = await loadStore({ backend: localBackend(storage), now });
+  assert.deepEqual(reloaded.state.config.routines.map((r) => r.id), ['r1', 'r3', 'r2']);
+  assert.deepEqual(todayRows(reloaded.state.config.routines, []).map((row) => row.routine.id), ['r1', 'r3', 'r2']);
+});
+
+// PLAN 16.1: drag to reorder. The drop hands over the whole new order.
+test('reorderRoutines puts the routines in the dropped order', () => {
+  const routines = threeRoutines();
+  const next = reorderRoutines(routines, ['r3', 'r1', 'r2']);
+  assert.deepEqual(next.map((r) => r.id), ['r3', 'r1', 'r2'], 'last to first in one drop');
+  assert.equal(next[0], routines[2], 'the routines themselves are unchanged');
+  assert.deepEqual(routines.map((r) => r.id), ['r1', 'r2', 'r3'], 'input untouched');
+  assert.deepEqual(todayRows(next, []).map((row) => row.routine.id), ['r3', 'r1', 'r2'], 'Train follows');
+});
+
+test('reorderRoutines returns the same array for the same order or an empty list', () => {
+  const routines = threeRoutines();
+  assert.equal(reorderRoutines(routines, ['r1', 'r2', 'r3']), routines);
+  const none = [];
+  assert.equal(reorderRoutines(none, []), none);
+});
+
+test('reorderRoutines leaves Solo workouts where it is', () => {
+  const routines = [threeRoutines()[0], soloOf(), ...threeRoutines().slice(1)];
+  const next = reorderRoutines(routines, ['r3', 'r2', 'r1']);
+  assert.deepEqual(next.map((r) => r.id), ['r3', 'rS', 'r2', 'r1']);
+  assert.equal(next[1], routines[1]);
+  assert.deepEqual(planRoutines(next).map((r) => r.id), ['r3', 'r2', 'r1']);
+  // The container's id is never part of the order.
+  assert.equal(reorderRoutines(routines, ['rS', 'r3', 'r2', 'r1']), routines);
+  // Only the container: nothing to order.
+  const onlySolo = [soloOf()];
+  assert.equal(reorderRoutines(onlySolo, []), onlySolo);
+});
+
+test('reorderRoutines refuses a missing, unknown or repeated id', () => {
+  const routines = threeRoutines();
+  assert.equal(reorderRoutines(routines, ['r3', 'r1']), routines, 'missing');
+  assert.equal(reorderRoutines(routines, ['r3', 'r1', 'nope']), routines, 'unknown');
+  assert.equal(reorderRoutines(routines, ['r3', 'r1', 'r2', 'nope']), routines, 'extra');
+  assert.equal(reorderRoutines(routines, ['r3', 'r3', 'r1']), routines, 'repeated');
+});
+
+test('a dropped order survives a save, a reload and export → import', async () => {
+  const routines = reorderRoutines([...threeRoutines(), soloOf()], ['r2', 'r3', 'r1']);
+  const items = new Map();
+  const storage = { getItem: (k) => (items.has(k) ? items.get(k) : null), setItem: (k, v) => items.set(k, String(v)) };
+  const now = () => '2026-12-14T12:00:00.000Z';
+  const store = await loadStore({ backend: localBackend(storage), now });
+  store.saveConfig({ routines });
+  const reloaded = await loadStore({ backend: localBackend(storage), now });
+  assert.deepEqual(reloaded.state.config.routines.map((r) => r.id), ['r2', 'r3', 'r1', 'rS']);
+
+  const parsed = parseImport(JSON.stringify(buildExport(reloaded.state, now())));
+  assert.equal(parsed.ok, true, parsed.error);
+  assert.deepEqual(importPlan(parsed.data).config.routines.map((r) => r.id), ['r2', 'r3', 'r1', 'rS']);
 });
 
 // ── Workouts ──
@@ -225,6 +324,99 @@ test('moveWorkout does nothing past either end', () => {
   assert.equal(moveWorkout(routines, 'r1', 'w3', 1), routines);
   assert.equal(moveWorkout(routines, 'r1', 'nope', 1), routines);
   assert.equal(moveWorkout(routines, 'nope', 'w1', 1), routines);
+});
+
+// PLAN 16.2: dragging workouts into order. The drop hands over the order.
+test('reorderWorkouts puts a routine\'s workouts in the dropped order', () => {
+  const routines = plan();
+  const next = reorderWorkouts(routines, 'r1', ['w3', 'w1', 'w2']);
+  assert.deepEqual(findRoutine(next, 'r1').workouts.map((w) => w.id), ['w3', 'w1', 'w2'], 'last to first in one drop');
+  assert.equal(findRoutine(next, 'r1').workouts[0], routines[0].workouts[2], 'the workouts themselves are unchanged');
+  assert.equal(next[1], routines[1], 'other routines kept as they were');
+  assert.deepEqual(routines[0].workouts.map((w) => w.id), ['w1', 'w2', 'w3'], 'input untouched');
+  assert.deepEqual(Object.keys(findRoutine(next, 'r1')), Object.keys(routines[0]), 'no new fields');
+});
+
+test('reorderWorkouts returns the same array for the same order, or an empty routine', () => {
+  const routines = plan();
+  assert.equal(reorderWorkouts(routines, 'r1', ['w1', 'w2', 'w3']), routines);
+  assert.equal(reorderWorkouts(routines, 'r2', []), routines);
+});
+
+test('reorderWorkouts refuses an unknown routine and a missing, unknown or repeated id', () => {
+  const routines = plan();
+  assert.equal(reorderWorkouts(routines, 'nope', ['w3', 'w1', 'w2']), routines, 'unknown routine');
+  assert.equal(reorderWorkouts(routines, 'r1', ['w3', 'w1']), routines, 'missing');
+  assert.equal(reorderWorkouts(routines, 'r1', ['w3', 'w1', 'nope']), routines, 'unknown');
+  assert.equal(reorderWorkouts(routines, 'r1', ['w3', 'w1', 'w2', 'nope']), routines, 'extra');
+  assert.equal(reorderWorkouts(routines, 'r1', ['w3', 'w3', 'w1']), routines, 'repeated');
+  assert.equal(reorderWorkouts(routines, 'r2', ['w1']), routines, 'another routine\'s workout');
+});
+
+test('reorderWorkouts works in Solo workouts, and Start a workout follows', () => {
+  const routines = [...plan(), soloOf()];
+  const next = reorderWorkouts(routines, 'rS', ['wS2', 'wS1']);
+  assert.deepEqual(soloRoutine(next).workouts.map((w) => w.id), ['wS2', 'wS1']);
+  assert.equal(next[0], routines[0], 'routines kept as they were');
+  const groups = startableWorkouts(next, []);
+  assert.equal(groups[0].routine.id, 'rS');
+  assert.deepEqual(groups[0].workouts.map(({ workout }) => workout.id), ['wS2', 'wS1']);
+});
+
+test('after a reorder, the next workout follows the new order', () => {
+  // Greyskull A, B, C with B last finished: C is next. Dropped as B, A, C,
+  // the one after B is now A.
+  const finished = (workoutId) => ({
+    id: 's1', routineId: 'r1', workoutId, name: '', entries: [],
+    startedAt: '2026-12-13T12:00:00.000Z', finishedAt: '2026-12-13T13:00:00.000Z',
+  });
+  const sessions = [finished('w2')];
+  assert.equal(nextWorkout(plan()[0], sessions).id, 'w3');
+  const next = reorderWorkouts(plan(), 'r1', ['w2', 'w1', 'w3']);
+  assert.equal(nextWorkout(findRoutine(next, 'r1'), sessions).id, 'w1');
+  // Train's row runs in the new order from there, wrapping round.
+  const row = todayRows(next, sessions).find((r) => r.routine.id === 'r1');
+  assert.deepEqual(row.workouts.map(({ workout }) => workout.id), ['w1', 'w3', 'w2']);
+  // With nothing finished, the new first workout is next.
+  assert.equal(nextWorkout(findRoutine(next, 'r1'), []).id, 'w2');
+});
+
+test('after a reorder, a chosen next workout stays chosen', () => {
+  const sessions = [{
+    id: 's1', routineId: 'r1', workoutId: 'w1', name: '', entries: [],
+    startedAt: '2026-12-13T12:00:00.000Z', finishedAt: '2026-12-13T13:00:00.000Z',
+  }];
+  const chosen = setNextWorkout(plan(), 'r1', 'w3', '2026-12-14T09:00:00.000Z');
+  const next = reorderWorkouts(chosen, 'r1', ['w3', 'w2', 'w1']);
+  assert.deepEqual(findRoutine(next, 'r1').nextOverride, findRoutine(chosen, 'r1').nextOverride);
+  assert.equal(nextWorkout(findRoutine(next, 'r1'), sessions).id, 'w3');
+  const row = todayRows(next, sessions).find((r) => r.routine.id === 'r1');
+  assert.deepEqual(row.workouts.map(({ workout }) => workout.id), ['w3', 'w2', 'w1']);
+});
+
+test('a reorder doesn\'t change the planned week', () => {
+  const muscles = {
+    Barbell_Squat: ['quadriceps'], Pullups: ['lats'], Dips: ['triceps'], Plank: ['abdominals'],
+  };
+  const exerciseOf = (id) => (muscles[id] ? { id, kind: 'weighted', muscles: { primary: muscles[id], secondary: [] } } : null);
+  const before = plannedWeeklySets(plan()[0], exerciseOf);
+  const after = plannedWeeklySets(findRoutine(reorderWorkouts(plan(), 'r1', ['w3', 'w2', 'w1']), 'r1'), exerciseOf);
+  assert.deepEqual(after, before);
+  assert.ok(Object.values(before).some((n) => n > 0), 'the plan has sets to count');
+});
+
+test('a reordered routine survives a save, a reload and export → import', async () => {
+  const routines = reorderWorkouts([...plan(), soloOf()], 'r1', ['w2', 'w3', 'w1']);
+  const items = new Map();
+  const storage = { getItem: (k) => (items.has(k) ? items.get(k) : null), setItem: (k, v) => items.set(k, String(v)) };
+  const now = () => '2026-12-14T12:00:00.000Z';
+  const store = await loadStore({ backend: localBackend(storage), now });
+  store.saveConfig({ routines });
+  const reloaded = await loadStore({ backend: localBackend(storage), now });
+  assert.deepEqual(findRoutine(reloaded.state.config.routines, 'r1').workouts.map((w) => w.id), ['w2', 'w3', 'w1']);
+  const parsed = parseImport(JSON.stringify(buildExport(reloaded.state, now())));
+  assert.equal(parsed.ok, true, parsed.error);
+  assert.deepEqual(findRoutine(importPlan(parsed.data).config.routines, 'r1').workouts.map((w) => w.id), ['w2', 'w3', 'w1']);
 });
 
 test('canMove is false at the ends and for unknown ids', () => {
@@ -848,4 +1040,502 @@ test('withSettings: a set type, with Use on last by default; Normal clears both'
   assert.throws(() => withSettings(before, { setType: 'cluster' }), /Unknown set type/);
   assert.throws(() => withSettings(drop, { setTypeOn: 'first' }), /Unknown setTypeOn/);
   assert.throws(() => withSettings(before, { setTypeOn: 'all' }), /only goes with a set type/);
+});
+
+// ── Add cardio (step 15.7) ──
+
+const JOG = { id: 'Jogging_Treadmill', name: 'Jogging, Treadmill', kind: 'cardio' };
+const RUNNING = { id: 'Running', name: 'Run', kind: 'cardio' };
+
+test('cardioWorkout: named after the activity, one cardio slot planned as one set of the time', () => {
+  const w = cardioWorkout(fixedIds(), { exercise: RUNNING, seconds: 30 * 60, names: ['Upper', 'Lower'] });
+  assert.deepEqual(w, {
+    id: '00000002',
+    name: 'Run',
+    slots: [{
+      id: '00000001', exerciseId: 'Running', group: null, sets: 1, seconds: 1800, increment: null, rule: null, rest: null,
+    }],
+  });
+  // The rest of the slot is a new cardio slot's (slotFor): no reps, no start weight.
+  const plain = slotFor(fixedIds(), RUNNING);
+  assert.deepEqual(Object.keys(w.slots[0]).sort(), Object.keys(plain).sort());
+  assert.equal(SLOT_DEFAULTS.cardio.sets, w.slots[0].sets);
+  // The name is the exercise's, trimmed; no names given is no clash.
+  assert.equal(cardioWorkout(fixedIds(), { exercise: JOG, seconds: 1200 }).name, 'Jogging, Treadmill');
+  assert.equal(cardioWorkout(fixedIds(), { exercise: { ...RUNNING, name: '  Run ' }, seconds: 1200 }).name, 'Run');
+});
+
+test('cardioWorkout: a taken name gets a copy name, case ignored, until it is free', () => {
+  const name = (names) => cardioWorkout(fixedIds(), { exercise: RUNNING, seconds: 1800, names }).name;
+  assert.equal(name(['Run']), 'Run copy');
+  assert.equal(name(['run ']), 'Run copy');
+  assert.equal(name(['Run', 'Run copy']), 'Run copy copy');
+  assert.equal(name(['Run copy']), 'Run', 'only the name itself counts as taken');
+});
+
+test('cardioWorkout: only a cardio exercise, and whole minutes within the stepper\'s limits', () => {
+  const make = (exercise, seconds) => () => cardioWorkout(fixedIds(), { exercise, seconds });
+  assert.throws(make({ id: 'Plank', name: 'Plank', kind: 'timed' }, 1800), /cardio exercise/);
+  assert.throws(make(undefined, 1800), /cardio exercise/);
+  assert.throws(make(RUNNING, 90), /whole minutes/);
+  assert.throws(make(RUNNING, 0), /whole minutes/);
+  assert.throws(make(RUNNING, (SLOT_LIMITS.minutes.max + 1) * 60), /whole minutes/);
+  assert.throws(make(RUNNING, null), /whole minutes/);
+  assert.equal(make(RUNNING, SLOT_LIMITS.minutes.min * 60)().slots[0].seconds, 60);
+  assert.equal(make(RUNNING, SLOT_LIMITS.minutes.max * 60)().slots[0].seconds, 36000);
+});
+
+// A routine with Upper, plus a run added by Add cardio, under `rule`.
+function withCardio(rule = 'repeat', seconds = 1800) {
+  const ids = fixedIds(500);
+  const routine = { ...createRoutine(ids, { name: 'Hybrid' }), id: 'rH', rule };
+  let routines = addWorkout([routine], 'rH', { ...createWorkout(ids, { name: 'Upper' }), id: 'wU' });
+  const run = cardioWorkout(ids, { exercise: RUNNING, seconds, names: findRoutine(routines, 'rH').workouts.map((w) => w.name) });
+  routines = addWorkout(routines, 'rH', run);
+  return { routines, run };
+}
+const CARDIO_EXERCISES = new Map([[RUNNING.id, RUNNING], [SQUAT.id, SQUAT]]);
+const LB_SETTINGS = { ...defaultSettings(), units: 'lb' };
+const targetOf = (routines, workoutId, sessions = []) => {
+  const routine = findRoutine(routines, 'rH');
+  return cardioTarget({
+    routine, workout: routine.workouts.find((w) => w.id === workoutId), exercises: CARDIO_EXERCISES, sessions, settings: LB_SETTINGS,
+  });
+};
+
+test('an Add cardio workout goes at the end, reads "Run · 30:00" and offers Log as done', () => {
+  const { routines, run } = withCardio();
+  assert.deepEqual(findRoutine(routines, 'rH').workouts.map((w) => w.name), ['Upper', 'Run']);
+  assert.equal(canLogAsDone({ workout: run, exercises: CARDIO_EXERCISES }), true);
+  const t = targetOf(routines, run.id);
+  assert.deepEqual([t.exercise.name, t.seconds, t.distance], ['Run', 1800, null]);
+  // On Train its card is in the routine's row like any other workout.
+  assert.deepEqual(todayRows(routines, [])[0].workouts.map((w) => w.workout.id), ['wU', run.id]);
+});
+
+test('adding a second exercise to an Add cardio workout makes it an ordinary workout row', () => {
+  const { routines, run } = withCardio();
+  const next = addSlots(routines, 'rH', run.id, [slotFor(fixedIds(900), SQUAT)]);
+  assert.equal(targetOf(next, run.id), null, 'no cardio line: the row shows "2 exercises"');
+  assert.equal(countLabel(findWorkout(next, 'rH', run.id).slots.length, 'exercise'), '2 exercises');
+  assert.equal(canLogAsDone({ workout: findWorkout(next, 'rH', run.id), exercises: CARDIO_EXERCISES }), false);
+});
+
+test('after Log as done, an Add cardio workout\'s next target follows the routine\'s rule', () => {
+  const NOW = '2026-12-13T18:00:00.000Z';
+  const logged = (routines, run) => logCardio({
+    ids: fixedIds(700), now: NOW, date: '2026-12-13', seconds: 1800, distance: 3.1,
+    exercise: RUNNING, routine: findRoutine(routines, 'rH'), workout: run, settings: LB_SETTINGS,
+  });
+  {
+    const { routines, run } = withCardio('time');
+    const t = targetOf(routines, run.id, [logged(routines, run)]);
+    assert.equal(t.seconds, 1860, 'Add time: a hit adds time');
+  }
+  {
+    const { routines, run } = withCardio('repeat');
+    const t = targetOf(routines, run.id, [logged(routines, run)]);
+    assert.deepEqual([t.seconds, t.distance], [1800, 3.1], 'Repeat: the same again');
+  }
+  {
+    // Linear doesn't apply to cardio, which falls back as any cardio slot does.
+    const { routines, run } = withCardio('linear');
+    const t = targetOf(routines, run.id, [logged(routines, run)]);
+    const plain = { ...findRoutine(routines, 'rH'), rule: 'repeat' };
+    const same = cardioTarget({ routine: plain, workout: run, exercises: CARDIO_EXERCISES, sessions: [logged(routines, run)], settings: LB_SETTINGS });
+    assert.equal(t.seconds, same.seconds);
+  }
+  {
+    // Logging it moves the rotation on: Upper is next again.
+    const { routines, run } = withCardio();
+    assert.equal(todayRows(routines, [logged(routines, run)])[0].workouts[0].workout.id, 'wU');
+  }
+});
+
+test('an Add cardio workout survives a save and reload, and export → import', async () => {
+  const { routines } = withCardio();
+  const items = new Map();
+  const storage = { getItem: (k) => (items.has(k) ? items.get(k) : null), setItem: (k, v) => items.set(k, String(v)) };
+  const now = () => '2026-12-13T12:00:00.000Z';
+  const store = await loadStore({ backend: localBackend(storage), now });
+  store.saveConfig({ routines });
+  const reloaded = await loadStore({ backend: localBackend(storage), now });
+  assert.deepEqual(reloaded.state.config.routines, routines);
+
+  const state = {
+    config: { schema: SCHEMA, settings: defaultSettings(), routines, customExercises: [], logMonths: [] },
+    months: {},
+  };
+  const result = parseImport(JSON.stringify(buildExport(state, now())));
+  assert.equal(result.ok, true, result.error);
+  assert.deepEqual(importPlan(result.data).config.routines, routines);
+});
+
+// ── Cardio over an hour (step 15.7b) ──
+
+test('withSettings: a cardio slot\'s time is whole minutes up to SLOT_LIMITS.minutes, past an hour', () => {
+  const run = slotFor(fixedIds(), RUN);
+  const cardio = { kind: 'cardio' };
+  for (const minutes of [1, 60, 61, 90, 600]) {
+    assert.equal(withSettings(run, { seconds: minutes * 60 }, cardio).seconds, minutes * 60, `${minutes} min`);
+  }
+  assert.throws(() => withSettings(run, { seconds: 601 * 60 }, cardio), /whole minutes, 1–600/);
+  assert.throws(() => withSettings(run, { seconds: 90 * 60 + 30 }, cardio), /whole minutes/);
+  assert.throws(() => withSettings(run, { seconds: 0 }, cardio), /whole minutes/);
+  assert.throws(() => withSettings(run, { seconds: 1800.5 }, cardio), /whole minutes/);
+  // The same time is no change.
+  assert.equal(withSettings(run, { seconds: run.seconds }, cardio), run);
+});
+
+test('withSettings: a timed slot, or no kind given, keeps the 5–3600 s limits', () => {
+  const plank = slotFor(fixedIds(), PLANK);
+  assert.throws(() => withSettings(plank, { seconds: 3605 }, { kind: 'timed' }), /seconds must be 5–3600/);
+  assert.throws(() => withSettings(plank, { seconds: 90 * 60 }), /seconds must be 5–3600/);
+  assert.equal(withSettings(plank, { seconds: 3600 }, { kind: 'timed' }).seconds, 3600);
+  // Only seconds changes with the kind: other fields check as before.
+  assert.throws(() => withSettings(slotFor(fixedIds(), RUN), { sets: 0 }, { kind: 'cardio' }), /sets must be 1–20/);
+});
+
+test('updateSlot: a 90-minute cardio time saves, and reads 1:30:00', () => {
+  const { routines, run } = withCardio();
+  const next = updateSlot(routines, 'rH', run.id, run.slots[0].id, { seconds: 90 * 60 }, { kind: 'cardio' });
+  const saved = findSlot(next, 'rH', run.id, run.slots[0].id);
+  assert.equal(saved.seconds, 5400);
+  assert.equal(slotTarget(saved, RUNNING, 'lb').map((p) => p.num).join(' · '), '1:30:00');
+  assert.equal(targetOf(next, run.id).seconds, 5400);
+  assert.throws(() => updateSlot(routines, 'rH', run.id, run.slots[0].id, { seconds: 601 * 60 }, { kind: 'cardio' }), /whole minutes/);
+});
+
+test('Add time still adds 60 s to a 90-minute run\'s next target', () => {
+  const { routines, run } = withCardio('time', 90 * 60);
+  const done = logCardio({
+    ids: fixedIds(800), now: '2026-12-13T18:00:00.000Z', date: '2026-12-13', seconds: 5400,
+    exercise: RUNNING, routine: findRoutine(routines, 'rH'), workout: run, settings: LB_SETTINGS,
+  });
+  assert.equal(targetOf(routines, run.id).seconds, 5400, 'first time: the slot\'s time');
+  assert.equal(targetOf(routines, run.id, [done]).seconds, 5460);
+});
+
+// ── Solo workouts (phase 15) ────────────────────────────────────────
+
+// The container as the app stores it (SPEC §9 solo), with two workouts.
+const soloOf = (workouts = [{ id: 'wS1', name: 'Arms', slots: [slot('sS1', 'Curl')] }, { id: 'wS2', name: 'Core', slots: [] }]) => ({
+  id: 'rS', name: '', solo: true, active: false, rule: 'repeat', perWeek: null, workouts,
+});
+
+test('ensureSolo: none yet → one added at the end, from the factory', () => {
+  const routines = plan();
+  const next = ensureSolo(routines, fixedIds());
+  assert.equal(next.length, 3);
+  assert.deepEqual(next.slice(0, 2), routines);
+  assert.deepEqual(next[2], { id: '00000001', name: '', active: false, rule: 'repeat', perWeek: null, workouts: [], solo: true });
+  assert.equal(routines.length, 2, 'the list given is not changed');
+  assert.deepEqual(ensureSolo([], fixedIds()).map((r) => r.solo), [true]);
+});
+
+test('ensureSolo: one already → same array, wherever it sits', () => {
+  for (const routines of [[...plan(), soloOf()], [soloOf(), ...plan()], [soloOf()]]) {
+    assert.equal(ensureSolo(routines, fixedIds()), routines);
+  }
+});
+
+test('soloRoutine, isSolo and planRoutines', () => {
+  const routines = [plan()[0], soloOf(), plan()[1]];
+  assert.equal(soloRoutine(routines).id, 'rS');
+  assert.equal(soloRoutine(plan()), null);
+  assert.equal(isSolo(routines[1]), true);
+  assert.equal(isSolo(routines[0]), false);
+  assert.equal(isSolo(null), false);
+  assert.deepEqual(planRoutines(routines).map((r) => r.id), ['r1', 'r2']);
+  assert.deepEqual(planRoutines(plan()).map((r) => r.id), ['r1', 'r2']);
+});
+
+test('the container can\'t be renamed, turned on, given a rule, a week, a next workout, or deleted', () => {
+  const routines = [...plan(), soloOf()];
+  assert.equal(renameRoutine(routines, 'rS', 'Extras'), routines);
+  assert.equal(setRoutineActive(routines, 'rS', true), routines);
+  assert.equal(setRoutineRule(routines, 'rS', 'linear'), routines);
+  assert.equal(setRoutinePerWeek(routines, 'rS', 3), routines);
+  assert.equal(setNextWorkout(routines, 'rS', 'wS2', '2026-12-10T12:00:00.000Z'), routines);
+  assert.equal(deleteRoutine(routines, 'rS'), routines);
+  // Ordinary routines still change.
+  assert.notEqual(renameRoutine(routines, 'r1', 'GS'), routines);
+  assert.notEqual(deleteRoutine(routines, 'r2'), routines);
+});
+
+test('its workouts are edited like a routine\'s', () => {
+  const ids = fixedIds();
+  let routines = [...plan(), soloOf()];
+  routines = addWorkout(routines, 'rS', createWorkout(ids, { name: 'Calves' }));
+  routines = renameWorkout(routines, 'rS', 'wS1', 'Big arms');
+  routines = duplicateWorkout(routines, 'rS', 'wS2', ids);
+  routines = moveWorkout(routines, 'rS', '00000001', -1);
+  assert.deepEqual(soloRoutine(routines).workouts.map((w) => w.name), ['Big arms', 'Core', 'Calves', 'Core copy']);
+  routines = addSlots(routines, 'rS', 'wS2', [slotFor(ids, { id: 'Plank', kind: 'timed' })]);
+  assert.equal(findWorkout(routines, 'rS', 'wS2').slots.length, 1);
+});
+
+test('deleting the last solo workout keeps the container, empty', () => {
+  let routines = [...plan(), soloOf()];
+  routines = deleteWorkout(routines, 'rS', 'wS1');
+  routines = deleteWorkout(routines, 'rS', 'wS2');
+  assert.deepEqual(soloRoutine(routines).workouts, []);
+  assert.equal(routines.length, 3);
+});
+
+test('moveRoutine and canMoveRoutine skip the container: it never moves and nothing swaps with it', () => {
+  // r1, rS, r2: Plan shows r1, r2.
+  const routines = [plan()[0], soloOf(), plan()[1]];
+  assert.equal(canMoveRoutine(routines, 'r1', 1), true);
+  assert.equal(canMoveRoutine(routines, 'r2', 1), false);
+  assert.equal(canMoveRoutine(routines, 'r1', -1), false);
+  assert.equal(canMoveRoutine(routines, 'rS', 1), false);
+  assert.equal(canMoveRoutine(routines, 'rS', -1), false);
+  assert.deepEqual(moveRoutine(routines, 'r1', 1).map((r) => r.id), ['r2', 'rS', 'r1']);
+  assert.deepEqual(moveRoutine(routines, 'r2', -1).map((r) => r.id), ['r2', 'rS', 'r1']);
+  assert.equal(moveRoutine(routines, 'rS', 1), routines);
+  assert.equal(moveRoutine(routines, 'rS', -1), routines);
+  // With the container last (ensureSolo puts it there), the last routine is at the end.
+  const last = [...plan(), soloOf()];
+  assert.equal(canMoveRoutine(last, 'r2', 1), false);
+  assert.equal(moveRoutine(last, 'r2', 1), last);
+});
+
+test('Solo workouts survive export → import', () => {
+  const routines = ensureSolo(plan(), fixedIds());
+  const withWorkout = addWorkout(routines, soloRoutine(routines).id, createWorkout(fixedIds(10), { name: 'Arms' }));
+  const state = { config: { schema: SCHEMA, settings: defaultSettings(), routines: withWorkout, customExercises: [], logMonths: [] }, months: {} };
+  const parsed = parseImport(JSON.stringify(buildExport(state, '2026-12-10T12:00:00.000Z')));
+  assert.equal(parsed.ok, true, parsed.error);
+  assert.deepEqual(importPlan(parsed.data).config.routines, withWorkout);
+});
+
+// ── Save as workout (phase 15) ──────────────────────────────────────
+
+const EX = new Map([
+  ['Bench', { id: 'Bench', name: 'Bench press', kind: 'weighted', region: 'upper' }],
+  ['Chin', { id: 'Chin', name: 'Chin-up', kind: 'bodyweight', region: 'upper' }],
+  ['Plank', { id: 'Plank', name: 'Plank', kind: 'timed', region: 'upper' }],
+  ['Run', { id: 'Run', name: 'Run', kind: 'cardio', region: 'lower' }],
+].map(([id, e]) => [id, e]));
+const exOf = (id) => EX.get(id);
+// A finished set and entry, as History keeps them.
+const doneSet = (id, values = {}) => ({
+  id, target: {}, weight: null, unit: null, reps: null, seconds: null, distance: null, effort: null,
+  done: true, doneAt: '2026-12-10T12:00:00.000Z', ...values,
+});
+const entryOf = (id, exerciseId, sets, group = null) => ({ id, exerciseId, group, why: '', sets });
+const sessionOf = (entries, name = '') => ({
+  id: 'ss', routineId: null, workoutId: null, name, startedAt: '2026-12-10T11:00:00.000Z', finishedAt: '2026-12-10T12:00:00.000Z', entries,
+});
+// The slot without its new id, for comparing.
+const plain = (slotObj) => { const { id, ...rest } = slotObj; return rest; };
+const fromSession = (session, name = 'Arms') => workoutFromSession(session, { ids: fixedIds(), exerciseOf: exOf, name });
+
+test('workoutFromSession: weighted, from the first done set, counting done sets', () => {
+  const w = fromSession(sessionOf([entryOf('e1', 'Bench', [
+    doneSet('a', { weight: 185, unit: 'lb', reps: 5 }), doneSet('b', { weight: 175, unit: 'lb', reps: 6 }), doneSet('c', { weight: 175, unit: 'lb', reps: 4 }),
+  ])]));
+  assert.equal(w.name, 'Arms');
+  assert.match(w.id, /^[0-9a-f]{8}$/);
+  assert.deepEqual(w.slots.map(plain), [{
+    exerciseId: 'Bench', group: null, sets: 3, reps: 5, startWeight: 185, startUnit: 'lb', increment: null, rule: null, rest: null,
+  }]);
+});
+
+test('workoutFromSession: bodyweight, with added weight or none', () => {
+  const w = fromSession(sessionOf([
+    entryOf('e1', 'Chin', [doneSet('a', { reps: 8, weight: 20, unit: 'kg' }), doneSet('b', { reps: 7, weight: 20, unit: 'kg' })]),
+    entryOf('e2', 'Chin', [doneSet('c', { reps: 10 })]),
+  ]));
+  assert.deepEqual(w.slots.map(plain), [
+    { exerciseId: 'Chin', group: null, sets: 2, reps: 8, startWeight: 20, startUnit: 'kg', increment: null, rule: null, rest: null },
+    { exerciseId: 'Chin', group: null, sets: 1, reps: 10, increment: null, rule: null, rest: null },
+  ]);
+});
+
+test('workoutFromSession: timed keeps its seconds and optional weight', () => {
+  const w = fromSession(sessionOf([
+    entryOf('e1', 'Plank', [doneSet('a', { seconds: 47 }), doneSet('b', { seconds: 40 })]),
+    entryOf('e2', 'Plank', [doneSet('c', { seconds: 30, weight: 25, unit: 'lb' })]),
+  ]));
+  assert.deepEqual(w.slots.map((x) => [x.sets, x.seconds, x.startWeight, x.startUnit]), [[2, 47, undefined, undefined], [1, 30, 25, 'lb']]);
+});
+
+test('workoutFromSession: cardio in whole minutes, no weight, within the limits', () => {
+  const run = (seconds) => fromSession(sessionOf([entryOf('e1', 'Run', [doneSet('a', { seconds, distance: 5, unit: null })])])).slots[0];
+  assert.deepEqual(plain(run(1800)), { exerciseId: 'Run', group: null, sets: 1, seconds: 1800, increment: null, rule: null, rest: null });
+  assert.equal(run(1845).seconds, 1860, '30:45 → 31 min');
+  assert.equal(run(1820).seconds, 1800, '30:20 → 30 min');
+  assert.equal(run(20).seconds, 60, 'at least a minute');
+  assert.equal(run(40000).seconds, 36000, 'at most 600 min');
+  assert.equal(run(null).seconds, 1200, 'no time: the cardio default');
+});
+
+test('workoutFromSession: a weight in kg stays in kg, a decimal stays as it is', () => {
+  const [slotKg] = fromSession(sessionOf([entryOf('e1', 'Bench', [doneSet('a', { weight: 102.5, unit: 'kg', reps: 5 })])])).slots;
+  assert.deepEqual([slotKg.startWeight, slotKg.startUnit], [102.5, 'kg']);
+});
+
+test('workoutFromSession: no weight, or 0, means no start weight', () => {
+  for (const weight of [null, 0]) {
+    const [s] = fromSession(sessionOf([entryOf('e1', 'Bench', [doneSet('a', { weight, unit: 'lb', reps: 5 })])])).slots;
+    assert.equal('startWeight' in s, false);
+    assert.equal('startUnit' in s, false);
+  }
+});
+
+test('workoutFromSession: values kept within Exercise settings\' limits', () => {
+  const [a, b] = fromSession(sessionOf([
+    entryOf('e1', 'Bench', Array.from({ length: 25 }, (_, i) => doneSet(`s${i}`, { weight: 2500, unit: 'lb', reps: 0 }))),
+    entryOf('e2', 'Plank', [doneSet('p', { seconds: 4000 })]),
+  ])).slots;
+  assert.deepEqual([a.sets, a.reps, a.startWeight], [20, 1, 2000]);
+  assert.equal(b.seconds, 3600);
+  // And every slot saves back through Exercise settings unchanged.
+  for (const [slotObj, kind] of [[a, 'weighted'], [b, 'timed']]) {
+    const { sets, reps, seconds } = slotObj;
+    const changes = Object.fromEntries(Object.entries({ sets, reps, seconds }).filter(([, v]) => v !== undefined));
+    assert.equal(withSettings(slotObj, changes, { kind }), slotObj);
+  }
+});
+
+test('workoutFromSession: a typed set is planned as Normal, with its main weight and reps', () => {
+  const drop = doneSet('a', { weight: 185, unit: 'lb', reps: 8, type: 'drop', parts: [{ id: 'p1', weight: 185, unit: 'lb', reps: 8 }, { id: 'p2', weight: 135, unit: 'lb', reps: 6 }] });
+  const myo = doneSet('b', { weight: 100, unit: 'lb', reps: 12, type: 'myo', parts: [{ id: 'p3', weight: null, unit: null, reps: 4 }] });
+  const [d, m] = fromSession(sessionOf([entryOf('e1', 'Bench', [drop]), entryOf('e2', 'Bench', [myo])])).slots;
+  for (const s of [d, m]) {
+    assert.equal('setType' in s, false);
+    assert.equal('setTypeOn' in s, false);
+  }
+  assert.deepEqual([d.reps, d.startWeight, m.reps, m.startWeight], [8, 185, 12, 100]);
+});
+
+test('workoutFromSession: no rule, rest or effort target carried', () => {
+  const set = doneSet('a', { weight: 135, unit: 'lb', reps: 5, effort: { scale: 'rpe', value: 8 }, target: { effort: { scale: 'rpe', value: 8 } } });
+  const [s] = fromSession(sessionOf([entryOf('e1', 'Bench', [set])])).slots;
+  assert.deepEqual([s.rule, s.rest, s.increment, 'effortTarget' in s], [null, null, null, false]);
+});
+
+test('workoutFromSession: supersets kept, with new group ids', () => {
+  const w = workoutFromSession(sessionOf([
+    entryOf('e1', 'Bench', [doneSet('a', { weight: 135, unit: 'lb', reps: 5 })], 'g-old1'),
+    entryOf('e2', 'Chin', [doneSet('b', { reps: 8 })], 'g-old1'),
+    entryOf('e3', 'Plank', [doneSet('c', { seconds: 45 })]),
+    entryOf('e4', 'Bench', [doneSet('d', { weight: 95, unit: 'lb', reps: 10 })], 'g-old2'),
+    entryOf('e5', 'Chin', [doneSet('e', { reps: 6 })], 'g-old2'),
+  ]), { ids: fixedIds(), exerciseOf: exOf, name: 'Pairs' });
+  const groupsOf = w.slots.map((x) => x.group);
+  assert.equal(groupsOf[0], groupsOf[1]);
+  assert.equal(groupsOf[2], null);
+  assert.equal(groupsOf[3], groupsOf[4]);
+  assert.notEqual(groupsOf[0], groupsOf[3]);
+  for (const g of [groupsOf[0], groupsOf[3]]) assert.match(g, /^g-[0-9a-f]{8}$/);
+  assert.equal(groupsOf.includes('g-old1'), false);
+});
+
+test('workoutFromSession: skipped entries and unknown exercises left out; a superset left with one stops being one', () => {
+  const w = fromSession(sessionOf([
+    entryOf('e1', 'Bench', [doneSet('a', { weight: 135, unit: 'lb', reps: 5 })], 'g-1'),
+    { ...entryOf('e2', 'Chin', [], 'g-1'), skipped: true },
+    entryOf('e3', 'Mystery', [doneSet('c', { reps: 5 })]),
+    entryOf('e4', 'Plank', [doneSet('d', { seconds: 45 })]),
+  ]));
+  assert.deepEqual(w.slots.map((x) => [x.exerciseId, x.group]), [['Bench', null], ['Plank', null]]);
+});
+
+test('workoutFromSession: slots in session order, ids all new', () => {
+  const w = fromSession(sessionOf([
+    entryOf('e1', 'Plank', [doneSet('a', { seconds: 45 })]),
+    entryOf('e2', 'Bench', [doneSet('b', { weight: 135, unit: 'lb', reps: 5 })]),
+  ]));
+  assert.deepEqual(w.slots.map((x) => x.exerciseId), ['Plank', 'Bench']);
+  const all = [w.id, ...w.slots.map((x) => x.id)];
+  assert.equal(new Set(all).size, all.length);
+});
+
+test('savableCounts: exercises and sets that would be saved; nothing done → not offered', () => {
+  const session = sessionOf([
+    entryOf('e1', 'Bench', [doneSet('a', { reps: 5 }), doneSet('b', { reps: 5 })]),
+    { ...entryOf('e2', 'Chin', []), skipped: true },
+    entryOf('e3', 'Mystery', [doneSet('c', { reps: 5 })]),
+    entryOf('e4', 'Plank', [doneSet('d', { seconds: 45 })]),
+  ]);
+  assert.deepEqual(savableCounts(session, exOf), { exercises: 2, sets: 3 });
+  assert.deepEqual(savableCounts(sessionOf([]), exOf), { exercises: 0, sets: 0 });
+  assert.deepEqual(savableCounts(sessionOf([{ ...entryOf('e1', 'Bench', []), skipped: true }]), exOf), { exercises: 0, sets: 0 });
+  // An active session's sets that aren't done don't count.
+  const notDone = sessionOf([entryOf('e1', 'Bench', [{ ...doneSet('a'), done: false }])]);
+  assert.deepEqual(savableCounts(notDone, exOf), { exercises: 0, sets: 0 });
+});
+
+test('savedWorkoutName: the session\'s name, or "Workout"', () => {
+  assert.equal(savedWorkoutName(sessionOf([], 'Upper A')), 'Upper A');
+  assert.equal(savedWorkoutName(sessionOf([], '')), 'Workout');
+  assert.equal(savedWorkoutName(sessionOf([], '  ')), 'Workout');
+});
+
+test('saveWorkoutTo: Solo workouts, made first when there are none', () => {
+  const ids = fixedIds(100);
+  const workout = createWorkout(fixedIds(), { name: 'Arms' });
+  const { routines, routineId } = saveWorkoutTo(plan(), 'solo', workout, ids);
+  assert.equal(routines.length, 3);
+  assert.equal(soloRoutine(routines).id, routineId);
+  assert.deepEqual(soloRoutine(routines).workouts, [workout]);
+  // A second save goes into the same container, at its end.
+  const second = createWorkout(fixedIds(50), { name: 'Core' });
+  const again = saveWorkoutTo(routines, 'solo', second, ids);
+  assert.equal(again.routines.length, 3);
+  assert.deepEqual(soloRoutine(again.routines).workouts.map((w) => w.name), ['Arms', 'Core']);
+});
+
+test('saveWorkoutTo: a routine gets it at its end, and nothing else about it changes', () => {
+  const before = plan();
+  before[0] = { ...before[0], nextOverride: { workoutId: 'w2', at: '2026-12-09T12:00:00.000Z' } };
+  const workout = createWorkout(fixedIds(), { name: 'Extra' });
+  const { routines, routineId } = saveWorkoutTo(before, 'r1', workout, fixedIds(100));
+  assert.equal(routineId, 'r1');
+  const { workouts, ...rest } = routines[0];
+  const { workouts: old, ...restBefore } = before[0];
+  assert.deepEqual(rest, restBefore);
+  assert.deepEqual(workouts, [...old, workout]);
+  assert.deepEqual(routines[1], before[1]);
+  assert.equal(soloRoutine(routines), null, 'no container made for a routine save');
+});
+
+test('saveWorkoutTo: the next workout doesn\'t change when the new one isn\'t next in line', () => {
+  const routine = plan()[0];
+  const sessions = [{ id: 'p', routineId: 'r1', workoutId: 'w1', name: 'A', startedAt: '2026-12-09T11:00:00.000Z', finishedAt: '2026-12-09T12:00:00.000Z', entries: [] }];
+  const { routines } = saveWorkoutTo([routine], 'r1', createWorkout(fixedIds(), { name: 'D' }), fixedIds(100));
+  assert.equal(todayRows([routine], sessions)[0].workouts[0].workout.id, 'w2');
+  assert.equal(todayRows(routines, sessions)[0].workouts[0].workout.id, 'w2');
+});
+
+test('saveWorkoutTo: an unknown routine or a blank name adds nothing', () => {
+  const before = plan();
+  assert.deepEqual(saveWorkoutTo(before, 'nope', createWorkout(fixedIds(), { name: 'X' }), fixedIds(100)), { routines: before, routineId: null });
+  assert.deepEqual(saveWorkoutTo(before, 'r1', createWorkout(fixedIds(), { name: ' ' }), fixedIds(100)), { routines: before, routineId: null });
+  // A blank name doesn't leave an empty container behind either.
+  assert.deepEqual(saveWorkoutTo(before, 'solo', createWorkout(fixedIds(), { name: '' }), fixedIds(100)), { routines: before, routineId: null });
+});
+
+test('a saved workout starts again with the session\'s exercises, supersets and start weights', () => {
+  const session = sessionOf([
+    entryOf('e1', 'Bench', [doneSet('a', { weight: 135, unit: 'lb', reps: 5 }), doneSet('b', { weight: 135, unit: 'lb', reps: 5 })], 'g-1'),
+    entryOf('e2', 'Chin', [doneSet('c', { reps: 8 }), doneSet('d', { reps: 7 })], 'g-1'),
+    entryOf('e3', 'Plank', [doneSet('e', { seconds: 45 })]),
+  ]);
+  const ids = fixedIds(200);
+  const workout = workoutFromSession(session, { ids, exerciseOf: exOf, name: savedWorkoutName(session) });
+  const { routines, routineId } = saveWorkoutTo([], 'solo', workout, ids);
+  const started = startSession({
+    ids, now: '2026-12-11T12:00:00.000Z', routine: findRoutine(routines, routineId), workout,
+    exercises: EX, sessions: [session], settings: { units: 'lb' },
+  });
+  assert.deepEqual(started.entries.map((e) => e.exerciseId), ['Bench', 'Chin', 'Plank']);
+  assert.equal(started.entries[0].group, started.entries[1].group);
+  assert.notEqual(started.entries[0].group, null);
+  assert.equal(started.entries[0].why, 'First time · your start weight');
+  assert.deepEqual(started.entries[0].sets.map((x) => [x.weight, x.unit, x.reps]), [[135, 'lb', 5], [135, 'lb', 5]]);
+  assert.equal(started.name, 'Workout');
 });

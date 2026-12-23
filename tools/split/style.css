@@ -191,6 +191,23 @@ html:has(.screen--tabs) {
   overflow-wrap: anywhere;
 }
 
+/* Train's date under the title (DESIGN §8 Train [15]). */
+.screen-head__sub {
+  margin-top: var(--space-1);
+  font-size: var(--fs-body-sm);
+  font-weight: var(--weight-regular);
+  color: var(--text-3);
+}
+
+/* The title row above a sub line: the actions centre on the title. They
+   take no height of their own (the buttons overflow it evenly), so the row
+   is exactly the title's line and "Train" sits where History, Stats and
+   Plan put their titles. */
+.screen-head__row--title > .screen-head__actions {
+  align-self: center;
+  height: 0;
+}
+
 .section {
   display: flex;
   flex-direction: column;
@@ -776,6 +793,9 @@ html:has(.screen--tabs) {
 .switch-row__label {
   min-width: 0;
   font-size: var(--fs-body);
+  /* A label that wraps at 360px ("Apply added weight to later sets",
+     DESIGN §7.3 [15]) splits evenly instead of leaving one word alone. */
+  text-wrap: balance;
 }
 
 .switch-row:focus-visible {
@@ -1166,12 +1186,17 @@ button.row:active {
 /* --------------------------------------------------------------------------
    Sheets (DESIGN §7.10). A <dialog> pinned to the bottom of the app column.
    -------------------------------------------------------------------------- */
+/* --kb-inset is the on-screen keyboard's height, set by openSheet from
+   visualViewport while the sheet is open (§7.10 [15]). It's a runtime
+   measurement, not a design token: 0 with no keyboard. The sheet sits on
+   the keyboard's top edge and shrinks by its height. */
 .sheet {
   position: fixed;
   inset: auto 0 0;
+  bottom: var(--kb-inset, 0px);
   width: 100%;
   max-width: var(--app-max-w);
-  max-height: var(--sheet-max-h);
+  max-height: calc(var(--sheet-max-h) - var(--kb-inset, 0px));
   margin: 0 auto;
   padding: 0;
   overflow: hidden;
@@ -1208,7 +1233,7 @@ button.row:active {
 .sheet__inner {
   display: flex;
   flex-direction: column;
-  max-height: var(--sheet-max-h);
+  max-height: calc(var(--sheet-max-h) - var(--kb-inset, 0px));
   padding: 0 var(--page-x) var(--dock-pad-bottom);
 }
 
@@ -1279,6 +1304,17 @@ button.row:active {
   color: var(--text-2);
 }
 
+/* Save and log [15] (DESIGN §7.3): one row, Secondary Save at its own
+   width, then Primary Save and log taking the rest. */
+.sheet--save-log .sheet__foot {
+  flex-direction: row;
+}
+
+.sheet--save-log .sheet__foot .btn--primary {
+  flex: 1;
+  min-width: 0;
+}
+
 .sheet--confirm .sheet__content {
   padding-top: var(--space-2);
 }
@@ -1292,6 +1328,13 @@ button.row:active {
 .sheet__extra {
   display: flex;
   margin-top: var(--space-4);
+}
+
+/* Save as workout sheet (DESIGN §8 Plan [15]): what will be saved, under
+   the Add to list. */
+.save-workout__line {
+  font-size: var(--fs-body-sm);
+  color: var(--text-3);
 }
 
 /* Action sheet rows (the ⋯ menus): icon + label, nothing trailing. */
@@ -1345,7 +1388,7 @@ button.row:active {
    -------------------------------------------------------------------------- */
 .sheet--library {
   --page-x: var(--page-x-dense);
-  height: var(--sheet-max-h);
+  height: calc(var(--sheet-max-h) - var(--kb-inset, 0px));
 }
 
 .sheet--library .sheet__inner {
@@ -1529,6 +1572,70 @@ button.row:active {
   color: var(--text-3);
 }
 
+/* The grip (DESIGN §8 Plan [16]): a --tap-min-calm column at the leading
+   edge, the full height of the row, above the link's stretched layer. The
+   glyph lines up with the row's padding edge, like the ⋯ at the other end.
+   touch-action: none, so a press-and-drag on it moves the row, not the
+   page; swiping anywhere else on the row still scrolls. */
+.plan-row__grip {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: var(--tap-min-calm);
+  min-height: var(--tap-min-calm);
+  margin-left: calc((var(--tap-min-calm) - var(--icon-sm)) / -2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-check);
+  background: none;
+  color: var(--text-3);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.plan-row__grip:active {
+  cursor: grabbing;
+}
+
+.plan-row__grip:focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: calc(var(--focus-w) * -1);
+}
+
+/* While a row is dragged (js/ui/sortable.js): the list stops clipping so
+   the row can ride over its edge, and the other rows slide out of its way.
+   The lifted row floats; while the pointer holds it, it follows with no
+   lag (--dragging), and after a cancel it slides home still lifted, so it
+   passes over its neighbours. Reduced motion collapses --dur-move, so rows
+   jump instead of sliding. A drop that changes the order settles with no
+   animation, since the save re-renders the list. */
+.sortable--active {
+  overflow: visible;
+}
+
+.sortable--active > li {
+  transition: transform var(--dur-move) var(--ease-out);
+}
+
+.sortable__row--lifted {
+  z-index: 2;
+  background: var(--card-bg);
+  border-radius: var(--radius-row);
+  box-shadow: var(--shadow-float);
+}
+
+.sortable--active > .sortable__row--dragging,
+.sortable--settling > li {
+  transition: none;
+}
+
 /* An editor page's Name field, one section gap above what follows. */
 .form--page {
   padding-block: 0;
@@ -1537,6 +1644,22 @@ button.row:active {
 
 .plan-add {
   display: flex;
+}
+
+/* Add workout and Add cardio (DESIGN §8 Plan [15]): side by side, each
+   half the width, while both labels fit; when either wouldn't, they stack
+   full width, Add workout first. Each button's basis is half the row, but
+   never less than its label (min-width), so the switch follows the
+   labels' real width: a narrow screen, larger text and 200% zoom all stack
+   the same way. Labels never truncate. */
+.plan-add--pair {
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.plan-add--pair > .btn {
+  flex: 1 1 calc((100% - var(--space-3)) / 2);
+  min-width: max-content;
 }
 
 /* --------------------------------------------------------------------------
@@ -1775,20 +1898,22 @@ button.plan-row__link {
   white-space: nowrap;
 }
 
-/* "Run · 30:00 · 5 km · last Sep 26" (DESIGN §8 Train [11]): only the
-   exercise name truncates; the values and the date keep their width. */
-.today-card__sub--cardio {
+/* "Run · 30:00 · 5 km · last Sep 26" (DESIGN §8 Train [11], Plan [15]):
+   a cardio-only workout's line on its Train card and its Plan row. Only
+   the exercise name truncates; the values and the date keep their width. */
+.cardio-line {
   display: flex;
   min-width: 0;
 }
 
-.today-card__exercise {
+.cardio-line__exercise {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.today-card__part {
+.cardio-line__part {
   flex: none;
   white-space: pre;
 }
@@ -2811,6 +2936,18 @@ button.plan-row__link {
   gap: var(--space-2);
 }
 
+/* The Last workout sheet's hero (DESIGN §7.17 [15]): Duration, Sets and
+   Exercises in three columns spread across the card, at --fs-num-lg so
+   "1:12:30" still fits all three on one row at 360. */
+.summary__stats--three {
+  justify-content: space-between;
+  column-gap: var(--space-4);
+}
+
+.summary__stats--three .summary__num {
+  font-size: var(--fs-num-lg);
+}
+
 .summary__num {
   font-size: var(--fs-num-xl);
   font-weight: var(--weight-semibold);
@@ -3705,4 +3842,45 @@ button.plan-row__link {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+/* --------------------------------------------------------------------------
+   Train's Start a workout sheet (DESIGN §8 Train [15]): a section per
+   group (the .section gap between them), rows of name, sub line and a
+   trailing play in --text-3 (.row__trail's colour).
+   -------------------------------------------------------------------------- */
+.start-row__play {
+  display: inline-flex;
+}
+
+/* --------------------------------------------------------------------------
+   Train's Last workout sheet (DESIGN §7.17 [15]): the hero, New bests, Sets
+   per muscle, Exercises and Open in History, a section gap apart.
+   -------------------------------------------------------------------------- */
+.last-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap);
+}
+
+.last-sheet > .section + .section {
+  margin-top: 0;
+}
+
+.last-sets {
+  align-items: flex-start;
+}
+
+.last-sets .badge {
+  margin-top: var(--gap-hair);
+}
+
+/* The done sets wrap between sets, never inside one. */
+.last-sets__line {
+  overflow: visible;
+  white-space: normal;
+}
+
+.last-sets__set {
+  white-space: nowrap;
 }

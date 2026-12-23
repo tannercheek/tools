@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   SCHEMA, KINDS, RULES, ACCENTS, ID_LENGTH, EFFORT_VALUES, isEffortTarget,
   shortId, makeIds, defaultSettings, emptyConfig,
-  createRoutine, createWorkout, createSlot, createSession, createEntry, createSet,
+  createRoutine, createSoloRoutine, createWorkout, createSlot, createSession, createEntry, createSet,
 } from '../js/model.js';
 
 // A predictable UUID source: 00000001-…, 00000002-…, …
@@ -337,4 +337,12 @@ test('createSet: a type and 1–8 parts go together; Normal has neither key', ()
   assert.throws(() => createSet(fixedIds(), { type: 'drop', parts: [] }), /1–8 parts/);
   assert.throws(() => createSet(fixedIds(), { type: 'drop', parts: Array(9).fill(parts[0]) }), /1–8 parts/);
   assert.throws(() => createSet(fixedIds(), { type: 'giant', parts }), /Unknown set type/);
+});
+
+// ── Solo workouts (phase 15) ────────────────────────────────────────
+
+test('createSoloRoutine: solo, never active, Repeat, no name, perWeek or next choice', () => {
+  assert.deepEqual(createSoloRoutine(fixedIds()), {
+    id: '00000001', name: '', active: false, rule: 'repeat', perWeek: null, workouts: [], solo: true,
+  });
 });

@@ -144,9 +144,9 @@ export function plannedWeeklySets(routine, exerciseOf) {
 
 // Train's planned week (SPEC §8): every active routine's planned weekly
 // sets added up, then rounded once. Inactive routines, routines with no
-// workouts and cardio add nothing.
+// workouts, Solo workouts (no week, phase 15) and cardio add nothing.
 export function activePlannedWeeklySets(routines, exerciseOf) {
-  return plannedWeek(routines.filter((r) => r.active), exerciseOf);
+  return plannedWeek(routines.filter((r) => r.active && !r.solo), exerciseOf);
 }
 
 // Each routine's sets × its workouts per week ÷ its number of workouts,

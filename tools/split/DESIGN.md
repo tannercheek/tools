@@ -2,7 +2,7 @@
 
 You are building **Split**, a hybrid workout tracker for one person: a phone-first web app in vanilla HTML, CSS and JS. Read this file before writing or changing any UI. **`tokens.css` holds every value.** This file explains how to use them.
 
-Text tagged `[5]`–`[13]` applies once its PLAN step is done. `[13]` is the premium polish (PLAN Phase 13): text tagged with it says which step it lands in. Until then, keep the current design. Train and Stats are the screens called Today and Progress before `[5]`; their routes are still `#/today` and `#/progress`.
+Text tagged `[5]`–`[16]` applies once its PLAN step is done. `[15]` is PLAN Phase 15, fixes from a week of use. `[16]` is PLAN Phase 16, drag to reorder. `[13]` is the premium polish (PLAN Phase 13): text tagged with it says which step it lands in. Until then, keep the current design. Train and Stats are the screens called Today and Progress before `[5]`; their routes are still `#/today` and `#/progress`.
 
 ---
 
@@ -325,8 +325,9 @@ Markup snippets show structure. Styling always goes through tokens.
 - **Value sheet:** opens when you tap any value cell in a set row.
   - Title: "Set 3 · Overhead press". `[12]` A typed set's title names its type: "Drop set 4 · Overhead press", "Myo-reps 4 · Overhead press".
   - Steppers: weight (or added weight), then reps (or time; cardio: time, then distance or speed).
-  - A switch row "Apply to later sets", on by default for weight.
+  - A switch row "Apply to later sets", on by default for weight. `[15]` It reads "Apply weight to later sets" ("Apply added weight to later sets" on bodyweight), because weight is all it carries (SPEC §3 Session). It shows only while a later set of the exercise isn't logged, and never on cardio.
   - Primary "Save".
+  - `[15]` **Save and log:** in a session, for a set that isn't logged (upcoming, current or skipped), the footer is one row: Secondary "Save", then Primary "Save and log" (`check`) taking the rest of the width, both `--control-h`, `--space-3` apart. Save and log closes the sheet and logs the set as the dock's Log does: the rest starts, the live region announces it, and the current ring moves on. A logged set, and every set in History, keeps the single Primary "Save". The Blank weight path (§7.13, "Enter weight") opens this same sheet, so typing the weight and logging is one tap.
 - **Parts `[9]`:** under the main values, one row per part: number, weight (drop sets only), reps and a remove button in a fixed right-hand column. Tapping a value opens its stepper below the row, one at a time. Quiet "Add drop" or "Add mini-set" sits under the list, up to 8 parts. The last part can't be removed; change the set to Normal instead. In a session, targets use `--tap-min`.
 
 ### 7.4 Segmented control
@@ -411,6 +412,8 @@ Markup snippets show structure. Styling always goes through tokens.
   - Behind it: `--scrim`, z-index `--z-scrim`; the sheet is `--z-sheet`.
   - Use `<dialog>` with `showModal()`, so focus is trapped and Esc closes it, and style it yourself.
   - A tap on the scrim or Esc cancels.
+  - `[15]` **Above the keyboard:** while the on-screen keyboard is up, the sheet's bottom sits on the keyboard's top edge and its maximum height shrinks by the keyboard's height, so the focused field and the content under it stay in view. The inset comes from `visualViewport` at runtime (a measurement, not a design value), set as a custom property on the sheet. With no `visualViewport`, nothing changes.
+  - `[15]` A sheet never focuses a text field as it opens, so the keyboard only comes up when I tap one. Initial focus goes to the sheet's first control that isn't a text field, or its close button. Name sheets, whose whole job is typing a name, are the exception.
 - **Action sheet** (the ⋯ menus): a sheet whose body is a grouped list of actions. Each row has an icon, a label and nothing trailing. Destructive rows go last, in `--danger`.
 - **Confirmation sheet** (replaces every browser dialog):
   - A title that asks the question ("Discard this workout?").
@@ -459,7 +462,8 @@ Markup snippets show structure. Styling always goes through tokens.
   For a rep range `[2]`, the hero is the target for today and after it comes `3 × 8–12`.
 - **Effort target hero `[8]`:** `RPE` or `RIR` as the unit before the value (mono `--fs-num-lg`), then `3 sets`. Weight and reps stay in the set rows as normal values, never as targets or misses. Rows use the effort columns in the target's scale. In a mixed workout, each exercise shows its own scale.
 - **Why line:** one line, truncates. See §12.2.
-- **The ⋯ action sheet:** Swap exercise, Exercise settings, Remove from this session; in the plan: Move up, Move down, Superset with next.
+- **The ⋯ action sheet:** Swap exercise, Exercise settings, Remove from this session; in the plan: Move up, Move down, Superset with next. (Only Remove was built: Swap is a SPEC v2 idea and SPEC has no Exercise settings in a session.)
+  `[15]` In a session: **Move up** (`arrow-up`), **Move down** (`arrow-down`), **Superset with next** (`link`) or **Ungroup** (`unlink`), then **Remove from this session** (`trash-2`, last, in `--danger`). The rules match the workout editor's: a lone exercise hops over a superset instead of landing inside it, and Move up / Move down are disabled at the ends (`aria-disabled`). On a superset card each block's label row has its own ⋯. After a change, focus goes to the moved exercise's ⋯, and the current set's ring follows the new order without scrolling.
 - **Collapsed exercise:** when every set is logged or skipped, the card collapses after `--dur-base`.
   - Row 1: the label, plus a "Done" tag at the right.
   - Row 2: the weight (mono `--fs-num-md` + unit), then one **set chip** per set (`--check-box` square, `--radius-check`, mono `--fs-num-sm` 600), then a `chevron-down` icon button to expand.
@@ -668,6 +672,12 @@ LAST WORKOUT
   - The 3 most-worked muscles as a phrase, "Middle back, shoulders, biceps" (`--fs-caption` `--text-3`, the quietest line), up to two lines. No sets here: the figure shows where the work went, and the sheet has the numbers.
 - **Label:** "Push, yesterday. 3 push, 1 pull. Most sets: triceps 7, shoulders 5, chest 4. Show sets".
 - It opens a sheet titled with the session's name: the relative map (below) with the label "Sets per muscle · Yesterday", the small figure and compact bars, as in the summary.
+- `[15]` **The sheet shows more of the session**, top to bottom, `--section-gap` between sections:
+  - **Hero card**, the summary's (§8 Session summary) in three columns: Duration (`52:10`), Sets (`15`) and Exercises (`6`), each mono `--fs-num-lg` over its label, so a duration past an hour still fits all three on one row at 360. No "/16" or missed line: the planned count isn't kept once a session is finished.
+  - **New bests**, as in the summary: one row per exercise whose e1RM in this session beat every session before it, with the trailing `231 lb` and PR tag and the sub line "from 205 × 5". No section when there are none.
+  - **Sets per muscle** (unchanged).
+  - **Exercises:** a grouped list (§7.8, `--raised` in the sheet), one row per exercise with a done set, in session order, with A1/A2 badges for supersets. The title is the name; the sub line lists the done sets in mono, with units in Geist, wrapping between sets and never inside one: `185 × 5, 5, 4` when the weight doesn't change, else `185 × 5 · 175 × 6`; `BW × 8, 8, 7` or `+20 × 8`; `0:45, 0:40`; `30:00 · 5 km`. A drop or myo set adds `D` or `M` before it. The rows aren't buttons.
+  - **Open in History:** Secondary, full width, `chevron-right` after the label, going to `#/history/<sessionId>`. Back from there returns to History, not to the sheet.
 - Without the figure, the text fills the card. With no finished strength session, there's no card.
 
 #### Relative map
@@ -719,6 +729,7 @@ SETS PER MUSCLE
 | Session, empty workout | No exercises yet | Add one to start logging. | Add exercise (the dock Primary) |
 | History | No sessions yet | Finished workouts show up here. | — |
 | Plan | No routines | Make one to plan your week. | New routine |
+| Start a workout sheet, no workouts `[15]` | No workouts yet | Make one in Plan, or start an empty workout. | Open Plan |
 | Routine, no workouts | No workouts | Add the days you train. | Add workout |
 | Workout, no exercises | No exercises | Pick from the library. | Add exercise |
 | Library, no results | No match for "…" | Check the spelling or make it. | Create "…" |
@@ -757,12 +768,19 @@ Phases are in brackets. Every screen exists in light and dark.
 
 ### Train `[1]`
 - **Title block:** the kicker (the date) and "Train" (before `[5]`, "Today"), with the round `settings` icon button at the top right.
+  `[15]` The date moves under the title as a sub line ("Thursday, Dec 10", `--fs-body-sm` 400 `--text-3`, `--space-1` below the title), so "Train" sits on the same line as History, Stats and Plan, which have no kicker. The header's buttons stay centred on the title, not on the title and date together. Pushed screens keep their kickers above the title.
 - **Session banner** (only while a session is running), first in the list.
   - A current card: the label "In progress", the workout name (`--fs-title`), and mono `38:12 · 5/16 sets` in `--text-2`.
   - **Primary "Resume"**, full width.
   - While the banner shows, every Start button below becomes Secondary.
 - **Last workout:** the card from §7.17, after the banner (or first, with no banner), `--section-gap` below it. Nothing until a strength session is finished.
 - **Header `[13]`:** at the right of the title, two round filled Icon buttons `--space-2` apart: **＋** (`plus`, labelled "Empty workout or log cardio"), then Settings. The ＋ opens an action sheet (§7.10) titled "Start or log" with **Empty workout** (`plus`) and **Log cardio** (`activity`). Empty workout starts as before (confirming first if a session is in progress); Log cardio opens its sheet. The ＋ only appears once the store has loaded. This replaces the buttons below.
+  - `[15]` The menu gets a third row, **Start a workout** (`list`), between Empty workout and Log cardio. The ＋'s label becomes "Start or log".
+  - `[15]` **Start a workout sheet:** a bottom sheet titled "Start a workout", from Train, so `--tap-min-calm`.
+    - One section per group, each a section label over a grouped list (§7.8, `--raised`): "Solo workouts" first (when it has any), then every routine with workouts in Plan order, inactive ones included. An inactive routine's label adds "· Off" in `--text-3`.
+    - Each row: the workout's name, the sub line as on its Train card ("6 exercises · last Sep 26", or the cardio line), and `play` (`--icon-md`, `--text-3`) at the trailing edge. The whole row is the button.
+    - A tap closes the sheet and starts that workout, as its Start on Train does, confirming first while a session is in progress. Then the Session screen opens.
+    - With no workouts anywhere, the sheet shows its empty state (§7.18).
 - **Start empty workout:** Outline, full width. It used to sit right after the banner; it now comes after the routines (see the end of this list). `[13]` Replaced by the header's ＋.
 - `[11]` **Empty workout** and **Log cardio** take its place: two Outline buttons side by side, each half the width, `--space-3` apart. In the pair, a button's side padding is `--space-3`. They have no icons: with one, "Empty workout" doesn't fit at 360. Labels never truncate.
 - `[12]` **The pair gets its icons back and stacks when it has to:**
@@ -813,6 +831,7 @@ Phases are in brackets. Every screen exists in light and dark.
   - A sub line "1 missed · 1 skipped".
 - `[2]` **New bests:** a grouped list with one row per exercise that set a new e1RM. Each row has the name, a trailing `231 lb` in mono plus a PR tag, and a sub line "from 205 × 5".
 - `[4]` **Sets this session:** the muscle map (§7.17) for this session, after New bests, compact: the small figure, with muscle lines `--space-1` apart and bars `--progress-h` tall. Text sizes don't change, and the legend and untrained line stay. With no done sets, there's no label or cards.
+- `[15]` **Save as workout:** for an empty workout with at least one done set, a Secondary "Save as workout" (`copy-plus`), full width, after the muscle map. It opens the Save as workout sheet (§8 Plan). After saving, the button turns disabled and reads "Saved to Solo workouts" (or the routine's name), so it can't save twice and needs no toast.
 - **Dock:** Primary "Done" (back to Train).
 
 ### History `[1]`
@@ -837,23 +856,38 @@ Phases are in brackets. Every screen exists in light and dark.
   - `[11]` **Duration sheet:** a bottom sheet titled "Duration". It has the Value sheet's time stepper (± 1 minute, typed `m:ss` or `h:mm:ss`), from 0:01 to 24:00:00, and Primary "Save".
   - Both sheets open from History, so their minimum is `--tap-min-calm`, and the reused controls keep their size.
   - Exercise cards with editable set rows in their logged states. There's never a current row here. Edits save immediately.
+  - `[15]` Secondary "Save as workout" (`copy-plus`), `--control-h-sm` and centred, after the exercise cards, as in the summary (and disabled with "Saved to …" after saving, until the screen is left). Not shown for a session with no done sets.
   - At the bottom, Danger "Delete session", which opens a confirmation sheet.
 
 ### Plan `[1]`, rules `[2]`, rest `[3]`, muscle preview `[4]`
 - **Routines list:**
   - Title "Plan", with a round **Primary** `plus` icon button (`--icon-btn-lg`) at the top right for New routine (the Liftboard pattern).
   - A grouped list: name, the sub line "4 workouts · Linear", and a switch at the trailing edge for Active. The switch has its own 44 px target. A tap anywhere else on the row opens the editor.
+  - `[16]` **Drag to reorder:** with two or more routines, each row starts with a grip (`grip-vertical`, `--icon-sm`, `--text-3`) in a `--tap-min-calm` column the full height of the row, its glyph on the row's padding edge. It's a real button labelled "Reorder Upper/Lower".
+    - A press on the grip lifts the row (`--card-bg`, `--radius-row`, `--shadow-float`) and it follows the pointer, kept within the list. The other rows slide out of its way (`--dur-move`, `--ease-out`) once its leading edge passes their middle. Near the top of the screen or the tab bar, the page scrolls.
+    - Letting go saves the new order once and the list settles with no animation. Escape, or a cancelled touch, slides the row back and saves nothing. With reduced motion on, rows jump instead of sliding.
+    - Only the grip starts a drag (`touch-action: none` on it alone), so swiping elsewhere on a row scrolls, the name opens the editor and the switch toggles.
+    - On the keyboard, ArrowUp / ArrowDown on a grip move its routine one place; focus stays on its grip and the live region says "Upper/Lower, 2 of 4". Nothing happens at the ends.
+    - `[16]` Solo workouts' rows get the same grip, labelled "Reorder Arms", before the name; the ⋯ stays at the trailing edge.
+  - `[15]` **Solo workouts:** after the routines, `--section-gap` below them, the section label "Solo workouts" with its count, then a grouped list of its workouts: name, "6 exercises" (or the cardio line, below), and ⋯ with Rename, Duplicate, Move up, Move down and Delete, as in the routine editor. A tap opens the workout editor. Under the list sit Quiet "Add workout" and Quiet "Add cardio" side by side (the routine editor's pair, below). With none yet, only the label (no count) and the pair show. The container has no switch, no rule, no name field and no editor page of its own.
 - **Routine editor:**
   - **Title block `[11]`:** the back button, the kicker "Routine", the routine's name as title, and ⋯ at the top right.
+  - `[15]` The ⋯ action sheet gets **Move up** (`arrow-up`) and **Move down** (`arrow-down`) before Delete routine, disabled at the ends of the list (`aria-disabled`). They move the routine in Plan's list, and so on Train. Focus returns to the ⋯.
   - **Order `[6]`:** Name, planning strip, Progression, Workouts, then Workouts per week (a stepper, 1–14, with a "Same as workouts (4)" chip). This replaces Sets per rotation. Progression sits above Workouts, so the routine's rule is read before its days.
   - A Name input.
   - A Workouts section: a grouped list with rows of name, "6 exercises" and ⋯. The action sheet offers Rename, Duplicate, Move up, Move down and Delete; at the ends, Move up and Move down are disabled with `aria-disabled`.
+  - `[16]` With two or more workouts, each row starts with the routines' grip (labelled "Reorder Upper A") and drags the same way: lift, slide, one save on release, Escape to cancel, arrow keys with an announcement ("Upper A, 2 of 4"). Train's row and the Start a workout sheet follow the new order.
   - Quiet "Add workout".
+  - `[15]` **Add cardio:** Quiet "Add cardio" (`activity`) sits beside Add workout, the two side by side, each half the width, `--space-3` apart, and stacking full width (Add workout first) when either label wouldn't fit, as the `[12]` Train pair did. In the routine's empty state, the card keeps its Add workout button and Add cardio sits under the card.
+    - It opens an "Add cardio" sheet (`--tap-min-calm`): **Activity**, single-select chips in one scrolling line, as in the Log cardio sheet (most recently logged first, hidden custom exercises left out, none selected at first); **Time**, the Exercise settings minutes stepper, starting at the cardio slot default; Primary **Add**, disabled until an activity is chosen.
+    - Add closes the sheet and adds the workout at the end of the list. Focus goes to its row's ⋯.
+  - `[15]` **Cardio rows:** a workout whose only exercise is cardio shows that exercise and its target in place of the count, as its Train card does: "Run · 30:00" (time mono, unit-less). This applies in the routine editor and in Solo workouts.
   - `[2]` A "Progression" row that opens the rule picker sheet: radio rows, each with the rule name, one line describing it, and a `check` on the selected one.
   - `[4]` **Sets per rotation** (before `[6]`): the muscle map (§7.17), after Progression, with the small figure and full-size bars. It counts the planned sets for one full rotation (every workout once), not weekly sets. With no planned sets, there's no label or cards.
 - **Workout editor:**
   - **Title block `[11]`:** the back button, the kicker "Workout · Upper/Lower" (its routine's name), and the workout's name as title. This kicker and the routine editor's stay on one line, so a long routine name truncates with an ellipsis. Other kickers wrap.
   - **Order `[6]`:** Name, the whole routine's planning strip, then Exercises.
+  - `[15]` **A solo workout's editor:** the kicker is "Workout · Solo workouts", Back goes to `#/plan`, and there's no planning strip, because a solo workout has no week.
   - A Name input.
   - The exercise list: each row has the label and a mono target (`3 × 5 · 95 lb`), with supersets grouped and badged A1/A2. Each row's ⋯ offers Settings, Move up, Move down, Superset with next (or Ungroup) and Remove.
   - **Rows `[8]` `[9]`:** effort targets read `3 sets · RPE 8`. Drop and Myo follow the target as neutral tags.
@@ -891,11 +925,17 @@ Phases are in brackets. Every screen exists in light and dark.
     - Opening it shows the numbered steps as an `<ol>` in `--fs-body-sm` `--text-2`, `--space-2` apart. It fades in over `--dur-base`, with no height animation (§9).
     - There's no How to when the library has no steps for the exercise, or `data/instructions.json` can't load.
   - The sheet opens from Plan, so its targets meet `--tap-min-calm`.
+- **Save as workout sheet `[15]`:** a bottom sheet titled "Save as workout", opened from the session summary or History, so `--tap-min-calm`.
+  - **Name:** an input (§7.2), filled with the session's name, or "Workout" for an unnamed empty workout. Not focused on open (§7.10).
+  - **Add to:** radio rows in a grouped list (`--raised`), as in the rule picker: "Solo workouts" first and selected, then every routine in Plan order. Each row has the name and a `check` when selected; an inactive routine's row adds the sub line "Off".
+  - A line in `--fs-body-sm` `--text-3` under the list: "6 exercises · 18 sets" (what will be saved).
+  - Primary **Save**, disabled while the name is blank. It closes the sheet and focus goes back to the button that opened it (§8 Session summary).
 
 ### Library sheet `[1]`
 - A full-height sheet with `--page-x-dense` padding.
 - **Header:** the title "Library" and a Quiet "New" button (`plus`).
 - **Search input** with a `search` icon at its start. It's sticky at the top of the sheet.
+  `[15]` It isn't focused when the sheet opens, so Add exercise shows the filters and results with no keyboard in the way. Initial focus goes to the close button. Tapping search brings the keyboard up, and the sheet sits above it (§7.10), so the sticky search and the first results stay in view.
 - **Equipment:** multi-select chips in one scrolling line: Barbell, Dumbbell, Cable, Machine, Bodyweight, Kettlebell, Band, Other.
 - **Muscle:** single-select chips with counts in one scrolling line ("All 86", "Chest 14", …).
 - **Results:** a grouped list. Each row has a kind icon tile (`dumbbell` weighted, `person-standing` bodyweight, `timer` timed, `activity` cardio), the name, and the sub line "Chest · Barbell".
@@ -997,6 +1037,8 @@ See §7.10. It's used for Discard workout, Delete session, Delete routine/workou
 | Log as done `[11]` | `check` |
 | Empty workout · Log cardio `[12]` (`[13]`: Train's ＋ and its menu rows) | `plus` · `activity` |
 | How to (closed / open) `[12]` | `chevron-down` · `chevron-up` |
+| Start a workout (menu row) · its rows · Save as workout · Add cardio `[15]` | `list` · `play` · `copy-plus` · `activity` |
+| Drag to reorder `[16]` | `grip-vertical` |
 | Edit · Duplicate · Move · Superset / ungroup · Delete | `pencil` · `copy` · `arrow-up` / `arrow-down` · `link` / `unlink` · `trash-2` (only in action sheets, next to the word) |
 | Missed chip · Change up / down | `arrow-down` · `arrow-up` / `arrow-down` |
 | Tabs | `dumbbell` · `history` · `chart-column` · `clipboard-list` |

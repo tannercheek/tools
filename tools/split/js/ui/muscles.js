@@ -7,11 +7,16 @@
 // small figure (phase 12). The counts, shares, levels, zones, order and legend come from
 // js/muscles.js; this file only draws them.
 
+import { sessionStats, setsLine } from '../history.js';
 import { MUSCLES, muscleLabel, FORCE_LABELS } from '../library.js';
 import { OVER_SETS, legendItems, zoneCounts, muscleVolume } from '../muscles.js';
+import { supersetLabels } from '../plan.js';
+import { sessionNewBests } from '../progress.js';
+import { formatTime } from '../units.js';
 import {
-  h, svg, icon, card, chip, chipRow, emptyState, sectionLabel, openSheet, nextId,
+  h, svg, icon, card, chip, chipRow, emptyState, sectionLabel, openSheet, nextId, button, list,
 } from './components.js';
+import { newBestsSection } from './bests.js';
 
 // ── The figure's shapes ─────────────────────────────────────────────
 
@@ -154,7 +159,11 @@ const LAST_MUSCLES = 3;
 //   last: lastWorkout()'s result
 //   name: the session's name (or the empty workout's)
 //   day:  "Yesterday", from units.dayLabel
-export function lastWorkoutCard(last, { name, day }) {
+// For the sheet (phase 15):
+//   sessions:   the logged sessions, for its new bests
+//   units:      settings.units
+//   exerciseOf: id → exercise, or undefined when it isn't known
+export function lastWorkoutCard(last, { name, day, sessions = [], units = 'lb', exerciseOf = () => undefined }) {
   if (!last) return null;
   const volume = muscleVolume(last.sets);
   const top = volume.trained.slice(0, LAST_MUSCLES);
@@ -166,7 +175,7 @@ export function lastWorkoutCard(last, { name, day }) {
       class: 'card card--dense muscle-strip last-workout',
       'aria-label': lastWorkoutLabel({ name, day, forces: last.forces, top }),
       'data-focus-key': 'last-workout',
-      onClick: () => openLast(volume, name, day),
+      onClick: () => openLast(last, { volume, name, day, sessions, units, exerciseOf }),
     },
     body && h('span', { class: 'muscle-figure muscle-figure--thumb', 'aria-hidden': 'true' },
       VIEWS.map(([view]) => figureView(view, levelsOf(volume)))),
@@ -201,14 +210,77 @@ export function lastWorkoutLabel({ name, day, forces, top }) {
   return `${parts.join('. ')}. Show sets`;
 }
 
-// Every muscle's sets in that workout: the summary's map, in a sheet.
-function openLast(volume, name, day) {
-  openSheet({
-    title: name,
-    content: [muscleMap(volume, {
-      label: `Sets per muscle · ${day}`, smallFigure: true, compact: true, emptyTitle: 'No muscles counted',
-    })],
+// The last workout in a sheet (DESIGN §7.17 [15]): its duration, sets and
+// exercises, any new bests it set, every muscle's sets (the summary's map),
+// each exercise's done sets, then Open in History.
+function openLast(last, { volume, name, day, sessions, units, exerciseOf }) {
+  const { session } = last;
+  const stats = sessionStats(session);
+  const bests = sessionNewBests({ session, sessions, exerciseOf, units });
+  const shown = session.entries
+    .map((entry) => ({ entry, exercise: exerciseOf(entry.exerciseId) }))
+    .map((row) => ({ ...row, line: setsLine(row.entry, row.exercise?.kind, units) }))
+    .filter((row) => row.line !== null);
+  // Badges over the exercises shown, so a superset whose partner was
+  // skipped has none.
+  const labels = supersetLabels(shown.map(({ entry }) => entry));
+
+  const history = button({
+    label: 'Open in History', variant: 'secondary', block: true, focusKey: 'last-open-history',
+    onClick: () => sheet.close('history'),
   });
+  history.append(icon('chevron-right', 'md'));
+
+  let sheet;
+  sheet = openSheet({
+    title: name,
+    className: 'sheet--last',
+    content: [h('div', { class: 'last-sheet' },
+      lastStats(stats),
+      newBestsSection(bests, units),
+      muscleMap(volume, {
+        label: `Sets per muscle · ${day}`, smallFigure: true, compact: true, emptyTitle: 'No muscles counted',
+      }),
+      shown.length > 0 && h('section', { class: 'section' },
+        sectionLabel('Exercises'),
+        list(shown.map((row) => exerciseSetsRow({ ...row, label: labels.get(row.entry.id) })), { label: 'Exercises' })),
+      history)],
+    // After the sheet has gone, so the History detail isn't under it.
+    onClose: (result) => {
+      if (result === 'history') location.hash = `#/history/${encodeURIComponent(session.id)}`;
+    },
+  });
+}
+
+// The summary's hero card in three columns: Duration, Sets, Exercises. No
+// "/16": the planned count isn't kept once a session is finished.
+function lastStats({ seconds, sets, exercises }) {
+  const stat = (label, value) => h('div', { class: 'summary__stat' },
+    h('p', { class: 'label' }, label),
+    h('p', { class: 'summary__num num' }, value));
+  return card({ tag: 'section', className: 'summary' },
+    h('div', { class: 'summary__stats summary__stats--three' },
+      stat('Duration', formatTime(seconds)),
+      stat('Sets', String(sets)),
+      stat('Exercises', String(exercises))));
+}
+
+// A row that isn't a button: the A1/A2 badge, the name, and the done sets,
+// wrapping between sets and never inside one. A screen reader gets the
+// spoken line in place of the symbols.
+function exerciseSetsRow({ entry, exercise, line, label }) {
+  const name = exercise?.name ?? entry.exerciseId;
+  return h('div', { class: 'row last-sets' },
+    label && h('span', { class: 'badge num', 'aria-hidden': 'true' }, label),
+    h('span', { class: 'row__text' },
+      h('span', { class: 'row__title', 'aria-hidden': 'true' }, name),
+      h('span', { class: 'visually-hidden' }, `${label ? `${label}, ` : ''}${name}: ${line.spoken}`),
+      h('span', { class: 'row__sub last-sets__line', 'aria-hidden': 'true' }, line.chunks.map((c) => [
+        c.sep,
+        h('span', { class: 'last-sets__set' },
+          h('span', { class: 'num' }, c.text),
+          c.unit && h('span', { class: 'unit' }, c.unit)),
+      ]))));
 }
 
 // ── One exercise (phase 12) ─────────────────────────────────────────

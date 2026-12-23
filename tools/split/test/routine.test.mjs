@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { nextWorkout, finishedSessionsOf, todayRows } from '../js/routine.js';
+import { nextWorkout, finishedSessionsOf, todayRows, startableWorkouts } from '../js/routine.js';
 
 // Local-time timestamps, so dates don't shift with the machine's timezone.
 const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).toISOString();
@@ -246,4 +246,69 @@ test('nextOverride: each workout keeps its own last session', () => {
   const sessions = [done('s1', 'r1', 'wA', 2026, 9, 24)];
   const [row] = todayRows([choose(routine, 'wC', at(2026, 9, 25))], sessions);
   assert.deepEqual(lasts(row), [null, 's1', null]);
+});
+
+// ── startableWorkouts ───────────────────────────────────────────────
+
+const groups = (list) => list.map((g) => g.routine.id);
+// A solo container as phase 15.10 will store it (SPEC §9 solo).
+const solo = {
+  id: 'rS', name: '', solo: true, active: false, rule: 'repeat', perWeek: null,
+  workouts: [{ id: 'wS1', name: 'Arms', slots: [] }, { id: 'wS2', name: 'Core', slots: [] }],
+};
+
+test('startableWorkouts: no routines → nothing', () => {
+  assert.deepEqual(startableWorkouts([], []), []);
+});
+
+test('startableWorkouts: every routine with workouts, in Plan order, inactive ones included', () => {
+  assert.deepEqual(groups(startableWorkouts([other, off, routine], [])), ['r2', 'r3', 'r1']);
+  assert.deepEqual(groups(startableWorkouts([off], [])), ['r3']);
+});
+
+test('startableWorkouts: a routine with no workouts is left out', () => {
+  assert.deepEqual(groups(startableWorkouts([empty, routine], [])), ['r1']);
+  assert.deepEqual(startableWorkouts([empty], []), []);
+});
+
+test('startableWorkouts: solo workouts first, wherever the container sits', () => {
+  assert.deepEqual(groups(startableWorkouts([routine, off, solo], [])), ['rS', 'r1', 'r3']);
+  assert.deepEqual(groups(startableWorkouts([routine, { ...solo, workouts: [] }], [])), ['r1']);
+});
+
+test('startableWorkouts: workouts in routine order, not rotation order', () => {
+  const [group] = startableWorkouts([routine], [done('s1', 'r1', 'wA', 2026, 9, 24)]);
+  assert.deepEqual(order(group), ['wA', 'wB', 'wC']);
+  assert.equal(group.routine, routine);
+});
+
+test('startableWorkouts: each workout carries its own newest finished session in its routine', () => {
+  const sessions = [
+    done('s1', 'r1', 'wA', 2026, 9, 20),
+    done('s2', 'r1', 'wA', 2026, 9, 24), // newer A
+    done('s3', 'r1', 'wC', 2026, 9, 22),
+    done('s4', 'r2', 'wB', 2026, 9, 26), // another routine's session, same workout id
+    { ...done('s5', 'r1', 'wB', 2026, 9, 27), finishedAt: null }, // in progress
+  ];
+  const [group] = startableWorkouts([routine], sessions);
+  assert.deepEqual(lasts(group), ['s2', null, 's3']);
+});
+
+test('startableWorkouts: an inactive routine still gets its last sessions', () => {
+  const [group] = startableWorkouts([off], [done('s1', 'r3', 'wR', 2026, 9, 24)]);
+  assert.deepEqual(lasts(group), ['s1']);
+});
+
+// ── Solo workouts (phase 15) ────────────────────────────────────────
+
+test('todayRows: Solo workouts never get a row, even if stored active', () => {
+  assert.deepEqual(todayRows([routine, solo], []).map((r) => r.routine.id), ['r1']);
+  assert.deepEqual(todayRows([{ ...solo, active: true }, routine], []).map((r) => r.routine.id), ['r1']);
+  assert.deepEqual(todayRows([solo], []), []);
+});
+
+test('a solo session doesn\'t move a routine\'s rotation', () => {
+  const sessions = [done('s1', 'r1', 'wA', 2026, 9, 22), done('s2', 'rS', 'wS1', 2026, 9, 24)];
+  const [row] = todayRows([routine, solo], sessions);
+  assert.deepEqual(order(row), ['wB', 'wC', 'wA']);
 });

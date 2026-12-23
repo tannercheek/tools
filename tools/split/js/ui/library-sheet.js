@@ -325,7 +325,9 @@ export async function openLibrary({ store, ids = makeIds() } = {}) {
 
     const sheet = openSheet({
       className: 'sheet--library',
-      initialFocus: () => search,
+      // The close button, not search, so Add exercise opens on the filters
+      // and results with no keyboard (§8 Library sheet [15]).
+      initialFocus: (dialog) => dialog.querySelector('[data-focus-key="sheet-close"]'),
       onClose: (result) => resolve(Array.isArray(result) ? result : []),
       ...listView(),
     });

@@ -6,7 +6,7 @@
 // user input are safe to pass anywhere.
 
 import { icon } from './icons.js';
-import { stepValue, parseDecimal } from '../units.js';
+import { stepValue, parseDecimal, formatTime, formatDistance } from '../units.js';
 
 export { icon };
 
@@ -456,6 +456,25 @@ export function tag({ text, tone = 'neutral', icon: iconName, num = false, small
     iconName && icon(iconName, 'xs'), text);
 }
 
+// ── Cardio line (DESIGN §8 Train [11], Plan [15]) ───────────────────
+
+// "Run · 30:00 · 5 km · last Sep 26": a cardio-only workout's exercise and
+// target, read the same on its Train card and its Plan row. The time and
+// distance are values (mono, unit in Geist; DESIGN §4.3). Only the
+// exercise name truncates; numbers never do (§4.4).
+//   target:    session.cardioTarget's { exercise, seconds, distance, distanceUnit }
+//   tag:       the element ('p' on Train, 'span' in a row)
+//   className: the wrapper's own classes (its type size and colour)
+//   extra:     text after the target ("last Sep 26"), or null
+export function cardioLine({ exercise, seconds, distance, distanceUnit }, { tag = 'p', className, extra = null } = {}) {
+  const part = (...children) => h('span', { class: 'cardio-line__part' }, ' · ', ...children);
+  return h(tag, { class: ['cardio-line', className] },
+    h('span', { class: 'cardio-line__exercise' }, exercise.name),
+    seconds !== null && part(h('span', { class: 'num' }, formatTime(seconds))),
+    distance !== null && part(h('span', { class: 'num' }, formatDistance(distance)), h('span', { class: 'unit' }, distanceUnit)),
+    extra && part(extra));
+}
+
 // ── Cards, lists and section labels (§7.8) ──────────────────────────
 
 // A card. current: the stronger border; empty: dashed, transparent;
@@ -572,6 +591,23 @@ export function emptyState({ title, line, action } = {}) {
     action && button({ ...action, variant: 'secondary', size: 'sm' }));
 }
 
+// ── Live region (§7.14) ─────────────────────────────────────────────
+
+// One polite live region for the whole app. It lives on <body>, outside the
+// re-rendered screen, so an announcement isn't lost when the DOM is
+// replaced right after it (a set logged, a routine moved).
+let live = null;
+
+export function announce(text) {
+  if (!live) {
+    live = h('div', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite' });
+    document.body.append(live);
+  }
+  live.textContent = '';
+  // A fresh text node after clearing makes screen readers repeat a phrase.
+  requestAnimationFrame(() => { live.textContent = text; });
+}
+
 // ── Sheets (§7.10) ──────────────────────────────────────────────────
 
 // A bottom sheet on <dialog> + showModal(): focus is trapped, Esc or a tap
@@ -582,7 +618,10 @@ export function emptyState({ title, line, action } = {}) {
 //   content:      nodes for the body (it scrolls)
 //   footer:       nodes pinned at the bottom (the sheet's Primary)
 //   closeButton:  show the × in the header (default true)
-//   initialFocus: (dialog) → element to focus first
+//   initialFocus: (dialog) → element to focus first. Never a text field,
+//                 except in a name sheet (§7.10 [15]): the keyboard comes
+//                 up only when one is tapped. Without it, showModal()
+//                 focuses the first control, a header button.
 //   onClose(result): after the sheet has gone; result is what close() got,
 //                    or undefined for Esc / scrim / ×
 // Returns { dialog, close(result), show(view) }. show() swaps the title,
@@ -606,7 +645,7 @@ export function openSheet({ closeButton = true, initialFocus, onClose, className
       back && iconButton({ icon: 'chevron-left', label: 'Back', variant: 'filled', onClick: back }),
       h('h2', { class: 'sheet__title', id: titleId }, title),
       h('div', { class: 'sheet__actions' }, actions,
-        closeButton && iconButton({ icon: 'x', label: 'Close', onClick: () => close() })),
+        closeButton && iconButton({ icon: 'x', label: 'Close', focusKey: 'sheet-close', onClick: () => close() })),
     ].filter(Boolean));
     body.replaceChildren(...[content].flat(Infinity).filter(Boolean));
     body.scrollTop = 0;
@@ -614,9 +653,28 @@ export function openSheet({ closeButton = true, initialFocus, onClose, className
   }
   show(view);
 
+  // Above the on-screen keyboard (§7.10 [15]): --kb-inset is the
+  // keyboard's height, measured from visualViewport while the sheet is
+  // open. A runtime measurement, not a design value. No visualViewport:
+  // nothing is set and the sheet sits at the bottom as before.
+  const viewport = window.visualViewport;
+  function fitKeyboard() {
+    const inset = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
+    dialog.style.setProperty('--kb-inset', `${inset}px`);
+  }
+  if (viewport) {
+    viewport.addEventListener('resize', fitKeyboard);
+    viewport.addEventListener('scroll', fitKeyboard);
+    fitKeyboard();
+  }
+
   function finish(result) {
     if (closed) return;
     closed = true;
+    if (viewport) {
+      viewport.removeEventListener('resize', fitKeyboard);
+      viewport.removeEventListener('scroll', fitKeyboard);
+    }
     if (dialog.open) dialog.close();
     dialog.remove();
     if (opener?.isConnected) opener.focus({ preventScroll: true });
@@ -744,10 +802,23 @@ export function nameSheet({
 // action: a node for the top right (e.g. the Settings icon button).
 // truncateKicker: keep the kicker on one line with an ellipsis (Plan's
 // editors, where it holds a routine name); other kickers wrap.
-export function screenHeader({ title, kicker, back, action, truncateKicker = false } = {}) {
-  const titles = h('div', { class: 'screen-head__titles' },
-    kicker && h('p', { class: ['screen-head__kicker', truncateKicker && 'screen-head__kicker--truncate'] }, kicker),
-    h('h1', { class: 'screen-head__title' }, title));
+// sub: a line under the title (Train's date, DESIGN §8 Train [15]), so the
+// title sits at the same height as tab screens with nothing above it.
+export function screenHeader({ title, kicker, sub, back, action, truncateKicker = false } = {}) {
+  const kickerLine = kicker
+    && h('p', { class: ['screen-head__kicker', truncateKicker && 'screen-head__kicker--truncate'] }, kicker);
+  const heading = h('h1', { class: 'screen-head__title' }, title);
+  const subLine = sub && h('p', { class: 'screen-head__sub' }, sub);
+  // Tab screen with a sub line: the action shares a row with the title
+  // alone, so it centres on the title, not on the title and sub together.
+  if (sub && !back) {
+    return h('header', { class: 'screen-head' },
+      h('div', { class: 'screen-head__titles' },
+        kickerLine,
+        h('div', { class: 'screen-head__row screen-head__row--title' }, heading, action),
+        subLine));
+  }
+  const titles = h('div', { class: 'screen-head__titles' }, kickerLine, heading, subLine);
   // Pushed: [back … action] above the title. Tab screen: title … action.
   if (back) {
     return h('header', { class: 'screen-head' },

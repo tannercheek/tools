@@ -2,7 +2,7 @@
 
 Small steps, one per fresh Claude Code session. Each phase ends with a usable app. Steps marked **(design)** need DESIGN.md and tokens.css in the folder; steps 1.1–1.6 can run before the design chat is done.
 
-Mark a step done by changing `[ ]` to `[x]` in its heading.
+Mark a step done by changing `[ ]` to `[x]` in its heading. **Claude ticks the box itself** as the last change of a step, once its tests pass and the "Done when" list is met. That's the only edit to PLAN.md a step makes unless it says otherwise. If something on the list couldn't be checked (an iPhone-only check, say), tick it anyway and say which item is left for me in the finish notes.
 
 ## How to run a step
 
@@ -14,7 +14,8 @@ CLAUDE.md, SPEC.md, PLAN.md, DESIGN.md, tokens.css
 Do step <next step of plan> of PLAN.md only.
 1. Tell me in two or three lines what you'll create or change.
 2. Do the step.
-3. Run the tests and report the result.
+3. Run the tests and report the result. When they pass and the step's
+   "Done when" list is met, tick its box in PLAN.md.
 4. Finish with: files changed, test results, a short "how to check it" list,
    anything you were unsure about, and a suggested commit message.
 
@@ -996,4 +997,293 @@ From the second 2026-12-06 decision (SPEC §3 Stats, Cardio).
 - tests pass
 - on a run, each range redraws the pace curve with the right first date and scale, and a range with no runs shows its line
 - a range chosen on a lift is still chosen on a run, and the other way round, until reload
+- 360px and 390px, light and dark
+
+---
+
+## Phase 15 — A week of use
+
+From the 2026-12-10 notes after a week of logging real workouts (SPEC §2, §3, §9, §11 and the decision log; DESIGN `[15]`). The SPEC and DESIGN text is written and tagged (phase 15) / `[15]`. Until a step is done, the app keeps its current behaviour. Steps run from smallest to largest. The one exception is 15.11, which needs 15.10's Solo workouts as its default home.
+
+Two notes turned out not to be missing features:
+
+- **Supersets** were built in 1.10, but only in Plan: workout editor → an exercise's ⋯ → Superset with next. A session's ⋯ only has Remove, which is why an empty workout can't make one (15.5).
+- **Apply to later sets** has only ever carried weight (`editSetValues`). Changing reps never carried, which reads as "doesn't always work" (15.6).
+
+### [x] 15.1 Train: the date under the title (design)
+
+- `js/ui/components.js`, `screenHeader`: a `sub` option renders a line under the title (`screen-head__sub`). `kicker` is unchanged for pushed screens.
+- `js/ui/today.js`, `trainHeader`: the date moves from `kicker` to `sub`.
+- `style.css`: `.screen-head__sub` (`--fs-body-sm`, `--text-3`, `--space-1` above). The actions stay centred on the title row.
+
+**Done when:**
+
+- "Train", "History", "Stats" and "Plan" sit at the same height when switching tabs at 360px and 390px
+- the ＋ and Settings line up with the title, not the title and date together
+- pushed screens' kickers (workout editor, History detail) don't change
+- light and dark
+
+### [x] 15.2 Plan: routine order (design)
+
+- `js/plan.js`: `moveRoutine(routines, routineId, delta)` with `moveItem`. `canMove` already covers the ends.
+- `js/ui/plan.js`, `routineMenu`: Move up and Move down before Delete routine, disabled at the ends. Focus returns to the ⋯.
+- Train already follows `config.routines` order. Check that it does after a move.
+
+**Done when:**
+
+- tests cover a move up, a move down, both ends and an unknown id
+- moving a routine reorders Plan's list and Train's rows, and survives a reload
+- the ends' items are disabled but focusable
+- 360px, light and dark
+
+### [x] 15.3 Sheets above the keyboard (design)
+
+- `js/ui/library-sheet.js`: `initialFocus` goes to the close button, not `search`. The keyboard appears only when search is tapped.
+- `js/ui/components.js`, `openSheet`: while open, listen to `visualViewport` `resize` and `scroll`. Set `--kb-inset` on the dialog to the keyboard's height (`innerHeight - visualViewport.height - visualViewport.offsetTop`, never below 0). Remove the listener on close. Feature-detect.
+- `style.css`, `.sheet`: `bottom: var(--kb-inset, 0px)` and `max-height: calc(var(--sheet-max-h) - var(--kb-inset, 0px))`. Comment that `--kb-inset` is a runtime measurement, not a design token (CLAUDE.md: no hard-coded values).
+- Check every sheet's `initialFocus` against DESIGN §7.10 `[15]`: name sheets keep focusing their field, and no other sheet focuses a text field.
+
+**Done when:**
+
+- on my iPhone, session → Add exercise opens with the filters and first results visible and no keyboard
+- tapping search shows the keyboard with search, the filter rows and at least two results above it
+- the Value sheet with a typed weight keeps its field and Save above the keyboard
+- closing the sheet with the keyboard up leaves no gap at the bottom of the screen
+- desktop Chrome is unchanged; light and dark
+
+### [x] 15.4 Save and log (design)
+
+- `js/ui/value-sheet.js`: an `onLog` option. When it's given (session, set not logged), the footer is Secondary "Save" and Primary "Save and log" (`check`). The result says which was tapped (`{ …, log: true }`).
+- `js/ui/session.js`, `editValues`: pass `onLog` for upcoming, current and skipped sets. On `log`, apply the edits and then run the same path as the dock's Log in one `update`: `logSet` (which clears `skipped`), the rest timer, the live-region line and the ring moving on. Effort is the sheet's choice if it has one, otherwise what the dock would use.
+- The dock's "Enter weight" (blank weight) opens the same sheet, so it gets Save and log too.
+- History's Value sheet doesn't pass `onLog`.
+
+**Done when:**
+
+- the current set: change reps to 4 → Save and log logs it as `4/5` (missed) and the rest starts
+- an upcoming set out of order: Save keeps it unlogged; Save and log logs it and the current ring doesn't jump back
+- a skipped set: Save and log unskips and logs it
+- a blank-weight first set: type the weight → Save and log logs it
+- a drop set logs every stage; a timed set logs the typed time
+- a logged set and History show only Save
+- session targets meet `--tap-min`, and the footer fits at 360px; light and dark
+
+### [x] 15.5 Session: order and supersets (design)
+
+- `js/session.js` (pure): `moveEntry`, `canMoveEntry`, `supersetEntryWithNext`, `canSupersetEntryWithNext` and `ungroupEntry`. Move the generic block helpers (`moveSlotIn`, `supersetWithNextIn`, `ungroupIn`) somewhere both `plan.js` and `session.js` can import them, since they already work on any list of `{ id, group }`. Don't copy them. New group ids come from `ids.group()`.
+- `js/ui/session.js`, the exercise ⋯: Move up, Move down, Superset with next or Ungroup, then Remove from this session (DESIGN §7.12 `[15]`). On a superset card, each block's label row gets its own ⋯.
+- Round order, the current set, "Round 2 of 3", A1/A2 letters and rest after the round all come from `group` already, so nothing else needs changing. Check that they follow.
+
+**Done when:**
+
+- tests cover:
+  - moving past a superset as a block, and inside one
+  - superset with next for two lone entries, a lone entry and a superset, and two supersets merging
+  - ungroup
+  - an empty session
+  - entries with logged sets: their sets stay logged and `nextSet` follows the new rounds
+  - the plan in `config` is never changed
+- in an empty workout: add two exercises → Superset with next → the card shows A1/A2 and logging alternates; rest starts only after A2
+- ungrouping mid-round carries on from the next set not logged
+- a running rest isn't cancelled by a move
+- it survives a reload mid-session; the finished session keeps the groups and History shows them
+- session targets meet `--tap-min`; 360px, light and dark
+
+### [x] 15.6 Apply weight to later sets
+
+Investigate first, then fix. Each part of what the note describes is something the code does on purpose. That doesn't rule out a real bug.
+
+- **Ask me for the failing case** (the exercise kind, which set, and whether I typed the value or used the buttons) before changing behaviour. Then reproduce it in a test.
+- Candidates to check:
+  1. reps or time changed: never carried (SPEC 2026-12-10 keeps it that way)
+  2. a later set already logged: not changed, by design
+  3. a value typed into the stepper, then Save tapped with the keyboard up: does `blur` → `finish(true)` → `onChange` run before the click, or does `input.replaceWith(valueBtn)` move Save so the tap misses?
+  4. bodyweight added weight cleared to blank (`null`) not carrying
+  5. a set in the other unit
+  6. a drop set's main weight carrying while its drops stay as they were
+- Fix any real bug, with a test.
+- `js/ui/value-sheet.js`: the switch reads "Apply weight to later sets", or "Apply added weight to later sets" on bodyweight (DESIGN §7.3 `[15]`).
+
+**Done when:**
+
+- `editSetValues` tests cover every kind with a weight, a blank added weight, a unit change, a logged later set, a skipped later set, a typed set, and reps not carrying
+- the case I reported works on my iPhone, typed and with the buttons
+- the label fits at 360px; light and dark
+
+### [x] 15.7 Add cardio to a routine (design)
+
+- `js/plan.js` (pure): `cardioWorkout(ids, { exercise, seconds, names })`: a workout named after the activity (`copyName` when the name is taken), holding one cardio slot with `sets: 1` and `seconds`. `slotFor` and `SLOT_DEFAULTS.cardio` give the rest.
+- `js/ui/plan.js`, routine editor: Quiet "Add workout" and "Add cardio" side by side, stacking when they don't fit (the `[12]` Train pair's CSS). In the empty state, Add cardio sits under the card.
+- An "Add cardio" sheet: activity chips (reuse the Log cardio sheet's chip row and `cardioActivities`), the minutes stepper from Exercise settings, and Primary Add.
+- Workout rows: a workout whose only exercise is cardio shows "Run · 30:00" in place of "1 exercise". Reuse Train's cardio sub line formatter (11.4), so both read the same.
+- Copy nothing new from Lucide (`activity` is in `icons.js`).
+
+**Done when:**
+
+- tests cover the factory: name, a taken name, the slot's shape and defaults
+- Add cardio → Run → 30:00 → Add makes a workout that Train shows as "Run · 30:00" with Log as done in its ⋯
+- adding a second exercise to it turns its row back to "2 exercises"
+- the next target after Log as done follows the routine's rule
+- it survives a reload and export → import
+- 360px and 390px, light and dark
+
+### [x] 15.7b Cardio over an hour
+
+Found in 15.7. Exercise settings' Time stepper for cardio goes to 600 min (`SLOT_LIMITS.minutes`), but saving more than 60 min throws: `withSettings` checks every `seconds` against `SLOT_LIMITS.seconds` (5–3600), the timed hold's limits. Add cardio already makes slots up to 600 min, so a 90-minute run can be made but its time can't be changed.
+
+- `js/plan.js`, `withSettings`: a cardio slot's `seconds` is checked as whole minutes within `SLOT_LIMITS.minutes` (60–36000 s), as `cardioWorkout` does. Timed slots keep `SLOT_LIMITS.seconds`. `withSettings` doesn't know the kind today: pass it in (`updateSlot` gets it from the workout editor, which has the exercise), or keep one check that takes both. Pick the smaller change and say which.
+- Share the "whole minutes within the limits" check between `withSettings` and `cardioWorkout` rather than writing it twice.
+- No change to import (`io.js` only checks that `seconds` is a number) or to SPEC.
+
+**Done when:**
+
+- tests cover:
+  - a cardio slot saved at 61, 90 and 600 min
+  - 601 min refused
+  - a cardio time that isn't whole minutes refused
+  - a timed slot still refused above 3600 s
+  - every existing `withSettings` and `updateSlot` test unchanged
+- on my phone, Exercise settings on a cardio slot → 90 min → Save keeps 90 min, and the row reads "1:30:00"
+- the Add time rule still adds 60 s to a 90-minute run's next target
+
+### [x] 15.8 Last workout: more of the session (design)
+
+- `js/history.js` (pure): `setsLine(entry, kind, units)`: the done sets as text and as a spoken line, by DESIGN §7.17 `[15]`. Same weight: `185 × 5, 5, 4`. Changing weight: `185 × 5 · 175 × 6`. `BW × 8`, `+20 × 8`, `0:45, 0:40`, `30:00 · 5 km`, and a `D` / `M` prefix for typed sets.
+- `js/progress.js`: reuse `newBests({ before, session, … })` with `before` set to the sessions that started before this one.
+- `js/ui/muscles.js`, `openLast`: the hero card (Duration, Sets and Exercises from `sessionStats`), New bests (the summary's list, extracted from `js/ui/session.js` so both use it), Sets per muscle, Exercises, then Secondary "Open in History" → `#/history/<id>`. `lastWorkoutCard` gets the session, sessions and units it now needs from `today.js`.
+
+**Done when:**
+
+- `setsLine` tests cover each kind, a weight change, a unit change, blank values, typed sets and skipped entries
+- new-bests tests cover a PR in that session, a tie (not a PR), and an earlier session that beat it
+- the sheet matches the session's History detail for duration, sets and exercises
+- Open in History lands on that session, and Back goes to History
+- a long session scrolls in the sheet; 8 exercises with `102.5` fit at 360px; light and dark; the list makes sense to a screen reader
+
+### [x] 15.9 Train: Start a workout (design)
+
+- `js/routine.js` (pure): `startableWorkouts(routines, sessions)` → groups `[{ routine, workouts: [{ workout, last }] }]`. Solo first (from 15.10; until then there's none), then routines in Plan order, active or not, leaving out routines with no workouts.
+- `js/ui/today.js`: the ＋ menu adds Start a workout (`list`, copied from Lucide) between Empty workout and Log cardio, and the ＋'s label becomes "Start or log". The sheet follows DESIGN §8 Train `[15]`. Starting goes through the same function as a card's Start, including the confirmation while a session is in progress.
+- An empty state for no workouts (DESIGN §7.18).
+
+**Done when:**
+
+- tests cover the order, an inactive routine, a routine with no workouts, no routines, and each workout's last session
+- starting a workout from an inactive routine opens it with that routine's targets, and finishing it moves that routine's rotation (check in Plan → turning it on)
+- starting an active routine's workout matches its Start on Train
+- the confirmation shows while a session is in progress
+- 360px and 390px, light and dark
+
+### [x] 15.10 Solo workouts (design)
+
+- `js/model.js`: `createSoloRoutine(ids)`: `solo: true`, `active: false`, `rule: 'repeat'`, `perWeek: null`, no name shown.
+- `js/plan.js` (pure): `soloRoutine(routines)` (or null), and `ensureSolo(routines, ids)`, which returns the routines with one added if there's none. Every routine list read by the UI leaves the solo container out unless it asks for it:
+  - Plan's routines list, Train's rows (`todayRows`)
+  - `activePlannedWeeklySets`
+  - Skip, Make next and `nextOverride`
+  - the rule picker and workouts per week
+- `js/io.js`: accept a missing `solo`. Otherwise require `true`, at most one per file, `active: false` and no `nextOverride`.
+- `js/ui/plan.js`: the Solo workouts section (DESIGN §8 Plan `[15]`): list, ⋯ (Rename, Duplicate, Move up, Move down, Delete), Add workout and Add cardio (15.7). Adding the first one creates the container.
+- `js/ui/workout.js`: for a solo workout, the kicker is "Workout · Solo workouts", Back goes to `#/plan`, and there's no planning strip.
+- `js/ui/plan.js`: `#/plan/<soloId>` (the routine editor) redirects to `#/plan`.
+- 15.9's Start a workout lists Solo workouts first.
+
+**Done when:**
+
+- tests cover:
+  - `ensureSolo` (none, one already)
+  - the solo container left out of Train rows, planned weekly sets, the routine list and rotation
+  - Repeat targets shared between two solo workouts and kept apart from a routine's history for the same exercise
+  - import: missing, valid, two solo containers, `active: true`
+- a solo workout is made, edited, started from Start a workout, finished, and shows in History and on the Last workout card
+- it never appears as a Train row, in Plan's routine list, or in the planned-week strip
+- deleting the last solo workout keeps an empty section
+- it survives a reload and export → import
+- 360px and 390px, light and dark
+
+### [x] 15.11 Save a session as a workout (design)
+
+After 15.10, so Solo workouts is always somewhere to save to.
+
+- `js/plan.js` (pure): `workoutFromSession(session, { ids, exerciseOf, name })`. Each entry with a done set, in session order, becomes a slot through `slotFor`:
+  - `sets` = its done count
+  - `reps` (weighted and bodyweight) or `seconds` (timed and cardio) from the first done set
+  - `startWeight` and `startUnit` from the first done set's weight and unit, when it has one
+  - superset groups kept, with new group ids
+  - skipped entries and unknown exercises left out
+  - no rule, rest, effort target or set type
+- `js/ui/`: the Save as workout sheet (DESIGN §8 Plan `[15]`), opened from:
+  - the summary, for an empty workout with a done set
+  - History detail, for any session with a done set
+
+  Save runs `ensureSolo` when Solo workouts is chosen, adds the workout to the end of the chosen routine's workouts, and turns the button into the disabled "Saved to …".
+
+- Copy `copy-plus` from Lucide.
+
+**Done when:**
+
+- tests cover each kind, a superset, a skipped entry, an unknown exercise, a weight in kg, a typed set saved as Normal, and a session with nothing done (not offered)
+- an empty workout of 4 exercises with a superset → Save as workout → Solo workouts → starts again from Start a workout with the same exercises, supersets and start weights ("First time · your start weight")
+- saving into a routine adds the workout at its end without changing its rotation
+- the session in History is unchanged
+- it survives a reload; 360px and 390px, light and dark
+
+---
+
+## Phase 16 — Drag to reorder
+
+Move up / Move down in the routine's ⋯ takes four taps per place and leaves Plan's list, so I can't see where the routine lands. Daily Flow (`tools/daily-flow/app.js`, `enableSortable`) does it better: a grip on each row, the row follows the finger, the other rows make room as it passes their middle, and the order saves once on release. This phase brings that to Plan's routine list. SPEC and DESIGN aren't written for it yet, so the step writes them first.
+
+### [x] 16.1 Plan: drag routines into order (design)
+
+- **SPEC and DESIGN first** (this step may edit them):
+  - SPEC §3 Plan, Routine order: routines are dragged into order by a grip on each row in Plan's list. Move up / Move down stay in the routine's ⋯ for screen readers.
+  - SPEC §11: "drag-to-reorder (up/down buttons instead)" now covers workouts and exercises only.
+  - SPEC §13: a 2026-12-14 entry: Move up / Move down was four taps per place, off the list, and I couldn't see where the routine was going. A grip on Plan's rows, as in Daily Flow.
+  - DESIGN §8 Plan (tagged `[16]`): the grip, the lifted row, keyboard use and the announcement (below). Add `grip-vertical` to the icon table.
+- `js/plan.js` (pure): `reorderRoutines(routines, orderedIds)`. It puts the Plan routines in `orderedIds`' order and leaves the Solo workouts container where it is. If the ids aren't exactly Plan's routines (one missing, an extra or unknown one, a repeat), it returns the same array. `moveRoutine` stays for the ⋯ items.
+- `js/ui/sortable.js`: a reusable helper, `sortable(listEl, { handle, onDrop })`, based on Daily Flow's `enableSortable`, using pointer events so it works with both mouse and touch:
+  - Only a press on the handle starts a drag, so swiping elsewhere on a row still scrolls the page, the name still opens the editor and the switch still toggles. The handle has `touch-action: none` and takes pointer capture.
+  - While dragging, the row is lifted (`--raised-2`, `--shadow-float`), and the other rows slide out of its way as it crosses their midpoints (`--dur-move`, `--ease-out`). With reduced motion on, they move without animating.
+  - Near the top or bottom of the viewport, the page scrolls so a long list can still be reordered.
+  - Release calls `onDrop(orderedIds)` once, and only if the order changed. `pointercancel` or Escape puts the rows back and saves nothing.
+  - It works by `data-id`, never by index, like Daily Flow.
+- `js/ui/plan.js`, `routineRow`: a `grip-vertical` handle at the leading edge, `--icon-sm` in `--text-3`, inside a `--tap-min-calm` hit area, before the name. The list calls `sortable` and saves with `reorderRoutines`. With one routine, no grip shows.
+- **Keyboard and screen reader:** the grip is a button labelled "Reorder Upper/Lower". ArrowUp and ArrowDown on it move the routine one place and keep focus on its grip. A polite live region says "Upper/Lower, 2 of 4". The ⋯'s Move up / Move down stay as they are.
+- Copy `grip-vertical` from Lucide into `js/ui/icons.js`.
+- Write `sortable` so the routine editor's workouts and Solo workouts can use it later. Exercises are harder because of supersets (`blocks.moveIn`), so they're left for a later step.
+
+**Done when:**
+
+- tests cover `reorderRoutines`: a new order, the same order, with and without Solo workouts (which never moves), a missing id, an unknown id, a repeated id and an empty list
+- dragging a routine from last to first in one movement reorders Plan's list and Train's rows, saves once, and survives a reload and export → import
+- the row stays under the finger in Safari in the home-screen app on my iPhone, and the page doesn't scroll during the drag
+- swiping on a row's name scrolls the page; tapping the name opens the editor; the switch still toggles
+- a cancelled drag (Escape, or a `pointercancel`) leaves the order unchanged and saves nothing
+- ArrowUp / ArrowDown on a grip reorder the list and are announced; the ⋯'s Move up / Move down still work
+- with reduced motion on, rows jump into place rather than sliding
+- 360px and 390px, light and dark
+
+### [x] 16.2 Plan: drag workouts into order (design)
+
+After 16.1, which builds `sortable` and the grip.
+
+- **SPEC and DESIGN first** (this step may edit them):
+  - SPEC §3 Plan: in the routine editor and in Solo workouts, workouts are dragged into order by the same grip. Move up / Move down stay in each workout's ⋯.
+  - SPEC §11: "drag-to-reorder" now covers exercises only.
+  - SPEC §13: a 2026-12-14 entry: workouts get the routines' grip, so all of Plan's lists reorder the same way.
+  - DESIGN §8 Plan (`[16]`): the routine editor's Workouts list and Solo workouts use 16.1's grip, lift, keyboard use and announcement.
+- `js/plan.js` (pure): `reorderWorkouts(routines, routineId, orderedIds)` through `updateWorkouts`. If the ids aren't exactly that routine's workouts (one missing, an extra or unknown one, a repeat), or the routine is unknown, it returns the same array. It works for the Solo workouts container too. `moveWorkout` stays for the ⋯ items.
+- `js/ui/plan.js`, `workoutRow`: the `grip-vertical` handle at the leading edge, as on routine rows, labelled "Reorder Upper A". The routine editor's Workouts list and the Solo workouts list each call `sortable` and save with `reorderWorkouts`. A list with one workout shows no grip.
+- **Rotation:** reordering doesn't change any data the rotation is based on. After a reorder, the next workout is the one after the last finished workout in the new order, as with Move up / Move down today. A chosen next workout (`nextOverride`) stays chosen. Train's row follows the new order.
+
+**Done when:**
+
+- tests cover `reorderWorkouts`: a new order, the same order, the Solo workouts container, an unknown routine, a missing id, an unknown id, a repeated id, and that other routines are unchanged
+- tests cover the rotation after a reorder: the next workout follows the new order, and a `nextOverride` is kept
+- dragging a workout in a routine reorders the editor's list and that routine's row on Train, saves once, and survives a reload and export → import
+- the same works in Solo workouts, and the Start a workout sheet lists them in the new order
+- tapping a workout's name opens the workout editor, its ⋯ still opens the menu, and swiping on the row scrolls the page
+- ArrowUp / ArrowDown on a grip reorder the list and are announced
+- the routine editor's planning strip doesn't change after a reorder
 - 360px and 390px, light and dark

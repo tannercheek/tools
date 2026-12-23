@@ -9,9 +9,11 @@
 // can skip the save.
 
 import {
-  createSlot, isPerWeek, isEffortTarget, RULES, UNITS, REST_LIMITS, SET_TYPES, SET_TYPE_ON,
+  createSlot, createWorkout, createSoloRoutine, isPerWeek, isEffortTarget, RULES, UNITS, REST_LIMITS, SET_TYPES, SET_TYPE_ON,
 } from './model.js';
-import { blocksOf } from './session.js';
+import {
+  blocksOf, moveIn, canMoveIn, canSupersetWithNextIn, supersetWithNextIn, ungroupIn, dropLoneGroups,
+} from './blocks.js';
 import { TYPED_KINDS } from './set-types.js';
 import { KIND_RULES, LOAD_RULES, DEFAULT_INCREMENT, repRange, effortTargetFor } from './targets.js';
 import { displayWeight, formatWeight, formatTime, formatEffort, parseTime, INCREMENT_STEP } from './units.js';
@@ -34,6 +36,32 @@ export function findRoutine(routines, routineId) {
   return routines.find((r) => r.id === routineId) ?? null;
 }
 
+// ── Solo workouts (SPEC §3 Plan, §9 solo; phase 15) ─────────────────
+// One built-in routine (solo: true) holds the workouts outside any
+// rotation. Its workouts are edited like any routine's (addWorkout,
+// renameWorkout, …, slots), but the container itself can't be renamed,
+// turned on, given a rule, workouts per week or a next workout, moved or
+// deleted: those edits return the same array for it.
+
+export const isSolo = (routine) => routine?.solo === true;
+
+// The Solo workouts container, or null before the first solo workout.
+export function soloRoutine(routines) {
+  return routines.find(isSolo) ?? null;
+}
+
+// The routines with a Solo workouts container, added at the end when
+// there's none yet (the first Add workout or Add cardio there makes it).
+// Same array when there's one already.
+export function ensureSolo(routines, ids) {
+  return soloRoutine(routines) ? routines : [...routines, createSoloRoutine(ids)];
+}
+
+// The routines Plan lists, in Plan order: every one but the container.
+export function planRoutines(routines) {
+  return routines.filter((r) => !isSolo(r));
+}
+
 // Add a routine (from model.createRoutine) at the end. Its name is cleaned;
 // a blank name is refused.
 export function addRoutine(routines, routine) {
@@ -43,11 +71,11 @@ export function addRoutine(routines, routine) {
 }
 
 export function renameRoutine(routines, routineId, name) {
-  return updateRoutine(routines, routineId, (r) => named(r, name));
+  return updatePlanRoutine(routines, routineId, (r) => named(r, name));
 }
 
 export function setRoutineActive(routines, routineId, active) {
-  return updateRoutine(routines, routineId, (r) => (r.active === active ? r : { ...r, active }));
+  return updatePlanRoutine(routines, routineId, (r) => (r.active === active ? r : { ...r, active }));
 }
 
 // The rules the pickers offer, in order: every rule, Effort target last.
@@ -56,7 +84,7 @@ export const PICKER_RULES = RULES;
 // The routine's progression rule (SPEC §5): one of model.RULES.
 export function setRoutineRule(routines, routineId, rule) {
   if (!RULES.includes(rule)) throw new Error(`Unknown rule "${rule}"`);
-  return updateRoutine(routines, routineId, (r) => (r.rule === rule ? r : { ...r, rule }));
+  return updatePlanRoutine(routines, routineId, (r) => (r.rule === rule ? r : { ...r, rule }));
 }
 
 // How often the routine is trained each week: its own number, else one of
@@ -75,20 +103,56 @@ export function perWeekChoice(value, workoutCount) {
 // The routine's own workouts per week, or null to follow its workouts.
 export function setRoutinePerWeek(routines, routineId, perWeek) {
   if (!isPerWeek(perWeek)) throw new Error(`Not a number of workouts per week: "${perWeek}"`);
-  return updateRoutine(routines, routineId, (r) => ((r.perWeek ?? null) === perWeek ? r : { ...r, perWeek }));
+  return updatePlanRoutine(routines, routineId, (r) => ((r.perWeek ?? null) === perWeek ? r : { ...r, perWeek }));
 }
 
 // Skip / Make next (SPEC §3 Train, §9 nextOverride): make a workout the
 // routine's next one, as of `now` (an ISO timestamp). It applies until a
 // session in the routine finishes after `now`; nothing ever clears it. An
-// unknown routine or workout changes nothing.
+// unknown routine or workout changes nothing, and Solo workouts have no
+// next workout.
 export function setNextWorkout(routines, routineId, workoutId, now) {
   if (!findWorkout(routines, routineId, workoutId)) return routines;
-  return updateRoutine(routines, routineId, (r) => ({ ...r, nextOverride: { workoutId, at: now } }));
+  return updatePlanRoutine(routines, routineId, (r) => ({ ...r, nextOverride: { workoutId, at: now } }));
 }
 
+// Solo workouts stay when their last workout goes, so the container can't
+// be deleted.
 export function deleteRoutine(routines, routineId) {
-  return findRoutine(routines, routineId) ? routines.filter((r) => r.id !== routineId) : routines;
+  const routine = findRoutine(routines, routineId);
+  return routine && !isSolo(routine) ? routines.filter((r) => r.id !== routineId) : routines;
+}
+
+// Routine order (SPEC §3 Plan, phase 15): swap a routine with its
+// neighbour in Plan's list (planRoutines), delta −1 up, +1 down. Train
+// follows this order. The container isn't in that list, so it never moves
+// and a routine never swaps with it.
+export function canMoveRoutine(routines, routineId, delta) {
+  return canMove(planRoutines(routines), routineId, delta);
+}
+
+export function moveRoutine(routines, routineId, delta) {
+  const shown = planRoutines(routines);
+  if (!canMove(shown, routineId, delta)) return routines;
+  const otherId = shown[shown.findIndex((r) => r.id === routineId) + delta].id;
+  const i = routines.findIndex((r) => r.id === routineId);
+  const j = routines.findIndex((r) => r.id === otherId);
+  return routines.with(i, routines[j]).with(j, routines[i]);
+}
+
+// Drag to reorder (SPEC §3 Plan, phase 16): put Plan's routines in
+// orderedIds' order. The container keeps its own place in the array, so
+// only the slots Plan's routines fill are rewritten. orderedIds must be
+// exactly Plan's routines' ids, once each; anything else (a missing,
+// unknown or repeated id) returns the same array, as does the same order.
+export function reorderRoutines(routines, orderedIds) {
+  const shown = planRoutines(routines);
+  const byId = new Map(shown.map((r) => [r.id, r]));
+  if (orderedIds.length !== shown.length || new Set(orderedIds).size !== orderedIds.length) return routines;
+  if (!orderedIds.every((id) => byId.has(id))) return routines;
+  if (orderedIds.every((id, i) => shown[i].id === id)) return routines;
+  let next = 0;
+  return routines.map((r) => (isSolo(r) ? r : byId.get(orderedIds[next++])));
 }
 
 // ── Workouts ────────────────────────────────────────────────────────
@@ -131,6 +195,117 @@ export function duplicateWorkout(routines, routineId, workoutId, ids) {
   });
 }
 
+// Add cardio (SPEC §3 Plan, phase 15): a workout named after the activity,
+// holding one cardio slot planned as one set of `seconds`. The rest of the
+// slot is a new cardio slot's (slotFor, SLOT_DEFAULTS.cardio). A name
+// already in `names` (case ignored) gets copyName until it's free, so a
+// second Run is "Run copy". Add it with addWorkout.
+//   exercise: a cardio exercise
+//   seconds:  whole minutes, within SLOT_LIMITS.minutes
+//   names:    the names of the workouts it joins
+export function cardioWorkout(ids, { exercise, seconds, names = [] }) {
+  if (exercise?.kind !== 'cardio') throw new Error('Add cardio needs a cardio exercise');
+  checkCardioSeconds(seconds);
+  const taken = new Set(names.map((n) => cleanName(n).toLowerCase()));
+  let name = cleanName(exercise.name);
+  while (taken.has(name.toLowerCase())) name = copyName(name);
+  const slot = { ...slotFor(ids, exercise), sets: 1, seconds };
+  return createWorkout(ids, { name, slots: [slot] });
+}
+
+// ── Save as workout (SPEC §3 Plan, phase 15) ────────────────────────
+
+// The entries a session's new workout is made from, in session order: each
+// with a done set whose exercise is known. Skipped entries (no done sets)
+// and unknown exercises are left out.
+//   exerciseOf(id): the exercise, or undefined when it isn't known
+function savableEntries(session, exerciseOf) {
+  return session.entries.filter((e) => !e.skipped && e.sets.some((s) => s.done) && exerciseOf(e.exerciseId));
+}
+
+// Whether a session can be saved as a workout (a done set of a known
+// exercise), and what would be saved: { exercises, sets } for the sheet's
+// "6 exercises · 18 sets". Sets are each slot's planned count (doneSlotSets).
+export function savableCounts(session, exerciseOf) {
+  const entries = savableEntries(session, exerciseOf);
+  return { exercises: entries.length, sets: entries.reduce((n, e) => n + doneSlotSets(e), 0) };
+}
+
+// The name the sheet starts with: the session's, or "Workout" for an
+// unnamed empty workout (DESIGN §8 Plan [15]).
+export function savedWorkoutName(session) {
+  return cleanName(session.name) || 'Workout';
+}
+
+// A new workout from a session (SPEC §3 Plan, Save as workout). Each entry
+// with a done set, in session order, becomes a slot through slotFor:
+//   sets:     its done count
+//   reps:     the first done set's (weighted and bodyweight)
+//   seconds:  the first done set's (timed; cardio in whole minutes)
+//   startWeight + startUnit: the first done set's weight and unit, when it
+//             has one above 0 (never on cardio)
+// Each value is kept within what Exercise settings accepts (SLOT_LIMITS),
+// so the slot can be edited and saved there; a missing value keeps the
+// kind's default. Supersets keep their entries together, with new group
+// ids; a superset left with one slot stops being one. No rule, rest,
+// effort target or set type: a drop set or myo-reps is planned as Normal.
+// Add it with addWorkout (or saveWorkoutTo).
+//   exerciseOf(id): the exercise, or undefined when it isn't known
+export function workoutFromSession(session, { ids, exerciseOf, name }) {
+  const groups = new Map();
+  const slots = savableEntries(session, exerciseOf).map((entry) => {
+    const exercise = exerciseOf(entry.exerciseId);
+    const kind = kindOf(exercise);
+    const first = entry.sets.find((s) => s.done);
+    const slot = { ...slotFor(ids, exercise), sets: doneSlotSets(entry) };
+    if (kind === 'weighted' || kind === 'bodyweight') {
+      const reps = fit(first.reps, SLOT_LIMITS.reps);
+      if (reps !== null) slot.reps = reps;
+    } else if (kind === 'timed') {
+      const seconds = fit(first.seconds, SLOT_LIMITS.seconds);
+      if (seconds !== null) slot.seconds = seconds;
+    } else {
+      const minutes = fit(first.seconds === null ? null : first.seconds / 60, SLOT_LIMITS.minutes);
+      if (minutes !== null) slot.seconds = minutes * 60;
+    }
+    const weight = kind === 'cardio' ? null : fit(first.weight, SLOT_LIMITS.startWeight, { whole: false });
+    if (weight !== null && weight > 0 && UNITS.includes(first.unit)) {
+      slot.startWeight = weight;
+      slot.startUnit = first.unit;
+    }
+    if (entry.group !== null && entry.group !== undefined) {
+      if (!groups.has(entry.group)) groups.set(entry.group, ids.group());
+      slot.group = groups.get(entry.group);
+    }
+    return slot;
+  });
+  return createWorkout(ids, { name: cleanName(name), slots: dropLoneGroups(slots) });
+}
+
+// Add a saved workout at the end of its place: 'solo' for Solo workouts
+// (made first if there's none, ensureSolo), or a routine's id. Nothing
+// else about the routine changes. → { routines, routineId }, the routines
+// the same array when nothing was added (an unknown routine or a blank
+// name).
+export function saveWorkoutTo(routines, to, workout, ids) {
+  const base = to === 'solo' ? ensureSolo(routines, ids) : routines;
+  const routineId = to === 'solo' ? soloRoutine(base).id : to;
+  const next = addWorkout(base, routineId, workout);
+  return next === base ? { routines, routineId: null } : { routines: next, routineId };
+}
+
+// An entry's done sets as a slot's count, within SLOT_LIMITS.sets.
+function doneSlotSets(entry) {
+  return Math.min(entry.sets.filter((s) => s.done).length, SLOT_LIMITS.sets.max);
+}
+
+// A logged value kept within a field's limits: rounded to a whole number
+// unless `whole` is false, then clamped. null when there's no number.
+function fit(value, { min, max }, { whole = true } = {}) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  return Math.min(max, Math.max(min, whole ? Math.round(value) : value));
+}
+
 export function deleteWorkout(routines, routineId, workoutId) {
   return updateWorkouts(routines, routineId, (ws) =>
     (ws.some((w) => w.id === workoutId) ? ws.filter((w) => w.id !== workoutId) : ws));
@@ -139,6 +314,27 @@ export function deleteWorkout(routines, routineId, workoutId) {
 // Swap a workout with its neighbour: delta −1 moves it up, +1 down.
 export function moveWorkout(routines, routineId, workoutId, delta) {
   return updateWorkouts(routines, routineId, (ws) => moveItem(ws, workoutId, delta));
+}
+
+// Drag to reorder (SPEC §3 Plan, phase 16): put a routine's workouts in
+// orderedIds' order, in a routine or in Solo workouts. orderedIds must be
+// exactly that routine's workouts' ids, once each; anything else (a
+// missing, unknown or repeated id, an unknown routine), or the same order,
+// returns the same array. Nothing the rotation reads changes: the next
+// workout follows the new order after the last one finished, and a chosen
+// next workout (nextOverride) stays chosen.
+export function reorderWorkouts(routines, routineId, orderedIds) {
+  return updateWorkouts(routines, routineId, (ws) => reorderById(ws, orderedIds));
+}
+
+// The list in orderedIds' order, or the same list when orderedIds isn't
+// exactly its ids, once each, or is already its order.
+function reorderById(list, orderedIds) {
+  const byId = new Map(list.map((x) => [x.id, x]));
+  if (orderedIds.length !== list.length || new Set(orderedIds).size !== orderedIds.length) return list;
+  if (!orderedIds.every((id) => byId.has(id))) return list;
+  if (orderedIds.every((id, i) => list[i].id === id)) return list;
+  return orderedIds.map((id) => byId.get(id));
 }
 
 // Whether moveItem would move it (Move up / Move down are disabled at the ends).
@@ -249,67 +445,27 @@ export function removeSlot(routines, routineId, workoutId, slotId) {
     (ss.some((s) => s.id === slotId) ? dropLoneGroups(ss.filter((s) => s.id !== slotId)) : ss));
 }
 
-// Move a slot up (delta −1) or down (+1):
-// - inside a superset, it swaps places with the next slot in that superset;
-// - otherwise its whole block (the superset it leads or ends, or the slot
-//   alone) swaps with the neighbouring block, so a lone slot hops over a
-//   superset instead of landing inside it.
-// Use ungroup to take a slot out of a superset.
-export function moveSlotIn(slots, slotId, delta) {
-  const i = slots.findIndex((s) => s.id === slotId);
-  if (i === -1) return slots;
-  const slot = slots[i];
-  const neighbour = slots[i + delta];
-  if (slot.group !== null && neighbour?.group === slot.group) {
-    return slots.with(i, neighbour).with(i + delta, slot);
-  }
-  const blocks = blocksOf(slots);
-  const b = blocks.findIndex((block) => block.includes(slot));
-  const other = b + delta;
-  if (other < 0 || other >= blocks.length) return slots;
-  return blocks.with(b, blocks[other]).with(other, blocks[b]).flat();
-}
-
-export function canMoveSlot(slots, slotId, delta) {
-  return moveSlotIn(slots, slotId, delta) !== slots;
-}
+// Move a slot up (delta −1) or down (+1), by blocks.moveIn: inside a
+// superset it swaps with its neighbour there; otherwise its whole block
+// swaps with the next block, so a lone slot hops over a superset instead
+// of landing inside it. Use ungroup to take a slot out of a superset.
+export { moveIn as moveSlotIn, canMoveIn as canMoveSlot };
 
 export function moveSlot(routines, routineId, workoutId, slotId, delta) {
-  return updateSlots(routines, routineId, workoutId, (ss) => moveSlotIn(ss, slotId, delta));
+  return updateSlots(routines, routineId, workoutId, (ss) => moveIn(ss, slotId, delta));
 }
 
-// Whether a slot can be supersetted with the one after it: there is one,
-// and it isn't already in the same superset.
-export function canSupersetWithNext(slots, slotId) {
-  const i = slots.findIndex((s) => s.id === slotId);
-  if (i === -1 || i === slots.length - 1) return false;
-  return slots[i].group === null || slots[i].group !== slots[i + 1].group;
-}
-
-// Join a slot and the next one into one superset. Either may already be in
-// one; both supersets merge, keeping the first group id there is (or a new
-// one from ids.group()).
-export function supersetWithNextIn(slots, slotId, ids) {
-  if (!canSupersetWithNext(slots, slotId)) return slots;
-  const i = slots.findIndex((s) => s.id === slotId);
-  const blocks = blocksOf(slots);
-  const b = blocks.findIndex((block) => block.includes(slots[i]));
-  const group = slots[i].group ?? slots[i + 1].group ?? ids.group();
-  const joining = new Set([...blocks[b], ...blocks[b + 1]]);
-  return slots.map((s) => (joining.has(s) && s.group !== group ? { ...s, group } : s));
-}
+// Whether a slot can be supersetted with the one after it, and joining
+// them (either may already be in a superset; both merge, keeping the first
+// group id there is, or a new one from ids.group()). See blocks.js.
+export { supersetWithNextIn, canSupersetWithNextIn as canSupersetWithNext };
 
 export function supersetWithNext(routines, routineId, workoutId, slotId, ids) {
   return updateSlots(routines, routineId, workoutId, (ss) => supersetWithNextIn(ss, slotId, ids));
 }
 
 // Ungroup the superset this slot is in: every slot in it stands alone again.
-export function ungroupIn(slots, slotId) {
-  const slot = slots.find((s) => s.id === slotId);
-  if (!slot || slot.group === null) return slots;
-  const block = blocksOf(slots).find((b) => b.includes(slot));
-  return slots.map((s) => (block.includes(s) ? { ...s, group: null } : s));
-}
+export { ungroupIn };
 
 export function ungroup(routines, routineId, workoutId, slotId) {
   return updateSlots(routines, routineId, workoutId, (ss) => ungroupIn(ss, slotId));
@@ -334,8 +490,11 @@ export function ungroup(routines, routineId, workoutId, slotId) {
 //                            clears setTypeOn too (phase 9)
 //   setTypeOn:               'last' or 'all'; only with a set type, and
 //                            'last' when a set type is chosen without one
+// kind: the slot's exercise kind. A cardio slot's seconds are whole minutes
+// within SLOT_LIMITS.minutes (checkCardioSeconds), since its stepper is in
+// minutes; any other kind, or none given, uses SLOT_LIMITS.seconds.
 // Same slot when nothing changes. Throws on a value out of range.
-export function withSettings(slot, changes) {
+export function withSettings(slot, changes, { kind } = {}) {
   const next = { ...slot };
   for (const [key, value] of Object.entries(changes)) {
     if (key === 'startUnit' || key === 'incrementUnit') continue;
@@ -391,6 +550,9 @@ export function withSettings(slot, changes) {
     } else if (key === 'setTypeOn') {
       if (!SET_TYPE_ON.includes(value)) throw new Error(`Unknown setTypeOn "${value}"`);
       next.setTypeOn = value;
+    } else if (key === 'seconds' && kind === 'cardio') {
+      checkCardioSeconds(value);
+      next.seconds = value;
     } else if (key === 'sets' || key === 'reps' || key === 'seconds' || key === 'repMin' || key === 'repMax') {
       if (!Number.isInteger(value)) throw new Error(`${key} must be a whole number, got ${value}`);
       checkRange(key, value, SLOT_LIMITS[key] ?? SLOT_LIMITS.reps);
@@ -460,11 +622,12 @@ export function restChanges(value, defaultRest) {
   return { rest: value === defaultRest ? null : value };
 }
 
-export function updateSlot(routines, routineId, workoutId, slotId, changes) {
+// options: { kind } as for withSettings.
+export function updateSlot(routines, routineId, workoutId, slotId, changes, options = {}) {
   return updateSlots(routines, routineId, workoutId, (ss) => {
     const i = ss.findIndex((s) => s.id === slotId);
     if (i === -1) return ss;
-    const next = withSettings(ss[i], changes);
+    const next = withSettings(ss[i], changes, options);
     return next === ss[i] ? ss : ss.with(i, next);
   });
 }
@@ -525,16 +688,19 @@ export function slotTarget(slot, exercise, units, rule = null, effortSetting = '
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
+// A cardio slot's time: whole minutes within SLOT_LIMITS.minutes, in
+// seconds (Add cardio and Exercise settings both edit it in minutes).
+function checkCardioSeconds(seconds) {
+  const { min, max } = SLOT_LIMITS.minutes;
+  if (!Number.isInteger(seconds) || seconds % 60 !== 0 || seconds < min * 60 || seconds > max * 60) {
+    throw new Error(`A cardio time must be whole minutes, ${min}–${max}, got ${seconds} s`);
+  }
+}
+
 function checkRange(key, value, { min, max }) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
     throw new Error(`${key} must be ${min}–${max}, got ${value}`);
   }
-}
-
-// Clear the group on any slot that no longer has a partner beside it.
-function dropLoneGroups(slots) {
-  const lone = new Set(blocksOf(slots).filter((b) => b.length === 1 && b[0].group !== null).map((b) => b[0]));
-  return lone.size === 0 ? slots : slots.map((s) => (lone.has(s) ? { ...s, group: null } : s));
 }
 
 function updateSlots(routines, routineId, workoutId, fn) {
@@ -556,6 +722,12 @@ function updateRoutine(routines, routineId, fn) {
   if (i === -1) return routines;
   const next = fn(routines[i]);
   return next === routines[i] ? routines : routines.with(i, next);
+}
+
+// updateRoutine for a routine's own settings, which the Solo workouts
+// container doesn't have: same array for it.
+function updatePlanRoutine(routines, routineId, fn) {
+  return isSolo(findRoutine(routines, routineId)) ? routines : updateRoutine(routines, routineId, fn);
 }
 
 function updateWorkouts(routines, routineId, fn) {

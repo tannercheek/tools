@@ -477,3 +477,43 @@ test('set types survive export → import: slot fields and logged parts', () => 
   assert.deepEqual(months['2026-11'].c, c);
   assert.equal('type' in months['2026-11'].b.entries[0].sets[0], false);
 });
+
+// ── Solo workouts (phase 15) ────────────────────────────────────────
+
+const soloContainer = (extra = {}) => ({
+  id: 'rS', name: '', solo: true, active: false, rule: 'repeat', perWeek: null,
+  workouts: [{ id: 'wS1', name: 'Arms', slots: [] }], ...extra,
+});
+const withSolo = (...containers) => errorFor((d) => { d.config.routines.push(...containers); });
+
+test('import: no solo key is fine (every routine before phase 15)', () => {
+  const data = file();
+  assert.equal('solo' in data.config.routines[0], false);
+  assert.equal(importError(data), null);
+});
+
+test('import: a valid Solo workouts container is kept as it is', () => {
+  assert.equal(withSolo(soloContainer()), null);
+  assert.equal(withSolo(soloContainer({ perWeek: undefined })), null);
+  const data = file();
+  data.config.routines.push(soloContainer());
+  assert.deepEqual(importPlan(data).config.routines[1], soloContainer());
+});
+
+test('import: two Solo workouts containers are refused', () => {
+  assert.match(withSolo(soloContainer(), soloContainer({ id: 'rS2' })), /more than one Solo workouts/);
+});
+
+test('import: the container must be stored as the app stores it', () => {
+  assert.match(withSolo(soloContainer({ active: true })), /Routine 2: Solo workouts can't be active/);
+  assert.match(withSolo(soloContainer({ solo: false })), /Routine 2: solo is "false", not true or missing/);
+  assert.match(withSolo(soloContainer({ rule: 'linear' })), /Solo workouts use Repeat/);
+  assert.match(withSolo(soloContainer({ perWeek: 3 })), /Solo workouts have no workouts per week/);
+  assert.match(withSolo(soloContainer({ nextOverride: { workoutId: 'wS1', at: EXPORTED_AT } })), /no next workout choice/);
+});
+
+test('importCounts: the Solo workouts container isn\'t counted as a routine', () => {
+  const data = file();
+  data.config.routines.push(soloContainer());
+  assert.deepEqual(importCounts(data), { routines: 1, sessions: 3 });
+});

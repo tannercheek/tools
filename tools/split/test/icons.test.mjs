@@ -13,7 +13,7 @@ test('every icon the app names is copied in', () => {
     + source('../js/ui/plan.js') + source('../js/ui/workout.js') + source('../js/ui/today.js')
     + source('../js/ui/session.js') + source('../js/ui/session-cards.js') + source('../js/ui/value-sheet.js')
     + source('../js/ui/history.js') + source('../js/ui/settings.js') + source('../js/ui/rule-sheet.js')
-    + source('../js/ui/progress.js');
+    + source('../js/ui/progress.js') + source('../js/ui/save-workout.js');
   const named = [...code.matchAll(/icon(?:\(|:\s*)'([a-z0-9-]+)'/g)].map((m) => m[1]);
   // The sync indicator's icons sit in a lookup table (DESIGN §7.19).
   named.push('cloud-check', 'refresh-cw', 'hard-drive', 'cloud-off', ...TABS.map((t) => t.icon));

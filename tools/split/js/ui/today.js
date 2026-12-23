@@ -1,5 +1,5 @@
 // Split — the Train tab, #/today (SPEC §3 Train, DESIGN §8 Train): the
-// header's ＋ (Empty workout or Log cardio), the banner for a session in
+// header's ＋ (Empty workout, Start a workout or Log cardio), the banner for a session in
 // progress, the last workout's muscles, then per active routine a row of
 // its workouts, next one first, each with its own Start and a ⋯ for Skip /
 // Make next, Log as done and Edit workout.
@@ -10,14 +10,15 @@ import { exerciseIndex } from '../library.js';
 import { makeIds } from '../model.js';
 import { lastWorkout } from '../muscles.js';
 import { setNextWorkout } from '../plan.js';
-import { todayRows } from '../routine.js';
+import { todayRows, startableWorkouts } from '../routine.js';
 import {
   startSession, startEmptySession, setCounts, elapsedSeconds, cardioTarget,
   cardioActivities, canLogAsDone, logCardio,
 } from '../session.js';
-import { dayLabel, formatTime, formatDistance } from '../units.js';
+import { dayLabel, formatTime } from '../units.js';
 import {
-  h, button, iconButton, card, tag, sectionLabel, rail, emptyState, screenHeader, confirmSheet, actionSheet,
+  h, icon, button, iconButton, card, tag, sectionLabel, rail, list, emptyState, screenHeader, openSheet, confirmSheet,
+  actionSheet, cardioLine,
 } from './components.js';
 import { loadBuiltIn, builtInNow } from './library-sheet.js';
 import { logCardioSheet } from './cardio-sheet.js';
@@ -29,11 +30,12 @@ import { unlockSound } from './sound.js';
 export const EMPTY_WORKOUT_NAME = 'Workout';
 
 // Train's header: the title, and at the right the ＋ (once the store has
-// loaded) and Settings, side by side (DESIGN §8 Train [13]).
+// loaded) and Settings, side by side (DESIGN §8 Train [13]). The date is a
+// sub line under the title [15].
 function trainHeader(quick) {
   return screenHeader({
     title: 'Train',
-    kicker: new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }),
+    sub: new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }),
     action: h('div', { class: 'screen-head__actions' },
       quick,
       iconButton({ icon: 'settings', label: 'Settings', variant: 'filled', href: '#/settings', focusKey: 'settings' })),
@@ -198,24 +200,42 @@ export function todayView(store, { ids = makeIds() } = {}) {
     begin(startEmptySession({ ids, now: new Date().toISOString(), name: EMPTY_WORKOUT_NAME }));
   }
 
-  // The header's ＋ [13]: Empty workout and Log cardio in an action sheet,
-  // so they take no room on the page. Sound unlocks on the ＋ tap itself,
-  // the user gesture, since the choice resolves after the sheet closes.
+  // Start a workout [15]: every workout, solo ones first, then each
+  // routine's in Plan order, inactive ones included. A row starts its
+  // workout exactly as its Start on Train would (same confirmation, same
+  // rotation), so an inactive routine's workout counts for that routine.
+  async function openStartable() {
+    const choice = await startSheet(startableWorkouts(store.state.config.routines, store.sessions()), {
+      now: new Date().toISOString(), cardioOf,
+    });
+    if (choice === 'plan') { location.hash = '#/plan'; return; }
+    if (choice) { start(choice.routineId, choice.workoutId); return; }
+    // Cancelled: the menu row that opened the sheet has gone, so focus
+    // goes back to the ＋.
+    document.querySelector('[data-focus-key="quick-start"]')?.focus({ preventScroll: true });
+  }
+
+  // The header's ＋ [13]: Empty workout, Start a workout [15] and Log
+  // cardio in an action sheet, so they take no room on the page. Sound
+  // unlocks on the ＋ tap itself, the user gesture, since the choice
+  // resolves after the sheet closes.
   async function openQuick() {
     unlockSound();
     const choice = await actionSheet({
       title: 'Start or log',
       actions: [
         { id: 'empty', label: 'Empty workout', icon: 'plus' },
+        { id: 'workout', label: 'Start a workout', icon: 'list' },
         { id: 'cardio', label: 'Log cardio', icon: 'activity' },
       ],
     });
     if (choice === 'empty') startEmpty();
+    if (choice === 'workout') openStartable();
     if (choice === 'cardio') logCardioNow();
   }
 
   const header = trainHeader(iconButton({
-    icon: 'plus', label: 'Empty workout or log cardio', variant: 'filled', onClick: openQuick, focusKey: 'quick-start',
+    icon: 'plus', label: 'Start or log', variant: 'filled', onClick: openQuick, focusKey: 'quick-start',
   }));
 
   // With a session running, Resume is the main action and every Start is
@@ -223,7 +243,7 @@ export function todayView(store, { ids = makeIds() } = {}) {
   // (DESIGN §8 Train).
   const content = h('div', { class: 'today' },
     active && banner(active, now),
-    exercises && lastCard(sessions, exercises, now),
+    exercises && lastCard(sessions, exercises, now, config.settings.units),
     rows.length === 0
       ? emptyState({
         title: 'No active routines',
@@ -240,11 +260,15 @@ export function todayView(store, { ids = makeIds() } = {}) {
 // The last finished strength workout's muscles, at the top (after the
 // banner), so yesterday's push day says to pull today. Nothing until one
 // is logged. It needs the library; app.js re-renders once that lands.
-function lastCard(sessions, exercises, now) {
-  const last = lastWorkout(sessions, (id) => exercises.get(id));
+function lastCard(sessions, exercises, now, units) {
+  const exerciseOf = (id) => exercises.get(id);
+  const last = lastWorkout(sessions, exerciseOf);
   return last && lastWorkoutCard(last, {
     name: last.session.name || EMPTY_WORKOUT_NAME,
     day: dayLabel(last.session.startedAt, now),
+    sessions,
+    units,
+    exerciseOf,
   });
 }
 
@@ -317,11 +341,20 @@ function routineRow({ routine, workouts }, { now, running, onStart, onMenu, card
   return h('section', { class: 'today-routine' }, sectionLabel(routine.name, nav), row);
 }
 
-// Name (+ "Next" on the first card) and ⋯, then "6 exercises · last
-// Sep 26" (or "Run · 30:00 · 5 km · last Sep 26" for a cardio-only
-// workout), then Start.
-function workoutCard(routine, { workout, last }, { now, next, canSkip, variant, cardio, onStart, onMenu }) {
+// "6 exercises · last Sep 26", or "Run · 30:00 · 5 km · last Sep 26" for
+// a cardio-only workout (cardio: its cardioTarget). Shared by the Train
+// cards and the Start a workout rows, so both read the same.
+//   tag, className: the line's element and classes
+function workoutSub(workout, last, cardio, now, { tag: tagName, className }) {
   const lastText = last && `last ${dayLabel(last.startedAt, now).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}`;
+  return cardio
+    ? cardioLine(cardio, { tag: tagName, className, extra: lastText })
+    : h(tagName, { class: className },
+      [countLabel(workout.slots.length, 'exercise'), lastText].filter(Boolean).join(' · '));
+}
+
+// Name (+ "Next" on the first card) and ⋯, then the sub line, then Start.
+function workoutCard(routine, { workout, last }, { now, next, canSkip, variant, cardio, onStart, onMenu }) {
   const more = iconButton({
     icon: 'ellipsis', label: `More for ${workout.name}`, size: 'sm',
     onClick: () => onMenu(routine.id, workout, { next, canSkip }),
@@ -333,10 +366,7 @@ function workoutCard(routine, { workout, last }, { now, next, canSkip, variant, 
       h('h3', { class: 'today-card__name' }, workout.name),
       next && tag({ text: 'Next', small: true }),
       more),
-    cardio
-      ? cardioSub(cardio, lastText)
-      : h('p', { class: 'today-card__sub' },
-        [countLabel(workout.slots.length, 'exercise'), lastText].filter(Boolean).join(' · ')),
+    workoutSub(workout, last, cardio, now, { tag: 'p', className: 'today-card__sub' }),
     button({
       label: 'Start', variant, block: true,
       ariaLabel: `Start ${workout.name}`,
@@ -345,14 +375,44 @@ function workoutCard(routine, { workout, last }, { now, next, canSkip, variant, 
     }));
 }
 
-// "Run · 30:00 · 5 km · last Sep 26": the time and distance are values
-// (mono, unit in Geist; DESIGN §4.3). Only the exercise name truncates;
-// numbers never do (§4.4).
-function cardioSub({ exercise, seconds, distance, distanceUnit }, lastText) {
-  const part = (...children) => h('span', { class: 'today-card__part' }, ' · ', ...children);
-  return h('p', { class: 'today-card__sub today-card__sub--cardio' },
-    h('span', { class: 'today-card__exercise' }, exercise.name),
-    seconds !== null && part(h('span', { class: 'num' }, formatTime(seconds))),
-    distance !== null && part(h('span', { class: 'num' }, formatDistance(distance)), h('span', { class: 'unit' }, distanceUnit)),
-    lastText && part(lastText));
+// ── Start a workout (DESIGN §8 Train [15]) ──────────────────────────
+
+// The sheet: a section per group (startableWorkouts), each a label over a
+// grouped list of rows with name, sub line and play. With none, the empty
+// state. Resolves { routineId, workoutId } for a row, 'plan' for Open Plan,
+// or null when cancelled.
+function startSheet(groups, { now, cardioOf }) {
+  return new Promise((resolve) => {
+    let sheet;
+    const row = (routine, { workout, last }) => h('button', {
+      type: 'button',
+      class: 'row start-row',
+      'data-focus-key': `start-row-${workout.id}`,
+      // Inside the tap, so the rest timer's beep can play (SPEC §7).
+      onClick: () => { unlockSound(); sheet.close({ routineId: routine.id, workoutId: workout.id }); },
+    },
+    h('span', { class: 'row__text' },
+      h('span', { class: 'row__title' }, workout.name),
+      workoutSub(workout, last, cardioOf(routine, workout), now, { tag: 'span', className: 'row__sub' })),
+    h('span', { class: 'row__trail start-row__play' }, icon('play', 'md')));
+
+    const section = ({ routine, workouts }) => {
+      const name = routine.solo ? 'Solo workouts' : routine.name;
+      return h('section', { class: 'section' },
+        sectionLabel(routine.active || routine.solo ? name : `${name} · Off`),
+        list(workouts.map((w) => row(routine, w)), { label: name }));
+    };
+
+    sheet = openSheet({
+      title: 'Start a workout',
+      content: groups.length === 0
+        ? emptyState({
+          title: 'No workouts yet',
+          line: 'Make one in Plan, or start an empty workout.',
+          action: { label: 'Open Plan', onClick: () => sheet.close('plan'), focusKey: 'start-open-plan' },
+        })
+        : h('div', { class: 'start-sheet' }, groups.map(section)),
+      onClose: (result) => resolve(result ?? null),
+    });
+  });
 }

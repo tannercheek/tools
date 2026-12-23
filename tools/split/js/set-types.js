@@ -42,6 +42,9 @@ export function partCount(type, count) {
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
+// Clear floating-point dust from adding weights (61.25 − 2.5).
+const tidy = (v) => Math.round(v * 100) / 100;
+
 // A weight the drops can work from: a number above 0. A bodyweight set
 // with no added weight (blank or 0) leaves its drops blank.
 const hasWeight = (weight) => isNum(weight) && weight > 0;
@@ -152,6 +155,45 @@ export function fillDrops(set) {
   if (set.type !== 'drop' || !set.parts.some((p) => p.weight === null)) return set;
   const parts = fillParts(set.parts, set.weight, set.unit);
   return parts === set.parts ? set : { ...set, parts };
+}
+
+// A drop set after its main weight or unit changes (phase 15): each drop
+// keeps its gap to the main weight, so it moves by the same amount and
+// the same plates come off. +5 then −5 puts the drops back. A drop never
+// goes below one step and is never heavier than the stage before it.
+// Drops are worked in the new main's unit (the other unit is converted and
+// rounded to 0.5 first).
+// - a main weight cleared to none (a bodyweight set back to BW) clears
+//   the drops: they'd be heavier than the main set
+// - a main weight set from none has no gap to keep: blank drops fill as
+//   fillDrops does, and drops with a weight keep it
+// Blank drops are filled after. Other sets come back as fillDrops gives
+// them.
+//   before: the set before the change
+//   after:  the same set with its new weight and unit
+export function followMainWeight(before, after) {
+  if (after.type !== 'drop' || !Array.isArray(after.parts) || !UNITS.includes(after.unit)) return fillDrops(after);
+  const unit = after.unit;
+  const from = hasWeight(before.weight) && UNITS.includes(before.unit)
+    ? displayWeight(before.weight, before.unit, unit)
+    : null;
+  if (from === null) return fillDrops(after);
+  if (!hasWeight(after.weight)) {
+    if (after.parts.every((p) => p.weight === null)) return after;
+    return { ...after, parts: after.parts.map((p) => ({ ...p, weight: null, unit })) };
+  }
+  const delta = after.weight - from;
+  if (delta === 0 && after.parts.every((p) => p.weight === null || p.unit === unit)) return fillDrops(after);
+  const step = WEIGHT_STEP[unit];
+  let previous = after.weight;
+  const parts = after.parts.map((p) => {
+    if (!isNum(p.weight)) return p;
+    const own = displayWeight(p.weight, UNITS.includes(p.unit) ? p.unit : before.unit, unit);
+    const weight = Math.min(previous, Math.max(step, tidy(own + delta)));
+    previous = weight;
+    return { ...p, weight, unit };
+  });
+  return fillDrops({ ...after, parts });
 }
 
 // Whether a drop set still has a blank part weight. A weighted drop set

@@ -263,7 +263,7 @@ async function importFile(store, file, rerender) {
   }
 
   const incoming = importCounts(result.data);
-  const current = { routines: store.state.config.routines.length, sessions: store.sessions().length };
+  const current = importCounts({ config: store.state.config, sessions: store.sessions() });
   const ok = await confirmSheet({
     title: 'Replace all data?',
     line: importLine(incoming, current),

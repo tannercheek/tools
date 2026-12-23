@@ -34,6 +34,7 @@ A bare-bones hybrid workout tracker for one person (me). Plan routines, log lift
 | **Slot** | An exercise in a workout with its plan: sets, target, start weight, and optional rule/increment overrides. |
 | **Superset** | Two or more adjacent slots grouped together. Logged in rounds: set 1 of each, then set 2 of each, and so on. |
 | **Session** | One performed workout: a dated record of what I actually did. Can come from a workout or start empty. |
+| **Solo workout** (phase 15) | A workout that isn't in any routine's rotation, such as "Arms" or "Core finisher". Solo workouts live together in one built-in container under the routines in Plan, and I start them when I choose. |
 
 ---
 
@@ -44,9 +45,11 @@ Navigation is a suggestion; DESIGN.md decides layout. Suggested: a bottom tab ba
 ### Train
 - Banner for a session in progress: name, elapsed time, **Resume**.
 - **Last workout:** the muscles my last strength workout trained, so I can see what to train today (pushed yesterday, so pull today). It shows that session's name and day, how many of its exercises were push, pull or static, and its most-worked muscles on the figure (§8). Tapping it opens every muscle's sets for that session, as in the session summary. Cardio-only sessions are passed over, so a logged run doesn't hide yesterday's lifting. Nothing shows until a strength session is finished.
+  - **More of that session (phase 15):** the sheet also shows the session's duration, sets done and exercise count; any new estimated-1RM bests it set (compared with the sessions before it, as the summary does); each exercise with the sets it did; and a link to the session in History, where it can be edited. Everything is worked out from the log; nothing new is stored.
 - For each active routine: its name, then its workouts in a row that scrolls sideways, starting with the **next workout** (the one after the last one I finished in that routine, wrapping round, unless I've chosen another since: see Skip below) and continuing in routine order. Each workout shows its exercise count, when I last did it, and **Start**, so any workout is one tap away.
 - **Skip** on the next workout (when the routine has two or more) makes the one after it next. **Make next** on any other workout makes that one next. The row then continues in routine order after it. The choice lasts until I next finish a session in that routine, and then the usual rotation carries on from that session. Skipping logs nothing and doesn't affect progression. (phase 11)
-- **Start empty workout** for ad-hoc days (a quick accessory session). Labelled **Empty workout** from phase 11. It and Log cardio sit behind a ＋ button at the top of Train, beside Settings, which opens a small menu of the two.
+- **Start empty workout** for ad-hoc days (a quick accessory session). Labelled **Empty workout** from phase 11. It and Log cardio sit behind a ＋ button at the top of Train, beside Settings, which opens a small menu of the two (phase 15: three, with Start a workout).
+- **Start a workout** (phase 15), in the ＋ menu, lists every workout I've made: solo workouts first, then each routine's workouts in Plan order, inactive routines included. Starting one is exactly its Start on Train: it counts for its routine's rotation and progression (and asks first if a session is in progress). It's how I start a solo workout, or a workout from a routine that isn't active. There's no "copy that doesn't count": that would need a third kind of history for targets.
 - **Log cardio** (phase 11) saves cardio I did away from the app, such as a run timed on a watch, as a finished session without starting one. I enter the activity, the day (today, yesterday or an earlier date, never a future one), the time, and the distance or average speed. It goes straight to History, named after the activity, and never touches the session in progress. It's dated on the chosen day and ends at the current clock time, unless the time is longer than that day had so far: then it starts at that day's midnight. It lasts the time entered.
 - **Log as done** (phase 11), in the ⋯ of a workout whose only exercise is cardio, planned as one set, does the same with that activity fixed and its target filled in. It counts as finishing that workout, so the rotation moves on and progression judges it like a session started from the workout. A workout logged for an earlier day doesn't jump ahead of a session finished after it.
 
@@ -64,12 +67,16 @@ Navigation is a suggestion; DESIGN.md decides layout. Suggested: a bottom tab ba
   | cardio | time · distance *or* speed · ✓ |
 
 - ✓ marks the set done with the values shown. Any value can be changed before or after ticking.
+- **Save and log (phase 15):** when I edit a set that isn't logged yet, the Value sheet can save the values and log the set in one tap, exactly as Log would with those values (a skipped set is unskipped first). Plain Save is still there, to change a later set without logging it. A logged set, and every set in History, has only Save.
+- **Later sets (phase 15):** a new weight can also go to every later set of that exercise that isn't logged yet (on by default, with a switch that names it). Only the weight carries. Reps and time are what I did on this set, and carrying them would pre-fill a miss into the sets I haven't tried yet.
 - A set can be marked **skipped** (from its set options, or Skip set in the dock). Logging passes over it, and tapping it again unskips it. A set is done or skipped, never both.
 - A set can be **Normal**, a **drop set** or **myo-reps** (phase 9, §4).
 - **A typed set shows as its type (phase 12).** Its row names the type ("Drop set", "Myo-reps") and lists every stage, the main set first, with one tick for all of them. Changing a set's type changes that set. It never adds sets, and the set count doesn't change.
 - An exercise with an effort target shows its effort column in the target's scale, even with the setting Off (phase 8).
 - Add a set, remove a set, add an exercise (library sheet), remove an exercise.
+- **Order and supersets (phase 15):** an exercise's options can also move it up or down, superset it with the next exercise, or ungroup its superset, with the same rules as the workout editor. This changes only the session in progress, never the plan. Logging follows the new order and rounds straight away, sets already logged stay logged, and the superset rest rule (§7) applies from the next tick.
 - **Finish** → summary: duration, sets done, new estimated-1RM bests (phase 2), the muscle map for this session (phase 4). Then back to Train.
+- **Save as workout (phase 15):** an empty workout's summary offers to save it as a new workout (see Plan). The session isn't changed.
 - **Discard** asks first, with an in-page confirmation.
 - Only one session can be in progress. It is saved on every change and survives a reload or the app being killed.
 
@@ -85,10 +92,22 @@ Navigation is a suggestion; DESIGN.md decides layout. Suggested: a bottom tab ba
   - A new day in another month moves the session to that month's doc (§9).
   - The calendar, stats, targets and rotation all follow, because they're worked out from the log.
 - Training calendar: the last 17 weeks, showing strength days, cardio days and days with both, plus this week's counts (phase 7). Display-only.
+- **Save as workout (phase 15):** any session's detail can save it as a new workout, as the summary does.
 
 ### Plan
 - Routines list with an **active** toggle on each.
-- Routine editor: name, default rule (phase 2), workouts (add, rename, duplicate, delete, move up/down).
+- **Routine order (phase 15):** a routine can move up or down, from its editor's options. Train shows active routines in this order. **(phase 16)** In Plan's list, each routine is dragged into order by a grip at the start of its row, and the order saves when I let go. The grip also moves its routine with the arrow keys. Move up / Move down stay in the editor's options, for screen readers. There are no folders of routines: a routine already groups workouts, the active toggle hides the ones I'm not running, and Solo workouts (below) holds workouts that don't belong to a rotation.
+- Routine editor: name, default rule (phase 2), workouts (add, rename, duplicate, delete, move up/down). **(phase 16)** Workouts are dragged into order by the same grip as routines, in the routine editor and in Solo workouts. Move up / Move down stay in each workout's options. A new order changes which workout is next only through the usual rule: the one after the last one I finished, in the new order. A workout I chose with Skip or Make next stays next.
+- **Add cardio (phase 15):** a routine can add a cardio workout in one step. I pick the activity and its minutes, and Split makes a workout named after the activity (a copy name if one is taken) holding that one cardio slot, planned as one set. It's an ordinary workout: I can rename it, add exercises to it, and log it with Log as done. Its row in the routine reads like its Train card ("Run · 30:00"). A run stays a workout with one slot in the data, because a slot sitting straight in a routine would change the Routine shape and everything that reads it, with nothing different on screen.
+- **Solo workouts (phase 15):** a section under the routines for workouts that aren't in any rotation.
+  - Its workouts can be added (including Add cardio), renamed, duplicated, deleted and moved, and are edited in the same workout editor.
+  - They have no Next, no Skip or Make next, no workouts per week and no planned-week strip, and they never get a row on Train. I start them from Start a workout.
+  - They progress like a routine on **Repeat** that they all share, so an exercise's last time in any solo workout sets its next target there. A slot can still override the rule. Routines never see solo history, and solo workouts never see a routine's.
+  - It's one built-in container, made the first time I add a solo workout. It can't be renamed, turned on or deleted, and it stays when its last workout is deleted.
+- **Save as workout (phase 15):** from an empty workout's summary or any session in History. I give it a name (the session's, or "Workout") and choose where it goes: Solo workouts (selected first) or a routine, in Plan order.
+  - Each exercise with a done set becomes a slot, in session order, keeping its supersets. The slot plans that exercise's done set count, with the first done set's reps (or time) and weight as its start values.
+  - Skipped exercises are left out. Effort targets, set types, rule overrides and rest aren't carried; the slot uses the defaults.
+  - The session itself doesn't change. Its next time from the new workout starts from those start values (§5, no history in that routine).
 - Workout editor: slots (add from library, remove, move up/down, **superset with next** / ungroup). Slot settings: sets, target (reps, rep range, seconds or minutes depending on rule and kind), start weight, rule override and increment override (phase 2), rest (phase 3).
 - Workouts per week, and a planned-week muscle strip in the routine and workout editors (phase 6). Before phase 6: the muscle map for one full rotation of the routine (phase 4).
 - Slot settings also include an effort target (phase 8) and a set type (phase 9). Rest can be Off (phase 5).
@@ -147,6 +166,7 @@ Plus the persist.js indicator: "synced" or "this device".
 - **Set types (phase 9):** a drop or myo-rep set is one set, with 1–8 parts saved inside it. Only the main set counts for progression, hit/miss, e1RM and volume. Logging saves them all together, with one rest after. Weighted and bodyweight only.
   - **Stages (phase 12):** on screen, the main set and its parts are the set's stages, the main set first. A drop set with 2 parts has 3 stages. This is only how it reads; the saved shape doesn't change.
   - **Drop set parts** have a weight and reps. With no history: 2 parts, each 20% lighter than the one before, rounded down to 5 lb / 2.5 kg (never below one step), with the main set's reps. Bodyweight sets with no added weight leave it blank.
+  - **Drops follow the main weight (phase 15):** when a drop set's main weight changes (in its Value sheet, carried from an earlier set, or in History), each drop moves by the same amount, so the same plates come off. A drop never goes below one step or above the stage before it. Clearing a bodyweight set's added weight clears its drops.
   - **Myo-rep parts** have reps only and use the main set's weight. With no history: 3 parts of 5 reps.
 
 ---
@@ -288,6 +308,8 @@ A routine picks one rule; a slot can override it. **Bodyweight** exercises use *
   perWeek?: null,                               // phase 6; workouts per week, 1–14; null or missing = number of workouts
   nextOverride?: { workoutId, at },             // phase 11; Skip / Make next. at: ISO timestamp. Sets the next workout only while
                                                 // at is later than the routine's last finished session and the workout still exists
+  solo?: true,                                  // phase 15; the Solo workouts container. At most one. Stored with active: false,
+                                                // rule: 'repeat', perWeek: null and no nextOverride; its name is never shown
   workouts: [ { id, name, slots: [Slot] } ] }
 
 // Slot
@@ -326,7 +348,7 @@ A routine picks one rule; a slot can override it. **Bodyweight** exercises use *
 
 - Startup loads `split`, `split-active` and every month in `logMonths`, then prunes (below). (At personal scale that's a few dozen small docs; revisit if it gets slow.)
 - Ids are random and stable; nothing is keyed by array index.
-- `schema: 1` on the config doc and in exports, for future migrations. The fields added in phases 5–11 are optional, so it stays 1.
+- `schema: 1` on the config doc and in exports, for future migrations. The fields added in phases 5–15 are optional, so it stays 1.
 - Last write wins between devices; no conflict handling.
 
 ### Keep history (pruning)
@@ -367,6 +389,8 @@ Each phase ends with a usable app.
 11. **Polish and cardio.** Where you are in Plan, a compact Stats range, Skip and Make next, logging cardio afterwards, cardio stats, and (optional) editing a session's date and duration.
 12. **Tweaks.** Set types that read as their type, Train's start buttons with icons, whole sets on the muscle map, planned weekly sets on Train, History in pages, and exercise info in Exercise settings.
 14. **Chart range.** 3M / 1Y / All on a lift's e1RM curve and a cardio activity's pace or speed curve. (Phase 13, the premium polish, changed only the look, so it isn't listed here.)
+15. **A week of use.** Fixes from logging real workouts: the date under Train's title, routine order, the Library above the keyboard, Save and log, order and supersets in a session, later sets, Add cardio, more of the last workout, Start a workout, solo workouts and Save as workout.
+16. **Drag to reorder.** Routines in Plan's list, then workouts, dragged by a grip.
 
 Text tagged with a phase applies once its step is done. Until then, the app keeps its current behaviour.
 
@@ -374,7 +398,7 @@ Text tagged with a phase applies once its step is done. Until then, the app keep
 
 ## 11. Out of scope
 
-Warm-up sets · rest-pause sets other than myo-reps · plate calculator · session or set notes · bodyweight tracking · GPS, routes, heart rate, Health sync · notifications · exercise images (instructions arrive in phase 12) · progress charts for bodyweight and timed exercises (cardio has its own, phase 11) · drag-to-reorder (up/down buttons instead) · more than one session at a time · multi-device conflict handling · import merge · offline launch (service worker) · a public build.
+Warm-up sets · rest-pause sets other than myo-reps · plate calculator · session or set notes · bodyweight tracking · GPS, routes, heart rate, Health sync · notifications · exercise images (instructions arrive in phase 12) · progress charts for bodyweight and timed exercises (cardio has its own, phase 11) · drag-to-reorder of exercises (up/down buttons instead; routines and workouts drag from phase 16) · folders of routines (phase 15: Solo workouts instead) · a cardio slot directly in a routine, outside a workout (phase 15: Add cardio makes the workout) · a copy of a workout that doesn't count for its routine · more than one session at a time · multi-device conflict handling · import merge · offline launch (service worker) · a public build.
 
 ### v2 ideas
 - Warm-up sets (excluded from progression and e1RM)
@@ -456,3 +480,15 @@ Warm-up sets · rest-pause sets other than myo-reps · plate calculator · sessi
 | 2026-12-06 | Empty workout and Log cardio move into a menu behind a ＋ at the top of Train, beside Settings. As full-width buttons they either pushed the plan below the fold (at the top, stacked at 360) or needed a scroll (below the routines). One extra tap is worth having the whole page for the plan. |
 | 2026-12-06 | A lift's e1RM curve gets a 3M / 1Y / All range. DESIGN had asked for it since phase 2, but SPEC never listed it, so it wasn't built. With Keep history on Forever, years of sessions would otherwise flatten into one small chart. Only the curve follows the range; the e1RM, rep maxes and calculator stay on the best in kept history. The cardio detail keeps its full curve. No new fields. |
 | 2026-12-06 | The cardio pace or speed curve gets the same 3M / 1Y / All range, with one choice shared with the lifts. This replaces "the cardio detail keeps its full curve" above. Weekly distance and bests don't follow it. No new fields. |
+| 2026-12-10 | Supersets were already built, but only in Plan's workout editor (an exercise's ⋯ → Superset with next). A session's exercise ⋯ only offered Remove, so an empty workout could never have one. A session's exercise options get Move up, Move down, Superset with next and Ungroup. They change only that session. |
+| 2026-12-10 | The Value sheet saves and logs a set that isn't logged yet in one tap, with plain Save beside it for editing a later set. Logged sets and History keep plain Save. |
+| 2026-12-10 | "Apply to later sets" only ever carried weight, by design, which read as "doesn't always work" after changing reps. It keeps carrying weight alone, and its label says so. Reps and time stay on the set, because they record what I did. |
+| 2026-12-10 | Routines move up and down. No folders: routines already group workouts, the active toggle hides the rest, and Solo workouts holds workouts outside a rotation. |
+| 2026-12-10 | A run is still a workout with one cardio slot. Letting a slot sit straight in a routine would change the Routine shape and every reader of it (rotation, targets, session start, planned sets, import, Plan and Train) for no difference on screen, since a one-cardio workout already shows as "Run · 30:00" with Log as done. Add cardio makes that workout in one step instead. |
+| 2026-12-10 | Solo workouts are one built-in routine (`solo: true`), not a new list, so they reuse workout editing, the `#/plan/<routineId>/<workoutId>` route, session start, Repeat targets and per-routine history. They're started from Start a workout and never show as rows on Train, which stays about the rotation. |
+| 2026-12-10 | Start a workout starts any workout as itself, so it counts for its routine. A copy that doesn't count would need a third kind of target history. |
+| 2026-12-10 | Save as workout is offered at the summary and in History, not mid-session, because the session's sets and weights aren't final until Finish. It defaults to Solo workouts. |
+| 2026-12-10 | The last workout sheet adds that session's stats, new bests, sets per exercise and a link to History. All derived; no new fields. |
+| 2026-12-13 | A drop set's drops kept their weights when the main weight changed, so they could end up heavier than the main set. They now keep their gaps to it. |
+| 2026-12-14 | Workouts get the routines' grip, in the routine editor and in Solo workouts, so all of Plan's lists reorder the same way. Exercises keep Move up / Move down for now, because a superset has to move as one. |
+| 2026-12-14 | Routines are dragged into order by a grip on Plan's rows, as in Daily Flow. Move up / Move down took four taps a place, off the list, so I couldn't see where the routine was going. The ⋯ items stay for screen readers. No new fields: the order is still the `routines` array. |

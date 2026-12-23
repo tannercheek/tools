@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   historyMonths, historyPage, monthLabel, sessionDate, sessionStats, deleteLoggedSet, retimeSession, MAX_DURATION,
+  setsLine,
 } from '../js/history.js';
 import { editSet, monthOf } from '../js/session.js';
 import { nextWorkout } from '../js/routine.js';
@@ -345,4 +346,97 @@ test('retimeSession + store: a new month moves the session between month docs', 
   const reloaded = await loadStore({ backend: localBackend(storage), now: () => NOW });
   assert.equal(reloaded.session('a').startedAt, at(2026, 10, 30));
   assert.deepEqual(JSON.parse(storage.getItem('toolState:split-log-2026-11')).sessions, { a: null });
+});
+
+// ── setsLine: Train's Last workout sheet (step 15.8) ──
+
+// A done set: weight in `unit`, then the rest.
+const ds = (id, values = {}) => ({
+  id, target: { weight: null, reps: null, seconds: null, distance: null, amrap: false },
+  weight: null, unit: 'lb', reps: null, seconds: null, distance: null, effort: null,
+  done: true, doneAt: at(2026, 11, 20, 12, 10), ...values,
+});
+const en = (sets, extra = {}) => ({ id: 'e', exerciseId: 'x', group: null, why: '', sets, ...extra });
+const line = (sets, kind, units = 'lb', extra) => setsLine(en(sets, extra), kind, units);
+
+test('setsLine: weighted, the same weight is one group', () => {
+  const l = line([ds('a', { weight: 185, reps: 5 }), ds('b', { weight: 185, reps: 5 }), ds('c', { weight: 185, reps: 4 })], 'weighted');
+  assert.equal(l.text, '185 × 5, 5, 4');
+  assert.deepEqual(l.chunks.map((c) => [c.sep, c.text, c.unit]), [['', '185 × 5', null], [', ', '5', null], [', ', '4', null]]);
+  assert.equal(l.spoken, '185 pounds, 5, 5 and 4 reps');
+  assert.equal(line([ds('a', { weight: 102.5, unit: 'kg', reps: 5 })], 'weighted', 'kg').text, '102.5 × 5');
+});
+
+test('setsLine: a weight change starts a new group, and coming back starts another', () => {
+  const l = line([
+    ds('a', { weight: 185, reps: 5 }), ds('b', { weight: 175, reps: 6 }), ds('c', { weight: 175, reps: 6 }), ds('d', { weight: 185, reps: 3 }),
+  ], 'weighted');
+  assert.equal(l.text, '185 × 5 · 175 × 6, 6 · 185 × 3');
+  assert.deepEqual(l.chunks.map((c) => c.sep), ['', ' · ', ', ', ' · ']);
+  assert.equal(l.spoken, '185 pounds, 5 reps; then 175 pounds, 6 and 6 reps; then 185 pounds, 3 reps');
+});
+
+test('setsLine: a set in the other unit is converted, and groups by what is shown', () => {
+  // 100 kg is 220.5 lb shown; 225 lb stays.
+  assert.equal(line([ds('a', { weight: 100, unit: 'kg', reps: 5 }), ds('b', { weight: 225, reps: 5 })], 'weighted').text, '220.5 × 5 · 225 × 5');
+  // 225 lb shows as 102 kg (converted weights round to the half), so it
+  // joins a typed 102 kg.
+  assert.equal(line([ds('a', { weight: 225, reps: 5 }), ds('b', { weight: 102, unit: 'kg', reps: 4 })], 'weighted', 'kg').text, '102 × 5, 4');
+  // Cardio: 5 km shows as 3.11 mi.
+  assert.equal(line([ds('a', { seconds: 1800, distance: 5, unit: 'kg' })], 'cardio', 'lb').text, '30:00 · 3.11 mi');
+});
+
+test('setsLine: bodyweight reads BW, or +20 with added weight', () => {
+  assert.equal(line([ds('a', { reps: 8 }), ds('b', { weight: 0, reps: 8 }), ds('c', { reps: 7 })], 'bodyweight').text, 'BW × 8, 8, 7');
+  const added = line([ds('a', { weight: 20, reps: 8 }), ds('b', { reps: 6 })], 'bodyweight');
+  assert.equal(added.text, '+20 × 8 · BW × 6');
+  assert.equal(added.spoken, 'plus 20 pounds, 8 reps; then bodyweight, 6 reps');
+});
+
+test('setsLine: timed reads its times, with added weight as a group', () => {
+  const plain = line([ds('a', { seconds: 45 }), ds('b', { seconds: 40 })], 'timed');
+  assert.equal(plain.text, '0:45, 0:40');
+  assert.equal(plain.spoken, '0:45 and 0:40');
+  assert.equal(line([ds('a', { weight: 25, seconds: 45 }), ds('b', { weight: 25, seconds: 40 })], 'timed').text, '+25 × 0:45, 0:40');
+});
+
+test('setsLine: cardio reads time and distance per set', () => {
+  const run = line([ds('a', { seconds: 1800, distance: 5, unit: 'kg' })], 'cardio', 'kg');
+  assert.equal(run.text, '30:00 · 5 km');
+  assert.deepEqual(run.chunks, [{ sep: '', text: '30:00 · 5', unit: 'km' }]);
+  assert.equal(run.spoken, '30:00, 5 kilometers');
+  assert.equal(line([ds('a', { seconds: 1800 })], 'cardio').text, '30:00', 'no distance');
+  assert.equal(line([ds('a', { seconds: 1200, distance: 2 }), ds('b', { seconds: 600, distance: 1 })], 'cardio').text, '20:00 · 2 mi, 10:00 · 1 mi');
+});
+
+test('setsLine: blank values read —', () => {
+  assert.equal(line([ds('a', { reps: 5 }), ds('b', { reps: 5 })], 'weighted').text, '— × 5, 5');
+  assert.equal(line([ds('a', { reps: 5 })], 'weighted').spoken, 'no weight, 5 reps');
+  assert.equal(line([ds('a', { weight: 95 })], 'weighted').text, '95 × —');
+  assert.equal(line([ds('a', {})], 'timed').text, '—');
+  assert.equal(line([ds('a', {})], 'cardio').text, '—');
+});
+
+test('setsLine: a drop or myo set adds D or M and stands as its own group', () => {
+  const sets = [
+    ds('a', { weight: 95, reps: 5 }),
+    ds('b', { weight: 95, reps: 5, type: 'drop', parts: [{ id: 'p1', weight: 75, unit: 'lb', reps: 8 }] }),
+    ds('c', { weight: 95, reps: 12, type: 'myo', parts: [{ id: 'p2', weight: null, unit: null, reps: 5 }] }),
+    ds('d', { weight: 95, reps: 5 }),
+  ];
+  const l = line(sets, 'weighted');
+  assert.equal(l.text, '95 × 5 · D 95 × 5 · M 95 × 12 · 95 × 5');
+  assert.equal(l.spoken, '95 pounds, 5 reps; then drop set, 95 pounds, 5 reps; then myo-reps, 95 pounds, 12 reps; then 95 pounds, 5 reps');
+  assert.equal(line([ds('a', { reps: 8, type: 'drop', parts: [] })], 'bodyweight').text, 'D BW × 8');
+  // Timed and cardio sets are never typed, whatever they hold.
+  assert.equal(line([ds('a', { seconds: 45, type: 'drop', parts: [] })], 'timed').text, '0:45');
+});
+
+test('setsLine: only done sets; null for a skipped entry or one with none done', () => {
+  assert.equal(line([ds('a', { weight: 95, reps: 5 }), ds('b', { weight: 95, reps: 5, done: false })], 'weighted').text, '95 × 5');
+  assert.equal(line([ds('a', { weight: 95, reps: 5, done: false })], 'weighted'), null);
+  assert.equal(line([], 'weighted'), null);
+  assert.equal(line([ds('a', { weight: 95, reps: 5 })], 'weighted', 'lb', { skipped: true }), null);
+  // An unknown kind reads as weighted.
+  assert.equal(line([ds('a', { weight: 95, reps: 5 })], undefined).text, '95 × 5');
 });

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   liftCards, liftCard, filterLifts, miniBars, chartScale, chartGeometry, nearestDot, dotsFit, chartLabel, gridLabel,
   snapScale, lineGeometry, monthSpan, rangeStart, chartPoints,
-  newBests, roundE1rm, formatE1rm, BAR_COUNT,
+  newBests, sessionNewBests, roundE1rm, formatE1rm, BAR_COUNT,
 } from '../js/progress.js';
 import { sessionBests, sourceLine } from '../js/e1rm.js';
 import { MUSCLES } from '../js/library.js';
@@ -450,4 +450,49 @@ test('monthSpan: one month, a span, and years when they differ', () => {
   assert.equal(monthSpan([p('2026-11-02T12:00:00Z'), p('2026-11-20T12:00:00Z')]), 'Nov');
   assert.equal(monthSpan([p('2026-06-02T12:00:00Z'), p('2026-11-20T12:00:00Z')]), 'Jun to Nov');
   assert.equal(monthSpan([p('2025-11-02T12:00:00Z'), p('2026-02-20T12:00:00Z')]), 'Nov 2025 to Feb 2026');
+});
+
+// ── New bests for a logged session: Train's Last workout (step 15.8) ──
+
+test('sessionNewBests: a PR set in that session, against the sessions before it', () => {
+  // Bench 205 × 5 (239.17) on Oct 1 beat Sep 26's 195 × 5 (227.5).
+  const oct1 = session('t', at(2026, 10, 1), [entry('t1', BENCH.id, [set('t1a', { weight: 205, reps: 5 })])]);
+  const bests = sessionNewBests({ session: oct1, sessions: [...HISTORY, oct1], exerciseOf, units: 'lb' });
+  assert.deepEqual(bests.map((b) => b.exercise.id), [BENCH.id]);
+  close(bests[0].best.e1rm, 205 * 35 / 30);
+  close(bests[0].previous.e1rm, 227.5);
+  // A later session that beat it doesn't take the PR away.
+  const oct8 = session('u', at(2026, 10, 8), [entry('u1', BENCH.id, [set('u1a', { weight: 225, reps: 5 })])]);
+  assert.deepEqual(
+    sessionNewBests({ session: oct1, sessions: [...HISTORY, oct1, oct8], exerciseOf, units: 'lb' }).map((b) => b.exercise.id),
+    [BENCH.id],
+  );
+});
+
+test('sessionNewBests: a tie with the best before is not a PR', () => {
+  // Squat 235 × 5 = 274.17, Sep 17's best.
+  const tie = session('t', at(2026, 10, 1), [entry('t1', SQUAT.id, [set('t1a', { weight: 235, reps: 5 })])]);
+  assert.deepEqual(sessionNewBests({ session: tie, sessions: [...HISTORY, tie], exerciseOf, units: 'lb' }), []);
+});
+
+test('sessionNewBests: an earlier session that beat it means no PR', () => {
+  // Sep 24's squat (269.5) wasn't a PR: Sep 17 (274.17) came before it.
+  const sep24 = HISTORY.find((s) => s.id === 's4');
+  assert.deepEqual(sessionNewBests({ session: sep24, sessions: HISTORY, exerciseOf, units: 'lb' }), []);
+  // Sep 17 was, over Sep 10, even with Sep 24 after it in the log.
+  const sep17 = HISTORY.find((s) => s.id === 's3');
+  assert.deepEqual(sessionNewBests({ session: sep17, sessions: HISTORY, exerciseOf, units: 'lb' }).map((b) => b.exercise.id), [SQUAT.id]);
+  // The first time an exercise is done, nothing went up.
+  const sep10 = HISTORY.find((s) => s.id === 's1');
+  assert.deepEqual(sessionNewBests({ session: sep10, sessions: HISTORY, exerciseOf, units: 'lb' }), []);
+});
+
+test('sessionNewBests matches the summary\'s newBests at the time it finished', () => {
+  const oct1 = session('t', at(2026, 10, 1), [
+    entry('t1', BENCH.id, [set('t1a', { weight: 205, reps: 5 })]),
+    entry('t2', SQUAT.id, [set('t2a', { weight: 250, reps: 5 })]),
+  ]);
+  const atFinish = newBests({ before: HISTORY, session: oct1, exerciseOf, units: 'lb' });
+  const later = sessionNewBests({ session: oct1, sessions: [...HISTORY, oct1], exerciseOf, units: 'lb' });
+  assert.deepEqual(later.map((b) => [b.exercise.id, b.best.e1rm]), atFinish.map((b) => [b.exercise.id, b.best.e1rm]));
 });

@@ -69,9 +69,11 @@ export function importError(data) {
   }
 }
 
-// How much a valid file holds, for the confirmation sheet.
+// How much a valid file holds, for the confirmation sheet. The Solo
+// workouts container isn't a routine on screen, so it isn't counted. Also
+// counts the data now, given { config, sessions } in the same shape.
 export function importCounts(data) {
-  return { routines: data.config.routines.length, sessions: data.sessions.length };
+  return { routines: data.config.routines.filter((r) => !r.solo).length, sessions: data.sessions.length };
 }
 
 // The confirmation sheet's line, from importCounts() of the file and the
@@ -164,6 +166,7 @@ function checkFile(data) {
 
   routines.forEach((r, i) => checkRoutine(r, `Routine ${i + 1}`));
   unique(routines, 'routine');
+  if (routines.filter((r) => r.solo).length > 1) fail('The file has more than one Solo workouts list.');
   customExercises.forEach((e, i) => checkExercise(e, `Custom exercise ${i + 1}`));
   unique(customExercises, 'custom exercise');
   data.sessions.forEach((s, i) => checkSession(s, `Session ${i + 1}`));
@@ -215,8 +218,20 @@ function checkRoutine(routine, where) {
     fail(`${where}: perWeek is "${routine.perWeek}", not a whole number from ${min} to ${max} or same as workouts (null).`);
   }
   if (routine.nextOverride !== undefined) checkNextOverride(routine.nextOverride, where);
+  if (routine.solo !== undefined) checkSolo(routine, where);
   if (!Array.isArray(routine.workouts)) fail(`${where} has no workouts list.`);
   routine.workouts.forEach((w, i) => checkWorkout(w, `${where}, workout ${i + 1}`));
+}
+
+// The Solo workouts container (SPEC §9 solo, phase 15): solo is true or
+// missing, and the container is stored never active, on Repeat, with no
+// workouts per week and no next workout choice.
+function checkSolo(routine, where) {
+  if (routine.solo !== true) fail(`${where}: solo is "${routine.solo}", not true or missing.`);
+  if (routine.active !== false) fail(`${where}: Solo workouts can't be active.`);
+  if (routine.rule !== 'repeat') fail(`${where}: Solo workouts use Repeat, not "${routine.rule}".`);
+  if (routine.perWeek !== undefined && routine.perWeek !== null) fail(`${where}: Solo workouts have no workouts per week.`);
+  if (routine.nextOverride !== undefined) fail(`${where}: Solo workouts have no next workout choice.`);
 }
 
 // Skip / Make next (SPEC §9). Its workout may since have been deleted from

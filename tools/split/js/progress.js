@@ -287,3 +287,14 @@ export function newBests({ before, session, exerciseOf, units }) {
   }
   return out;
 }
+
+// New bests for a session already in the log (Train's Last workout sheet,
+// phase 15): newBests against only the sessions that started before it,
+// so it reads as the summary did when the session finished. A later
+// session that beat it doesn't take its PR away.
+//   sessions: the logged sessions (this one may be among them)
+export function sessionNewBests({ session, sessions, exerciseOf, units }) {
+  const started = Date.parse(session.startedAt);
+  const before = sessions.filter((s) => s && s.id !== session.id && Date.parse(s.startedAt) < started);
+  return newBests({ before, session, exerciseOf, units });
+}

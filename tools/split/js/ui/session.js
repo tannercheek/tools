@@ -15,25 +15,26 @@ import {
   addExercise, removeExercise, addSet, removeSet, logSet, untickSet, skipSet, unskipSet,
   editSet, editSetValues, addRound, nextSet, setCounts, setsLeft, setPosition, entryDone, finishSession,
   sessionSummary, elapsedSeconds, missingValue, entryEffortScale, effortDefault, formatEffort, EFFORT_VALUES,
-  changeSetType, setSetParts,
+  changeSetType, setSetParts, moveEntry, canMoveEntry, supersetEntryWithNext, canSupersetEntryWithNext,
+  ungroupEntry,
 } from '../session.js';
 import { TYPED_KINDS, SET_TYPE_NAMES, losesParts, partCount, setWord } from '../set-types.js';
 import { dayLabel, displayWeight, displayDistance, distanceUnit, formatWeight, formatTime, formatDistance } from '../units.js';
 import {
   restAfterTick, restPhase, adjustRest, skipRest, REST_STEP, startWork, workState, stopWork, stopHold, holdTarget, COUNT_IN,
 } from '../timers.js';
-import { sourceLine } from '../e1rm.js';
-import { newBests, formatE1rm } from '../progress.js';
+import { newBests } from '../progress.js';
 import { sessionSets, muscleVolume } from '../muscles.js';
 import {
-  h, icon, button, iconButton, card, emptyState, screenHeader, actionSheet, confirmSheet, effortPicker,
-  list, listRow, sectionLabel, tag,
+  h, icon, button, iconButton, card, emptyState, screenHeader, actionSheet, confirmSheet, effortPicker, announce,
 } from './components.js';
 import { exerciseCards } from './session-cards.js';
 import { openLibrary, builtInNow } from './library-sheet.js';
+import { newBestsSection } from './bests.js';
 import { muscleMap } from './muscles.js';
 import { valueSheet } from './value-sheet.js';
 import { ruleSheet } from './rule-sheet.js';
+import { canSaveAsWorkout, saveAsWorkout } from './save-workout.js';
 import { EMPTY_WORKOUT_NAME, startElapsedTicker } from './today.js';
 import { unlockSound, beep } from './sound.js';
 
@@ -67,7 +68,7 @@ export function sessionView(store, { ids = makeIds(), rerender = () => {} } = {}
   if (!store) return { header: null, content: null, screenClass: 'screen--session' };
   const session = store.state.active;
   if (!session) {
-    return finished ? summaryView(finished) : { redirect: '#/today' };
+    return finished ? summaryView(finished, { store, ids }) : { redirect: '#/today' };
   }
   if (ui.sessionId !== session.id) ui = freshUi(session.id);
   finished = null;
@@ -106,6 +107,10 @@ export function sessionView(store, { ids = makeIds(), rerender = () => {} } = {}
 
   // ── Sets ──
 
+  // The Value sheet for a set. One that isn't logged (upcoming, current,
+  // skipped, or the dock's Enter weight) also offers Save and log
+  // (DESIGN §7.3 [15]): the edits, then the same log as the dock's, in one
+  // update.
   async function editValues(entryId, setId) {
     const { entry, set } = find(entryId, setId);
     if (!set) return;
@@ -120,14 +125,41 @@ export function sessionView(store, { ids = makeIds(), rerender = () => {} } = {}
       cardioShow: exercise.cardioShow,
       hasLater: entry.sets.slice(i + 1).some((s) => !s.done),
       ids,
+      onLog: set.done ? null : unlockSound,
     });
-    if (!result || (Object.keys(result.changes).length === 0 && !result.parts)) return;
+    if (!result) return;
+    const changed = Object.keys(result.changes).length > 0 || Boolean(result.parts);
     if ('effort' in result.changes) noteEffort(setId, result.changes.effort);
-    // Parts first: a new main weight then fills any drop left blank.
-    update((s) => editSetValues(
-      result.parts ? setSetParts(s, entryId, setId, result.parts) : s,
-      entryId, setId, result.changes, { later: result.later },
-    ));
+    // Values first, then the sheet's parts: the sheet already moved this
+    // set's drops with its main weight, so they go on last and aren't moved
+    // twice. Later drop sets follow the carried weight in editSetValues.
+    const edit = (s) => {
+      if (!changed) return s;
+      const next = editSetValues(s, entryId, setId, result.changes, { later: result.later });
+      return result.parts ? setSetParts(next, entryId, setId, result.parts) : next;
+    };
+    if (result.log) logEdited(entryId, setId, edit, result.changes);
+    else if (changed) update(edit);
+  }
+
+  // Save and log: apply the sheet's edits, then log as the dock does. A
+  // value still missing (Enter weight left blank) saves the edits and asks
+  // again, as Log would. Effort is the sheet's choice when it made one,
+  // else what the dock would log with.
+  function logEdited(entryId, setId, edit, changes) {
+    const { entry, set } = find(entryId, setId);
+    if (!set) return;
+    let edited;
+    try { edited = edit(store.state.active); } catch { return; }
+    const after = edited.entries.find((e) => e.id === entryId)?.sets.find((s) => s.id === setId);
+    if (!after) return;
+    if (missingValue(after, kindOf(entry))) {
+      update(edit);
+      editValues(entryId, setId);
+      return;
+    }
+    const effort = 'effort' in changes ? changes.effort : logEffort(entry, set);
+    commitLog(entry, set, edit, effort);
   }
 
   // Set type (DESIGN §8 Set options): Normal / Drop set / Myo-reps. A
@@ -196,9 +228,15 @@ export function sessionView(store, { ids = makeIds(), rerender = () => {} } = {}
       return;
     }
     unlockSound();
+    commitLog(entry, set);
+  }
+
+  // Tick the set (which also unskips it), start the rest and announce it,
+  // in one update. `edit` first applies any edits from the Value sheet;
+  // entry and set are as stored, for the announced set number.
+  function commitLog(entry, set, edit = (s) => s, effort = logEffort(entry, set)) {
     const now = nowIso();
-    const effort = logEffort(entry, set);
-    update((s) => restAfterTick(logSet(s, entryId, setId, now, { effort }), entryId, setId, now, plan()));
+    update((s) => restAfterTick(logSet(edit(s), entry.id, set.id, now, { effort }), entry.id, set.id, now, plan()));
     announceLogged(entry, set, now);
   }
 
@@ -384,12 +422,27 @@ export function sessionView(store, { ids = makeIds(), rerender = () => {} } = {}
     }), s));
   }
 
+  // An exercise's ⋯ (DESIGN §7.12 [15]): order and supersets, with the
+  // workout editor's rules, on this session only, then Remove. The ends'
+  // moves stay in the list, disabled.
   async function exerciseMenu(entry) {
     const name = exerciseOf(entry.exerciseId).name;
+    const now = store.state.active;
+    if (!now) return;
+    const latest = now.entries.find((e) => e.id === entry.id) ?? entry;
     const choice = await actionSheet({
       title: name,
-      actions: [{ id: 'remove', label: 'Remove from this session', icon: 'trash-2', danger: true }],
+      actions: [
+        { id: 'up', label: 'Move up', icon: 'arrow-up', disabled: !canMoveEntry(now, entry.id, -1) },
+        { id: 'down', label: 'Move down', icon: 'arrow-down', disabled: !canMoveEntry(now, entry.id, 1) },
+        canSupersetEntryWithNext(now, entry.id) && { id: 'superset', label: 'Superset with next', icon: 'link' },
+        latest.group && { id: 'ungroup', label: 'Ungroup', icon: 'unlink' },
+        { id: 'remove', label: 'Remove from this session', icon: 'trash-2', danger: true },
+      ].filter(Boolean),
     });
+    if (choice === 'up' || choice === 'down') reorder((s) => moveEntry(s, entry.id, choice === 'up' ? -1 : 1));
+    else if (choice === 'superset') reorder((s) => supersetEntryWithNext(s, entry.id, { ids }));
+    else if (choice === 'ungroup') reorder((s) => ungroupEntry(s, entry.id));
     if (choice !== 'remove') return;
     const done = find(entry.id).entry?.sets.filter((s) => s.done).length ?? 0;
     if (done > 0) {
@@ -402,6 +455,18 @@ export function sessionView(store, { ids = makeIds(), rerender = () => {} } = {}
       if (!ok) return;
     }
     update((s) => removeExercise(s, entry.id));
+  }
+
+  // Save a change to the order or supersets. The current set's ring follows
+  // the new order, but the screen doesn't scroll to it (DESIGN §7.12 [15]),
+  // and focus stays on the moved exercise's ⋯ (its focus key). The rest
+  // timer is left as it is.
+  function reorder(fn) {
+    update((s) => {
+      const next = fn(s);
+      ui.currentSetId = nextSet(next)?.setId ?? null;
+      return next;
+    });
   }
 
   // ── Finish and Discard ──
@@ -434,6 +499,10 @@ export function sessionView(store, { ids = makeIds(), rerender = () => {} } = {}
       bests: newBests({ before: store.sessions(), session: done, exerciseOf: (id) => known?.get(id), units }),
       volume: muscleVolume(sessionSets([done], (id) => known?.get(id))),
       units,
+      // Save as workout (phase 15): only an empty workout offers it, and
+      // savedTo says where it went once saved.
+      session: latest.routineId === null ? done : null,
+      savedTo: null,
     };
     await store.finish(done);
     window.scrollTo(0, 0);
@@ -785,20 +854,7 @@ function logValues(set, kind, units) {
 
 // ── Live region and scrolling ───────────────────────────────────────
 
-// One polite live region (DESIGN §7.14). It lives on <body>, outside the
-// re-rendered screen, so an announcement isn't lost when the DOM is
-// replaced right after it.
-let live = null;
-
-function announce(text) {
-  if (!live) {
-    live = h('div', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite' });
-    document.body.append(live);
-  }
-  live.textContent = '';
-  // A fresh text node after clearing makes screen readers repeat a phrase.
-  requestAnimationFrame(() => { live.textContent = text; });
-}
+// The polite live region is components.announce (DESIGN §7.14).
 
 // When the current set changes (or on first draw), bring its row into the
 // middle of the screen (DESIGN §7.13), once app.js has put the screen in.
@@ -816,8 +872,9 @@ function scrollToCurrent(current) {
 // ── Summary (§8) ────────────────────────────────────────────────────
 
 // "Workout done": duration and sets, any new e1RM bests (SPEC §6), the
-// muscle map for this session (SPEC §8), then Done back to Train.
-function summaryView(summary) {
+// muscle map for this session (SPEC §8), Save as workout for an empty
+// workout with a done set (phase 15), then Done back to Train.
+function summaryView(summary, { store, ids }) {
   const header = screenHeader({
     title: 'Workout done',
     kicker: `${summary.name} · ${dayLabel(summary.startedAt, nowIso())}`,
@@ -841,17 +898,34 @@ function summaryView(summary) {
           h('p', { class: 'summary__num num' }, String(summary.done),
             h('span', { class: 'summary__of' }, `/${summary.planned}`)))),
       sub && h('p', { class: 'summary__sub' }, sub)),
-    summary.bests.length > 0 && h('section', { class: 'section' },
-      sectionLabel('New bests'),
-      list(summary.bests.map(({ exercise, best }) => listRow({
-        title: exercise.name,
-        sub: sourceLine(best, summary.units),
-        trailing: h('span', { class: 'row__trail best-trail' },
-          h('span', { class: 'num' }, formatE1rm(best.e1rm), h('span', { class: 'unit' }, summary.units)),
-          tag({ text: 'PR', tone: 'pr', small: true })),
-      })), { label: 'New bests' })),
+    newBestsSection(summary.bests, summary.units),
     muscleMap(summary.volume, { label: 'Sets this session', smallFigure: true, compact: true }),
+    saveAsWorkoutButton(summary, { store, ids }),
     h('div', { class: 'dock' }, h('div', { class: 'dock__inner' },
       primary({ label: 'Done', iconName: 'check', onClick: done, focusKey: 'summary-done' }))));
   return { header, content, screenClass: 'screen--session screen--summary' };
+}
+
+// Secondary "Save as workout", full width (DESIGN §8 Session summary
+// [15]). After saving it's disabled and says where the workout went, so it
+// can't save twice. Saving re-renders the summary from `summary`. Needs the
+// library to know the exercises; app.js re-renders when it lands.
+function saveAsWorkoutButton(summary, { store, ids }) {
+  const builtIn = builtInNow();
+  if (!summary.session || !builtIn) return null;
+  const known = exerciseIndex(builtIn, store.state.config.customExercises);
+  const exerciseOf = (id) => known.get(id);
+  if (!canSaveAsWorkout(summary.session, exerciseOf)) return null;
+  const saved = summary.savedTo !== null;
+  return button({
+    label: saved ? `Saved to ${summary.savedTo}` : 'Save as workout',
+    variant: 'secondary',
+    icon: 'copy-plus',
+    block: true,
+    disabled: saved,
+    focusKey: 'save-as-workout',
+    onClick: () => saveAsWorkout({
+      session: summary.session, store, ids, exerciseOf, onSaved: (to) => { summary.savedTo = to; },
+    }),
+  });
 }

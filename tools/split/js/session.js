@@ -9,7 +9,7 @@
 import { createSession, createEntry, createSet, isValidEffort, EFFORT_VALUES, UNITS } from './model.js';
 import { historyFor, nextTarget, resolveRule, setResult } from './targets.js';
 import {
-  TYPED_KINDS, startingParts, lastOfType, withType, addPart, editPart, removePart, fillDrops, hasBlankDrop,
+  TYPED_KINDS, startingParts, lastOfType, withType, addPart, editPart, removePart, followMainWeight, hasBlankDrop,
 } from './set-types.js';
 
 // The screens read these with the session's own effort functions below.
@@ -17,6 +17,12 @@ export { isValidEffort, EFFORT_VALUES } from './model.js';
 export { formatEffort } from './units.js';
 import { distanceUnit, distanceForSpeed } from './units.js';
 import { localDate } from './retention.js';
+import {
+  blocksOf, moveIn, canMoveIn, canSupersetWithNextIn, supersetWithNextIn, ungroupIn, dropLoneGroups,
+} from './blocks.js';
+
+// The screens and timers read blocks through the session.
+export { blocksOf } from './blocks.js';
 
 // ── Start ───────────────────────────────────────────────────────────
 
@@ -191,6 +197,41 @@ export function removeExercise(session, entryId) {
   return { ...session, entries: dropLoneGroups(entries) };
 }
 
+// Order and supersets (phase 15): the workout editor's rules (blocks.js),
+// on this session's entries only, never the plan. Round order, the current
+// set, A1/A2 and rest after the round all come from `group`, so logging
+// follows the new order straight away; sets already logged stay logged.
+// The same session when nothing changes (an unknown id, a move past the
+// end, an exercise not in a superset).
+
+// Move an exercise up (delta −1) or down (+1): inside a superset it swaps
+// with its neighbour there; otherwise its whole block moves, so a lone
+// exercise hops over a superset instead of landing inside it.
+export function moveEntry(session, entryId, delta) {
+  return withEntries(session, moveIn(session.entries, entryId, delta));
+}
+
+export function canMoveEntry(session, entryId, delta) {
+  return canMoveIn(session.entries, entryId, delta);
+}
+
+// Join an exercise and the next one into one superset. Either may already
+// be in one; both merge, keeping the first group id there is, or a new one
+// from ids.group().
+export function supersetEntryWithNext(session, entryId, { ids }) {
+  return withEntries(session, supersetWithNextIn(session.entries, entryId, ids));
+}
+
+export function canSupersetEntryWithNext(session, entryId) {
+  return canSupersetWithNextIn(session.entries, entryId);
+}
+
+// Ungroup the superset this exercise is in: each of its exercises stands
+// alone again, and logging carries on from the next set not logged.
+export function ungroupEntry(session, entryId) {
+  return withEntries(session, ungroupIn(session.entries, entryId));
+}
+
 // ── Sets ────────────────────────────────────────────────────────────
 
 // Add a set at the end of an exercise: a copy of the last set's target and
@@ -259,7 +300,8 @@ export function unskipSet(session, entryId, setId) {
 export const EDITABLE_FIELDS = Object.freeze(['weight', 'unit', 'reps', 'seconds', 'distance', 'effort']);
 
 // Change a set's values, before or after ticking (SPEC §3). A drop set's
-// blank drops fill in once its weight is set (set-types.fillDrops).
+// drops follow a new main weight, keeping their gaps, and blank drops fill
+// in once it has one (set-types.followMainWeight).
 export function editSet(session, entryId, setId, changes) {
   for (const key of Object.keys(changes)) {
     if (!EDITABLE_FIELDS.includes(key)) throw new Error(`Can't edit "${key}" on a set`);
@@ -272,7 +314,7 @@ export function editSet(session, entryId, setId, changes) {
   }
   return updateSet(session, entryId, setId, (set) => {
     const next = { ...set, ...changes };
-    return 'weight' in changes || 'unit' in changes ? fillDrops(next) : next;
+    return 'weight' in changes || 'unit' in changes ? followMainWeight(set, next) : next;
   });
 }
 
@@ -369,18 +411,6 @@ export function effortDefault(session, entryId, setId, scale, sessions = []) {
 
 // ── Order ───────────────────────────────────────────────────────────
 
-// Entries (or slots) split into blocks: adjacent items sharing a group form
-// one superset block; every other item is a block of its own.
-export function blocksOf(items) {
-  const blocks = [];
-  for (const item of items) {
-    const prev = blocks.at(-1);
-    if (item.group && prev && prev[0].group === item.group) prev.push(item);
-    else blocks.push([item]);
-  }
-  return blocks;
-}
-
 // Every set in the order it's logged: [{ entryId, setId }]. A superset goes
 // in rounds (A1·1, A2·1, A1·2, A2·2 …); an exercise with fewer sets just
 // drops out of the later rounds.
@@ -472,7 +502,7 @@ export function targetShape(entry) {
 
 // The Value sheet's Save: change one set's values. With `later`, a new
 // weight (and its unit) also goes to every later set of the exercise that
-// isn't done ("Apply to later sets", DESIGN §7.3). Reps stay on this set.
+// isn't done ("Apply weight to later sets", DESIGN §7.3). Reps stay on this set.
 export function editSetValues(session, entryId, setId, changes, { later = false } = {}) {
   let next = editSet(session, entryId, setId, changes);
   if (!later || !('weight' in changes)) return next;
@@ -579,9 +609,8 @@ function exerciseOf(exercises, id) {
   return exercise;
 }
 
-function dropLoneGroups(entries) {
-  const lone = new Set(blocksOf(entries).filter((b) => b.length === 1 && b[0].group).map((b) => b[0].id));
-  return entries.map((e) => (lone.has(e.id) ? { ...e, group: null } : e));
+function withEntries(session, entries) {
+  return entries === session.entries ? session : { ...session, entries };
 }
 
 function findEntry(session, entryId) {

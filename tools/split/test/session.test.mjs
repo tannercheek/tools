@@ -9,7 +9,9 @@ import {
   setPosition, entryDone, targetShape, editSetValues, addRound, sessionSummary,
   skipSet, unskipSet, setsLeft, cardioTarget, logCardio, canLogAsDone, cardioActivities, previousDay,
   EFFORT_VALUES, effortScale, entryEffortScale, formatEffort, effortDefault, logSet, missingValue,
+  moveEntry, canMoveEntry, supersetEntryWithNext, canSupersetEntryWithNext, ungroupEntry, changeSetType,
 } from '../js/session.js';
+import { endsRound, restAfterTick, restPhase } from '../js/timers.js';
 import { setResult } from '../js/targets.js';
 import { nextWorkout } from '../js/routine.js';
 import { localDate } from '../js/retention.js';
@@ -310,6 +312,174 @@ test('removeExercise: a superset of three keeps its group when one goes', () => 
 
 test('removeExercise: an unknown entry is an error', () => {
   assert.throws(() => removeExercise(start(), 'nope'), /No exercise/);
+});
+
+// ── Order and supersets in a session (step 15.5) ────────────────────
+
+// Exercise ids and groups in order, e.g. ['Barbell_Squat', 'Chin-Up:g-1'].
+const order = (s) => s.entries.map((e) => (e.group ? `${e.exerciseId}:${e.group}` : e.exerciseId));
+// The next set as "Chin-Up·2" (exercise and set number), or null.
+const nextOf = (s) => {
+  const next = nextSet(s);
+  if (!next) return null;
+  const entry = s.entries.find((e) => e.id === next.entryId);
+  return `${entry.exerciseId}·${entry.sets.findIndex((x) => x.id === next.setId) + 1}`;
+};
+// An empty workout with these exercises added, in order, three sets each
+// (an exercise added with no history starts with one).
+const emptyWith = (list, ids = fixedIds()) => list.reduce((acc, exercise) => {
+  let next = addExercise(acc, { ids, exercise, sessions: [], settings: LB });
+  const entryId = next.entries.at(-1).id;
+  while (next.entries.at(-1).sets.length < 3) next = addSet(next, entryId, { ids, unit: 'lb' });
+  return next;
+}, startEmptySession({ ids, now: NOW }));
+const entryOf = (s, exerciseId) => s.entries.find((e) => e.exerciseId === exerciseId);
+const logNth = (s, exerciseId, n) => {
+  const e = entryOf(s, exerciseId);
+  return logSet(s, e.id, e.sets[n - 1].id, NOW);
+};
+
+test('moveEntry: a lone exercise hops over a superset as a block', () => {
+  const s = start();                                   // squat, [chin, dip]
+  const squatId = s.entries[0].id;
+  assert.deepEqual(order(moveEntry(s, squatId, 1)), ['Chin-Up:g-1', 'Dips:g-1', 'Barbell_Squat']);
+  // At the superset's edge, the whole superset moves.
+  assert.deepEqual(order(moveEntry(s, s.entries[1].id, -1)), ['Chin-Up:g-1', 'Dips:g-1', 'Barbell_Squat']);
+  assert.deepEqual(order(s), ['Barbell_Squat', 'Chin-Up:g-1', 'Dips:g-1'], 'input untouched');
+});
+
+test('moveEntry: inside a superset, exercises swap within it', () => {
+  const s = start();
+  assert.deepEqual(order(moveEntry(s, s.entries[2].id, -1)), ['Barbell_Squat', 'Dips:g-1', 'Chin-Up:g-1']);
+  assert.deepEqual(order(moveEntry(s, s.entries[1].id, 1)), ['Barbell_Squat', 'Dips:g-1', 'Chin-Up:g-1']);
+});
+
+test('moveEntry / canMoveEntry: nothing moves past the ends; an unknown id changes nothing', () => {
+  const s = start();
+  assert.equal(moveEntry(s, s.entries[0].id, -1), s);
+  assert.equal(moveEntry(s, s.entries[2].id, 1), s);
+  assert.equal(moveEntry(s, 'nope', 1), s);
+  assert.equal(canMoveEntry(s, s.entries[0].id, -1), false);
+  assert.equal(canMoveEntry(s, s.entries[0].id, 1), true);
+  assert.equal(canMoveEntry(s, s.entries[1].id, -1), true, 'the superset moves above squat');
+  assert.equal(canMoveEntry(s, s.entries[2].id, 1), false);
+  assert.equal(canMoveEntry(s, 'nope', 1), false);
+});
+
+test('supersetEntryWithNext: two lone exercises get a new group from ids.group()', () => {
+  const s = emptyWith([squat, plank, chin]);
+  const out = supersetEntryWithNext(s, s.entries[0].id, { ids: fixedIds() });
+  assert.deepEqual(order(out), ['Barbell_Squat:g-00000001', 'Plank:g-00000001', 'Chin-Up']);
+  assert.deepEqual(order(s), ['Barbell_Squat', 'Plank', 'Chin-Up'], 'input untouched');
+});
+
+test('supersetEntryWithNext: a lone exercise joins the superset after it, and the other way round', () => {
+  const s = start();                                   // squat, [chin, dip]
+  assert.deepEqual(order(supersetEntryWithNext(s, s.entries[0].id, { ids: fixedIds() })),
+    ['Barbell_Squat:g-1', 'Chin-Up:g-1', 'Dips:g-1']);
+  const t = moveEntry(s, s.entries[0].id, 1);          // [chin, dip], squat
+  assert.deepEqual(order(supersetEntryWithNext(t, t.entries[1].id, { ids: fixedIds() })),
+    ['Chin-Up:g-1', 'Dips:g-1', 'Barbell_Squat:g-1']);
+});
+
+test('supersetEntryWithNext: two supersets merge, keeping the first group id', () => {
+  const groups = fixedIds();
+  let s = emptyWith([squat, plank, chin, dip]);
+  s = supersetEntryWithNext(s, s.entries[0].id, { ids: groups });
+  s = supersetEntryWithNext(s, s.entries[2].id, { ids: groups });
+  assert.deepEqual(order(s), ['Barbell_Squat:g-00000001', 'Plank:g-00000001', 'Chin-Up:g-00000002', 'Dips:g-00000002']);
+  s = supersetEntryWithNext(s, s.entries[1].id, { ids: groups });
+  assert.deepEqual(order(s), ['Barbell_Squat:g-00000001', 'Plank:g-00000001', 'Chin-Up:g-00000001', 'Dips:g-00000001']);
+});
+
+test('canSupersetEntryWithNext: not for the last exercise, one already with the next, or an unknown id', () => {
+  const s = start();
+  assert.equal(canSupersetEntryWithNext(s, s.entries[0].id), true);
+  assert.equal(canSupersetEntryWithNext(s, s.entries[1].id), false);
+  assert.equal(canSupersetEntryWithNext(s, s.entries[2].id), false);
+  assert.equal(canSupersetEntryWithNext(s, 'nope'), false);
+  assert.equal(supersetEntryWithNext(s, s.entries[1].id, { ids: fixedIds() }), s);
+});
+
+test('ungroupEntry: every exercise in the superset stands alone; a lone one changes nothing', () => {
+  const s = start();
+  assert.deepEqual(order(ungroupEntry(s, s.entries[2].id)), ['Barbell_Squat', 'Chin-Up', 'Dips']);
+  assert.equal(ungroupEntry(s, s.entries[0].id), s);
+  assert.equal(ungroupEntry(s, 'nope'), s);
+});
+
+test('Order and supersets: an empty session changes nothing', () => {
+  const s = startEmptySession({ ids: fixedIds(), now: NOW });
+  assert.equal(moveEntry(s, 'nope', 1), s);
+  assert.equal(canMoveEntry(s, 'nope', -1), false);
+  assert.equal(supersetEntryWithNext(s, 'nope', { ids: fixedIds() }), s);
+  assert.equal(canSupersetEntryWithNext(s, 'nope'), false);
+  assert.equal(ungroupEntry(s, 'nope'), s);
+});
+
+test('Superset in an empty workout: logging alternates and rest starts only after A2', () => {
+  let s = emptyWith([squat, plank]);
+  s = supersetEntryWithNext(s, s.entries[0].id, { ids: fixedIds() });
+  assert.equal(nextOf(s), 'Barbell_Squat·1');
+  s = logNth(s, 'Barbell_Squat', 1);
+  assert.equal(nextOf(s), 'Plank·1');
+  assert.equal(endsRound(s, entryOf(s, 'Barbell_Squat').id, entryOf(s, 'Barbell_Squat').sets[0].id), false, 'A1 doesn\'t rest');
+  s = logNth(s, 'Plank', 1);
+  assert.equal(endsRound(s, entryOf(s, 'Plank').id, entryOf(s, 'Plank').sets[0].id), true, 'A2 ends the round');
+  assert.equal(nextOf(s), 'Barbell_Squat·2');
+});
+
+test('Order and supersets with logged sets: they stay logged and nextSet follows the new rounds', () => {
+  let s = emptyWith([squat, plank]);
+  s = logNth(s, 'Barbell_Squat', 1);
+  assert.equal(nextOf(s), 'Barbell_Squat·2');
+  // Superset after a set: round 1 goes on to A2.
+  s = supersetEntryWithNext(s, s.entries[0].id, { ids: fixedIds() });
+  assert.equal(nextOf(s), 'Plank·1');
+  assert.equal(entryOf(s, 'Barbell_Squat').sets[0].done, true);
+  s = logNth(s, 'Plank', 1);
+  s = logNth(s, 'Barbell_Squat', 2);
+  assert.equal(nextOf(s), 'Plank·2');
+  // Ungroup mid-round: carry on from the next set not logged, in the new order.
+  const apart = ungroupEntry(s, s.entries[0].id);
+  assert.equal(nextOf(apart), 'Barbell_Squat·3');
+  assert.deepEqual(apart.entries.map((e) => e.sets.map((x) => Boolean(x.done))),
+    [[true, true, false], [true, false, false]]);
+  // Move plank first: its sets come first.
+  assert.equal(nextOf(moveEntry(apart, entryOf(apart, 'Plank').id, -1)), 'Plank·2');
+  // Inside the superset, swapping A1 and A2 changes which goes first in a round.
+  assert.equal(nextOf(moveEntry(logNth(s, 'Plank', 2), entryOf(s, 'Plank').id, -1)), 'Plank·3');
+});
+
+test('Order and supersets: a running rest isn\'t cancelled', () => {
+  let s = logNth(start(), 'Barbell_Squat', 1);
+  const squatEntry = entryOf(s, 'Barbell_Squat');
+  s = restAfterTick(s, squatEntry.id, squatEntry.sets[0].id, NOW, { settings: { defaultRest: 90 } });
+  const later = new Date(Date.parse(NOW) + 30_000).toISOString();
+  assert.ok(restPhase(s, later), 'resting');
+  for (const out of [
+    moveEntry(s, squatEntry.id, 1),
+    supersetEntryWithNext(s, squatEntry.id, { ids: fixedIds() }),
+    ungroupEntry(s, s.entries[1].id),
+  ]) {
+    assert.notEqual(out, s);
+    assert.deepEqual(out.timers, s.timers);
+    assert.deepEqual(restPhase(out, later), restPhase(s, later));
+  }
+});
+
+test('Order and supersets: the plan in config is never changed; Finish keeps the groups', () => {
+  const before = structuredClone(routine);
+  let s = start();
+  s = moveEntry(s, s.entries[0].id, 1);
+  s = ungroupEntry(s, s.entries[0].id);
+  s = supersetEntryWithNext(s, s.entries[1].id, { ids: fixedIds() });
+  assert.deepEqual(routine, before);
+  assert.deepEqual(order(s), ['Chin-Up', 'Dips:g-00000001', 'Barbell_Squat:g-00000001']);
+  s = logNth(logNth(s, 'Dips', 1), 'Barbell_Squat', 1);
+  const done = finishSession(s, NOW);
+  assert.deepEqual(done.entries.map((e) => e.group), [null, 'g-00000001', 'g-00000001']);
+  assert.deepEqual(blocksOf(done.entries).map((b) => b.length), [1, 2]);
 });
 
 // ── Sets ────────────────────────────────────────────────────────────
@@ -700,6 +870,60 @@ test('editSetValues with later: a reps-only change touches one set', () => {
   const [sq] = s.entries;
   s = editSetValues(s, sq.id, sq.sets[0].id, { reps: 3 }, { later: true });
   assert.deepEqual(s.entries[0].sets.map((x) => x.reps), [3, 5, 5]);
+});
+
+// Step 15.6: every kind with a weight, and what never carries.
+const changeSetTypeFor = (s, entryId, setId, ids) =>
+  changeSetType(s, entryId, setId, 'drop', { ids, kind: 'weighted', sessions: [] });
+const weights = (s, i = 0) => s.entries[i].sets.map((x) => [x.weight, x.unit]);
+
+test('editSetValues with later: bodyweight added weight carries, and so does clearing it to BW', () => {
+  let s = emptyWith([chin]);
+  const [e] = s.entries;
+  s = editSetValues(s, e.id, e.sets[0].id, { weight: 20, unit: 'lb' }, { later: true });
+  assert.deepEqual(weights(s), [[20, 'lb'], [20, 'lb'], [20, 'lb']]);
+  s = editSetValues(s, e.id, e.sets[1].id, { weight: null, unit: 'lb' }, { later: true });
+  assert.deepEqual(weights(s), [[20, 'lb'], [null, 'lb'], [null, 'lb']], 'blank added weight carries');
+});
+
+test('editSetValues with later: a timed set\'s weight carries; its time doesn\'t', () => {
+  let s = emptyWith([plank]);
+  const [e] = s.entries;
+  s = editSetValues(s, e.id, e.sets[0].id, { weight: 25, unit: 'lb', seconds: 50 }, { later: true });
+  assert.deepEqual(weights(s), [[25, 'lb'], [25, 'lb'], [25, 'lb']]);
+  assert.deepEqual(s.entries[0].sets.map((x) => x.seconds), [50, null, null]);
+});
+
+test('editSetValues with later: a skipped later set takes the weight and stays skipped', () => {
+  let s = start();
+  const [sq] = s.entries;
+  s = skipSet(s, sq.id, sq.sets[2].id);
+  s = editSetValues(s, sq.id, sq.sets[0].id, { weight: 100, unit: 'lb' }, { later: true });
+  assert.deepEqual(weights(s), [[100, 'lb'], [100, 'lb'], [100, 'lb']]);
+  assert.equal(s.entries[0].sets[2].skipped, true);
+});
+
+test('editSetValues with later: later drop sets\' drops keep their gaps; reps stay put', () => {
+  const ids = fixedIds();
+  let s = start([], ids);
+  const [sq] = s.entries;
+  for (const set of sq.sets.slice(1)) s = changeSetTypeFor(s, sq.id, set.id, ids);
+  assert.deepEqual(s.entries[0].sets[1].parts.map((p) => p.weight), [75, 60]);
+  s = editSetValues(s, sq.id, sq.sets[0].id, { weight: 115, unit: 'lb', reps: 3 }, { later: true });
+  for (const set of s.entries[0].sets.slice(1)) {
+    assert.deepEqual([set.weight, set.reps, set.parts.map((p) => p.weight)], [115, 5, [95, 80]]);
+  }
+  // A typed set edited itself carries only its main weight to the sets after it.
+  s = editSetValues(s, sq.id, sq.sets[1].id, { weight: 95, unit: 'lb' }, { later: true });
+  assert.deepEqual(s.entries[0].sets.map((x) => [x.weight, x.parts?.map((p) => p.weight) ?? null]),
+    [[115, null], [95, [75, 60]], [95, [75, 60]]]);
+});
+
+test('editSetValues with later: cardio has no weight, and its time and distance don\'t carry', () => {
+  let s = emptyWith([run]);
+  const [e] = s.entries;
+  s = editSetValues(s, e.id, e.sets[0].id, { seconds: 1500, distance: 5, unit: 'kg' }, { later: true });
+  assert.deepEqual(s.entries[0].sets.map((x) => [x.seconds, x.distance]), [[1500, 5], [null, null], [null, null]]);
 });
 
 test('addRound: one set on each exercise of the superset, others untouched', () => {
@@ -1302,4 +1526,42 @@ test('previousDay: the local day before, across months, years and a clock change
   assert.equal(previousDay('2028-03-01'), '2028-02-29');
   assert.equal(previousDay('2026-03-09'), '2026-03-08', 'the day after clocks go forward');
   assert.equal(previousDay('2026-11-02'), '2026-11-01', 'the day after clocks go back');
+});
+
+// ── Solo workouts (phase 15) ────────────────────────────────────────
+
+// Two solo workouts with the same squat slot; the container is on Repeat.
+const squatSlot = (id) => ({ id, exerciseId: 'Barbell_Squat', group: null, sets: 3, reps: 5, startWeight: 95, startUnit: 'lb', increment: null, rule: null, rest: null });
+const soloContainer = {
+  id: 'rS', name: '', solo: true, active: false, rule: 'repeat', perWeek: null,
+  workouts: [{ id: 'wS1', name: 'Legs', slots: [squatSlot('sS1')] }, { id: 'wS2', name: 'Squat day', slots: [squatSlot('sS2')] }],
+};
+const squatDone = (id, routineId, workoutId, date, weight) => ({
+  id, routineId, workoutId, name: '', startedAt: date, finishedAt: date,
+  entries: [{ id: `${id}-e`, exerciseId: 'Barbell_Squat', group: null, why: '', sets: [logged({ weight, reps: 5 })] }],
+});
+const startSolo = (workoutId, sessions) => startSession({
+  ids: fixedIds(), now: NOW, routine: soloContainer, workout: soloContainer.workouts.find((w) => w.id === workoutId),
+  exercises, sessions, settings: LB,
+});
+const squatTargets = (s) => [s.entries[0].why, s.entries[0].sets.map((x) => x.weight)];
+
+test('solo workouts share Repeat targets: the last time in any of them', () => {
+  const sessions = [squatDone('p1', 'rS', 'wS1', at(2026, 9, 26), 135)];
+  assert.deepEqual(squatTargets(startSolo('wS2', sessions)), ['Same as last time · Sep 26', [135, 135, 135]]);
+  assert.deepEqual(squatTargets(startSolo('wS1', sessions)), ['Same as last time · Sep 26', [135, 135, 135]]);
+  // Nothing done in Solo workouts yet: the slot's start weight.
+  assert.deepEqual(squatTargets(startSolo('wS2', [])), ['First time · your start weight', [95, 95, 95]]);
+});
+
+test('solo history and a routine\'s history are kept apart, both ways', () => {
+  // A newer routine session doesn't reach Solo workouts.
+  const routineNewer = [squatDone('p1', 'rS', 'wS1', at(2026, 9, 24), 135), squatDone('p2', 'r1', 'w1', at(2026, 9, 28), 225)];
+  assert.deepEqual(squatTargets(startSolo('wS2', routineNewer)), ['Same as last time · Sep 24', [135, 135, 135]]);
+  // A newer solo session doesn't reach the routine.
+  const soloNewer = [squatDone('p1', 'r1', 'w1', at(2026, 9, 24), 225), squatDone('p2', 'rS', 'wS1', at(2026, 9, 28), 135)];
+  assert.deepEqual(squatTargets(start(soloNewer)), ['Same as last time · Sep 24', [225, 225, 225]]);
+  // With only a routine's history, a solo workout starts from its start weight.
+  assert.deepEqual(squatTargets(startSolo('wS2', [squatDone('p1', 'r1', 'w1', at(2026, 9, 24), 225)])),
+    ['First time · your start weight', [95, 95, 95]]);
 });

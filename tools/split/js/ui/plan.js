@@ -1,5 +1,6 @@
 // Split — the Plan tab (SPEC §3 Plan, DESIGN §8 Plan): the routines list
-// with Active switches, and the routine editor (name, the planned week's
+// with Active switches, Solo workouts under it (phase 15), and the routine
+// editor (name, the planned week's
 // muscle strip, the Progression rule, workouts, workouts per week). The
 // workout editor (#/plan/<routineId>/<workoutId>) is in workout.js.
 // Every edit is a pure function in js/plan.js, and the strip's counts come
@@ -8,18 +9,21 @@
 import { exerciseIndex } from '../library.js';
 import { createRoutine, createWorkout, makeIds, PER_WEEK_LIMITS } from '../model.js';
 import {
-  cleanName, findRoutine, addRoutine, renameRoutine, setRoutineActive, setRoutineRule, deleteRoutine,
-  addWorkout, renameWorkout, duplicateWorkout, deleteWorkout, moveWorkout, canMove,
-  workoutsPerWeek, perWeekChoice, setRoutinePerWeek, PICKER_RULES,
+  cleanName, findRoutine, findWorkout, addRoutine, renameRoutine, setRoutineActive, setRoutineRule, deleteRoutine, moveRoutine,
+  canMoveRoutine, reorderRoutines, addWorkout, renameWorkout, duplicateWorkout, deleteWorkout, moveWorkout, reorderWorkouts, canMove, cardioWorkout,
+  workoutsPerWeek, perWeekChoice, setRoutinePerWeek, PICKER_RULES, isSolo, soloRoutine, ensureSolo, planRoutines,
 } from '../plan.js';
 import { plannedWeeklySets, zoneVolume } from '../muscles.js';
+import { cardioActivities, cardioTarget } from '../session.js';
 import { parseDecimal } from '../units.js';
 import {
   h, button, iconButton, pageNameField, stepper, quickOption, switchControl, sectionLabel, emptyState, screenHeader,
-  list, listRow, actionSheet, confirmSheet, nameSheet,
+  list, listRow, actionSheet, confirmSheet, nameSheet, cardioLine, icon,
 } from './components.js';
-import { builtInNow } from './library-sheet.js';
+import { addCardioSheet } from './cardio-sheet.js';
+import { builtInNow, loadBuiltIn } from './library-sheet.js';
 import { planStrip } from './muscles.js';
+import { sortable } from './sortable.js';
 import { ruleSheet, ruleLabel, RULE_LABELS, RULE_LINES } from './rule-sheet.js';
 import { workoutEditor } from './workout.js';
 
@@ -32,7 +36,9 @@ export function countLabel(n, noun) {
 const isNamed = (v) => cleanName(v) !== '';
 
 // The Plan screen for a route: { header, content }, or { redirect } for a
-// routine or workout that doesn't exist (deleted, or a stale link).
+// routine or workout that doesn't exist (deleted, or a stale link). Solo
+// workouts have no editor page of their own, so #/plan/<soloId> goes to
+// Plan, where their section is.
 //   store: the app store, or null while it loads
 //   ids:   id helper for new routines, workouts and slots (tests pass fixed ids)
 export function planView(route, store, { ids = makeIds() } = {}) {
@@ -42,14 +48,14 @@ export function planView(route, store, { ids = makeIds() } = {}) {
   if (routineId === undefined) return routinesList(store, ids);
   if (!store) return { header: screenHeader({ title: 'Routine', back: '#/plan' }), content: null };
   const routine = findRoutine(store.state.config.routines, routineId);
-  if (!routine) return { redirect: '#/plan' };
+  if (!routine || isSolo(routine)) return { redirect: '#/plan' };
   return routineEditor(routine, store, ids);
 }
 
 // ── Routines list ───────────────────────────────────────────────────
 
 function routinesList(store, ids) {
-  const routines = store?.state.config.routines ?? [];
+  const routines = planRoutines(store?.state.config.routines ?? []);
 
   async function newRoutine() {
     const name = await nameSheet({ title: 'New routine', placeholder: 'Routine name', confirm: 'Create', valid: isNamed });
@@ -67,19 +73,170 @@ function routinesList(store, ids) {
   });
   if (!store) return { header, content: null };
 
-  const content = routines.length === 0
-    ? emptyState({
-      title: 'No routines',
-      line: 'Make one to plan your week.',
-      action: { label: 'New routine', onClick: newRoutine, focusKey: 'new-routine-empty' },
-    })
-    : h('ul', { class: 'list', 'aria-label': 'Routines' }, routines.map((r) => routineRow(r, store)));
+  const content = [
+    h('section', { class: 'section' }, routines.length === 0
+      ? emptyState({
+        title: 'No routines',
+        line: 'Make one to plan your week.',
+        action: { label: 'New routine', onClick: newRoutine, focusKey: 'new-routine-empty' },
+      })
+      : routinesUl(routines, store)),
+    soloSection(store, ids),
+  ];
   return { header, content };
 }
 
+// Solo workouts (DESIGN §8 Plan [15]): the label with its count, the
+// workouts as in the routine editor, then Add workout and Add cardio. With
+// none yet, only the label (no count) and the pair. The first one added
+// makes the container (plan.ensureSolo).
+function soloSection(store, ids) {
+  const solo = soloRoutine(store.state.config.routines);
+  const workouts = solo?.workouts ?? [];
+  const edits = workoutEdits(store, ids, () => {
+    const routines = ensureSolo(store.state.config.routines, ids);
+    return { routines, routineId: soloRoutine(routines).id };
+  });
+  const cardioOf = solo ? cardioLineFor(solo, store) : () => null;
+  return h('section', { class: 'section' },
+    sectionLabel('Solo workouts', workouts.length > 0 ? String(workouts.length) : null),
+    workouts.length > 0 && workoutsUl(solo, store, 'Solo workouts', (workout) => edits.menu(solo.id, workout), cardioOf),
+    addPair(edits, { solo: true }));
+}
+
+// Quiet Add workout and Add cardio, side by side or stacked (DESIGN §8 Plan
+// [15]). Their focus keys say whose they are, so Plan's pair and a routine
+// editor's never share one.
+function addPair(edits, { solo = false } = {}) {
+  const key = solo ? 'solo-' : '';
+  return h('div', { class: 'plan-add plan-add--pair' },
+    button({ label: 'Add workout', variant: 'quiet', icon: 'plus', onClick: edits.newWorkout, focusKey: `${key}add-workout` }),
+    button({ label: 'Add cardio', variant: 'quiet', icon: 'activity', onClick: edits.newCardio, focusKey: `${key}add-cardio` }));
+}
+
+// The workout list's edits, shared by the routine editor and Solo workouts:
+// New workout, Add cardio (a workout named after the activity, added at the
+// end; focus then goes to its row's ⋯) and each row's ⋯ menu.
+//   place(): { routines, routineId }, the routines to add to and whose
+//            workouts these are, or null when the routine is gone. Read
+//            after each sheet closes, since the plan may have changed.
+function workoutEdits(store, ids, place) {
+  const routines = () => store.state.config.routines;
+  const save = (next) => { if (next !== routines()) store.saveConfig({ routines: next }); };
+
+  async function newWorkout() {
+    const name = await nameSheet({ title: 'New workout', placeholder: 'Workout name', confirm: 'Add', valid: isNamed });
+    const at = name !== null && place();
+    if (!at) return;
+    save(addWorkout(at.routines, at.routineId, createWorkout(ids, { name })));
+  }
+
+  async function newCardio() {
+    const exercises = exerciseIndex(await loadBuiltIn(), store.state.config.customExercises);
+    const result = await addCardioSheet({ activities: cardioActivities({ exercises, sessions: store.sessions() }) });
+    const at = result && place();
+    if (!at) return;
+    const names = findRoutine(at.routines, at.routineId)?.workouts.map((w) => w.name) ?? [];
+    const workout = cardioWorkout(ids, { ...result, names });
+    save(addWorkout(at.routines, at.routineId, workout));
+    document.querySelector(`[data-focus-key="${CSS.escape(`more-${workout.id}`)}"]`)?.focus({ preventScroll: true });
+  }
+
+  async function menu(routineId, workout) {
+    const list = findRoutine(routines(), routineId)?.workouts ?? [];
+    const choice = await actionSheet({
+      title: workout.name,
+      actions: [
+        { id: 'rename', label: 'Rename', icon: 'pencil' },
+        { id: 'duplicate', label: 'Duplicate', icon: 'copy' },
+        { id: 'up', label: 'Move up', icon: 'arrow-up', disabled: !canMove(list, workout.id, -1) },
+        { id: 'down', label: 'Move down', icon: 'arrow-down', disabled: !canMove(list, workout.id, 1) },
+        { id: 'delete', label: 'Delete', icon: 'trash-2', danger: true },
+      ],
+    });
+    if (choice === 'rename') {
+      const name = await nameSheet({ title: 'Rename workout', value: workout.name, confirm: 'Save', valid: isNamed });
+      if (name !== null) save(renameWorkout(routines(), routineId, workout.id, name));
+    } else if (choice === 'duplicate') {
+      save(duplicateWorkout(routines(), routineId, workout.id, ids));
+    } else if (choice === 'up' || choice === 'down') {
+      save(moveWorkout(routines(), routineId, workout.id, choice === 'up' ? -1 : 1));
+    } else if (choice === 'delete') {
+      const n = workout.slots.length;
+      const ok = await confirmSheet({
+        title: `Delete "${workout.name}"?`,
+        line: n === 0 ? 'This can\'t be undone.' : `${countLabel(n, 'exercise')} will be deleted with it.`,
+        confirm: 'Delete',
+      });
+      if (ok) save(deleteWorkout(routines(), routineId, workout.id));
+    }
+  }
+
+  return { newWorkout, newCardio, menu };
+}
+
+// The routines, dragged into order by their grips (DESIGN §8 Plan [16]).
+// A drop saves the whole order at once; the save re-renders the list.
+function routinesUl(routines, store) {
+  const grip = routines.length > 1;
+  return sortableList(
+    h('ul', { class: 'list', 'aria-label': 'Routines' }, routines.map((r) => routineRow(r, store, { grip }))),
+    store,
+    {
+      grip,
+      nameOf: (id) => findRoutine(store.state.config.routines, id)?.name ?? '',
+      reorder: (all, ids) => reorderRoutines(all, ids),
+    },
+  );
+}
+
+// A routine's workouts, in the routine editor or Solo workouts, dragged
+// into order the same way (DESIGN §8 Plan [16]).
+function workoutsUl(routine, store, label, onMore, cardioOf) {
+  const grip = routine.workouts.length > 1;
+  return sortableList(
+    h('ul', { class: 'list', 'aria-label': label },
+      routine.workouts.map((w) => workoutRow(routine, w, onMore, cardioOf, { grip }))),
+    store,
+    {
+      grip,
+      nameOf: (id) => findWorkout(store.state.config.routines, routine.id, id)?.name ?? '',
+      reorder: (all, ids) => reorderWorkouts(all, routine.id, ids),
+    },
+  );
+}
+
+// Wire a Plan list's grips (js/ui/sortable.js). reorder(routines, ids) is
+// the pure edit; a drop that changes nothing saves nothing.
+function sortableList(ul, store, { grip, nameOf, reorder }) {
+  if (!grip) return ul;
+  sortable(ul, {
+    handle: '.plan-row__grip',
+    nameOf,
+    onDrop: (ids) => {
+      const all = store.state.config.routines;
+      const next = reorder(all, ids);
+      if (next !== all) store.saveConfig({ routines: next });
+    },
+  });
+  return ul;
+}
+
+// The grip at a row's leading edge: a real button, so it can be focused
+// and moved with the arrow keys; a press-and-drag moves the row.
+function gripButton(name, focusKey) {
+  return h('button', {
+    type: 'button',
+    class: 'plan-row__grip',
+    'aria-label': `Reorder ${name}`,
+    'data-focus-key': focusKey,
+  }, icon('grip-vertical', 'sm'));
+}
+
 // Name and sub line open the editor; the switch at the trailing edge has
-// its own target (DESIGN §8 Plan).
-function routineRow(routine, store) {
+// its own target (DESIGN §8 Plan). With more than one routine, a grip at
+// the leading edge drags the row into order.
+function routineRow(routine, store, { grip = false } = {}) {
   const link = h('a', {
     class: 'plan-row__link',
     href: `#/plan/${encodeURIComponent(routine.id)}`,
@@ -91,7 +248,9 @@ function routineRow(routine, store) {
     focusKey: `active-${routine.id}`,
     onChange: (active) => store.saveConfig({ routines: setRoutineActive(store.state.config.routines, routine.id, active) }),
   });
-  return h('li', { class: 'plan-row' }, link, h('span', { class: 'plan-row__end' }, toggle));
+  return h('li', { class: 'plan-row', 'data-id': routine.id },
+    grip && gripButton(routine.name, `grip-${routine.id}`),
+    link, h('span', { class: 'plan-row__end' }, toggle));
 }
 
 // ── Routine editor ──────────────────────────────────────────────────
@@ -101,11 +260,23 @@ function routineEditor(routine, store, ids) {
   const current = () => findRoutine(routines(), routine.id);
   const save = (next) => store.saveConfig({ routines: next });
 
+  // Move up / Move down reorder Plan's list, and so Train (DESIGN §8 Plan
+  // [15]). The ⋯ keeps its focus key, so focus comes back to it.
   async function routineMenu() {
+    const all = routines();
     const choice = await actionSheet({
       title: current()?.name ?? routine.name,
-      actions: [{ id: 'delete', label: 'Delete routine', icon: 'trash-2', danger: true }],
+      actions: [
+        { id: 'up', label: 'Move up', icon: 'arrow-up', disabled: !canMoveRoutine(all, routine.id, -1) },
+        { id: 'down', label: 'Move down', icon: 'arrow-down', disabled: !canMoveRoutine(all, routine.id, 1) },
+        { id: 'delete', label: 'Delete routine', icon: 'trash-2', danger: true },
+      ],
     });
+    if (choice === 'up' || choice === 'down') {
+      const next = moveRoutine(routines(), routine.id, choice === 'up' ? -1 : 1);
+      if (next !== routines()) save(next);
+      return;
+    }
     if (choice !== 'delete') return;
     const n = current()?.workouts.length ?? 0;
     const ok = await confirmSheet({
@@ -139,41 +310,8 @@ function routineEditor(routine, store, ids) {
     },
   });
 
-  async function newWorkout() {
-    const name = await nameSheet({ title: 'New workout', placeholder: 'Workout name', confirm: 'Add', valid: isNamed });
-    if (name === null) return;
-    save(addWorkout(routines(), routine.id, createWorkout(ids, { name })));
-  }
-
-  async function workoutMenu(workout) {
-    const list = current()?.workouts ?? [];
-    const choice = await actionSheet({
-      title: workout.name,
-      actions: [
-        { id: 'rename', label: 'Rename', icon: 'pencil' },
-        { id: 'duplicate', label: 'Duplicate', icon: 'copy' },
-        { id: 'up', label: 'Move up', icon: 'arrow-up', disabled: !canMove(list, workout.id, -1) },
-        { id: 'down', label: 'Move down', icon: 'arrow-down', disabled: !canMove(list, workout.id, 1) },
-        { id: 'delete', label: 'Delete', icon: 'trash-2', danger: true },
-      ],
-    });
-    if (choice === 'rename') {
-      const name = await nameSheet({ title: 'Rename workout', value: workout.name, confirm: 'Save', valid: isNamed });
-      if (name !== null) save(renameWorkout(routines(), routine.id, workout.id, name));
-    } else if (choice === 'duplicate') {
-      save(duplicateWorkout(routines(), routine.id, workout.id, ids));
-    } else if (choice === 'up' || choice === 'down') {
-      save(moveWorkout(routines(), routine.id, workout.id, choice === 'up' ? -1 : 1));
-    } else if (choice === 'delete') {
-      const n = workout.slots.length;
-      const ok = await confirmSheet({
-        title: `Delete "${workout.name}"?`,
-        line: n === 0 ? 'This can\'t be undone.' : `${countLabel(n, 'exercise')} will be deleted with it.`,
-        confirm: 'Delete',
-      });
-      if (ok) save(deleteWorkout(routines(), routine.id, workout.id));
-    }
-  }
+  // Workouts are added to this routine while it exists.
+  const edits = workoutEdits(store, ids, () => (current() ? { routines: routines(), routineId: routine.id } : null));
 
   // The rule picker (DESIGN §8): saves as soon as a rule is picked.
   async function pickRule() {
@@ -186,6 +324,7 @@ function routineEditor(routine, store, ids) {
   }
 
   const { workouts } = routine;
+  const cardioOf = cardioLineFor(routine, store);
   const content = [
     h('div', { class: 'form form--page' }, nameField),
     plannedWeek(routine, store.state.config.customExercises),
@@ -195,16 +334,20 @@ function routineEditor(routine, store, ids) {
       })], { label: 'Progression' })),
     h('section', { class: 'section' },
       sectionLabel('Workouts', workouts.length > 0 ? String(workouts.length) : null),
+      // Empty: the card keeps its Add workout, and Add cardio sits under it.
       workouts.length === 0
-        ? emptyState({
-          title: 'No workouts',
-          line: 'Add the days you train.',
-          action: { label: 'Add workout', onClick: newWorkout, focusKey: 'add-workout' },
-        })
-        : [
-          h('ul', { class: 'list', 'aria-label': 'Workouts' }, workouts.map((w) => workoutRow(routine, w, workoutMenu))),
+        ? [
+          emptyState({
+            title: 'No workouts',
+            line: 'Add the days you train.',
+            action: { label: 'Add workout', onClick: edits.newWorkout, focusKey: 'add-workout' },
+          }),
           h('div', { class: 'plan-add' },
-            button({ label: 'Add workout', variant: 'quiet', icon: 'plus', onClick: newWorkout, focusKey: 'add-workout' })),
+            button({ label: 'Add cardio', variant: 'quiet', icon: 'activity', onClick: edits.newCardio, focusKey: 'add-cardio' })),
+        ]
+        : [
+          workoutsUl(routine, store, 'Workouts', (workout) => edits.menu(routine.id, workout), cardioOf),
+          addPair(edits),
         ]),
     h('section', { class: 'section' },
       h('div', { class: 'setting-tile' }, perWeekField(routine, (perWeek) => {
@@ -248,20 +391,39 @@ function perWeekField(routine, onChange) {
   return perWeek;
 }
 
-// Name, "6 exercises" and ⋯. A tap anywhere else opens the workout editor.
-function workoutRow(routine, workout, onMore) {
-  return h('li', { class: 'plan-row' },
+// A workout's cardio line (DESIGN §8 Plan [15]), as its Train card reads
+// it, or null for any other workout. Until the library lands (app.js
+// re-renders then) every row shows its exercise count, as on Train.
+function cardioLineFor(routine, store) {
+  const builtIn = builtInNow();
+  if (!builtIn) return () => null;
+  const exercises = exerciseIndex(builtIn, store.state.config.customExercises);
+  const sessions = store.sessions();
+  const { settings } = store.state.config;
+  return (workout) => {
+    const target = cardioTarget({ routine, workout, exercises, sessions, settings });
+    return target && cardioLine(target, { tag: 'span', className: 'row__sub' });
+  };
+}
+
+// Name, "6 exercises" (or "Run · 30:00" for a cardio-only workout) and ⋯.
+// A tap anywhere else opens the workout editor. With more than one workout,
+// a grip at the leading edge drags the row into order.
+function workoutRow(routine, workout, onMore, cardioOf, { grip = false } = {}) {
+  return h('li', { class: 'plan-row', 'data-id': workout.id },
+    grip && gripButton(workout.name, `grip-${workout.id}`),
     h('a', {
       class: 'plan-row__link',
       href: `#/plan/${encodeURIComponent(routine.id)}/${encodeURIComponent(workout.id)}`,
       'data-focus-key': `workout-${workout.id}`,
-    }, rowText(workout.name, countLabel(workout.slots.length, 'exercise'))),
+    }, rowText(workout.name, cardioOf(workout) ?? countLabel(workout.slots.length, 'exercise'))),
     h('span', { class: 'plan-row__end plan-row__more' },
       iconButton({ icon: 'ellipsis', label: `More for ${workout.name}`, onClick: () => onMore(workout), focusKey: `more-${workout.id}` })));
 }
 
+// sub: text, or a node that is its own .row__sub (the cardio line).
 function rowText(title, sub) {
   return h('span', { class: 'row__text' },
     h('span', { class: 'row__title' }, title),
-    h('span', { class: 'row__sub' }, sub));
+    typeof sub === 'string' ? h('span', { class: 'row__sub' }, sub) : sub);
 }

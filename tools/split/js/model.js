@@ -133,6 +133,14 @@ export function createRoutine(ids, {
   return { id: ids.id(), name, active, rule, perWeek, workouts: [...workouts] };
 }
 
+// The Solo workouts container (SPEC §3 Plan, §9 solo; phase 15): one
+// built-in routine for workouts outside any rotation. It's never active,
+// progresses on Repeat, has no workouts per week of its own and no next
+// workout choice. Its name is never shown, so it has none.
+export function createSoloRoutine(ids) {
+  return { ...createRoutine(ids, { name: '', active: false, rule: 'repeat', perWeek: null }), solo: true };
+}
+
 export function createWorkout(ids, { name = '', slots = [] } = {}) {
   return { id: ids.id(), name, slots: [...slots] };
 }

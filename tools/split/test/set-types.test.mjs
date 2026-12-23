@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeIds, createSet } from '../js/model.js';
 import {
   dropWeight, lastOfType, startingParts, withType, losesParts, addPart, editPart, removePart, fillDrops,
-  hasBlankDrop, DEFAULT_MYO, stagesText, setWord, partCount,
+  followMainWeight, hasBlankDrop, DEFAULT_MYO, stagesText, setWord, partCount,
 } from '../js/set-types.js';
 import {
   startSession, startEmptySession, addExercise, addSet, editSet, tickSet, untickSet, skipSet, unskipSet,
@@ -354,9 +354,9 @@ test('Blank drop weights fill once the main weight is set; until then Log asks f
   const filled = s.entries[0].sets[2];
   assert.deepEqual(shape(filled.parts), [[80, 'lb', 5], [60, 'lb', 5]]);
   assert.equal(missingValue(filled, 'weighted'), null);
-  // A weight already there isn't changed by a later main weight.
+  // A new main weight moves the drops by the same amount (phase 15).
   s = editSet(s, e.id, last.id, { weight: 120 });
-  assert.deepEqual(shape(s.entries[0].sets[2].parts), [[80, 'lb', 5], [60, 'lb', 5]]);
+  assert.deepEqual(shape(s.entries[0].sets[2].parts), [[100, 'lb', 5], [80, 'lb', 5]]);
   // A drop cleared by hand asks again.
   s = editSetPart(s, e.id, last.id, filled.parts[1].id, { weight: null });
   assert.equal(missingValue(s.entries[0].sets[2], 'weighted'), 'weight');
@@ -371,6 +371,78 @@ test('Bodyweight drops can stay blank: Log doesn\'t ask; added weight fills them
   assert.equal(missingValue(last, 'bodyweight'), null);
   s = editSet(s, e.id, last.id, { weight: 25 });
   assert.deepEqual(shape(s.entries[0].sets[2].parts), [[20, 'lb', 8], [15, 'lb', 8]]);
+});
+
+// ── Drops follow the main weight (step 15.6) ────────────────────────
+
+// A drop set in lb (or `unit`) with drops at these weights, 8 reps each.
+const mainDrops = (weight, drops, unit = 'lb') => ({
+  id: 'x', weight, unit, reps: 5, type: 'drop',
+  parts: drops.map((w, i) => ({ id: `p${i}`, weight: w, unit, reps: 8 })),
+});
+// The set with a new main weight (and unit), as editSet passes it.
+const moved = (set, weight, unit = set.unit) => followMainWeight(set, { ...set, weight, unit });
+const drops = (set) => set.parts.map((p) => [p.weight, p.unit]);
+
+test('followMainWeight: each drop moves by the same amount, down or up', () => {
+  const set = mainDrops(100, [80, 60]);
+  assert.deepEqual(drops(moved(set, 60)), [[40, 'lb'], [20, 'lb']]);
+  assert.deepEqual(drops(moved(set, 140)), [[120, 'lb'], [100, 'lb']]);
+  // Drops from history keep their own gaps, not the 20% default.
+  assert.deepEqual(drops(moved(mainDrops(135, [115, 95]), 155)), [[135, 'lb'], [115, 'lb']]);
+  assert.equal(set.parts[0].weight, 80, 'input untouched');
+});
+
+test('followMainWeight: +5 then −5 puts the drops back', () => {
+  const set = mainDrops(135, [115, 95]);
+  const up = moved(set, 140);
+  assert.deepEqual(drops(moved(up, 135)), drops(set));
+  const kg = mainDrops(61.25, [50, 40], 'kg');
+  assert.deepEqual(drops(moved(moved(kg, 63.75), 61.25)), drops(kg));
+});
+
+test('followMainWeight: a drop never goes below one step or above the stage before it', () => {
+  assert.deepEqual(drops(moved(mainDrops(100, [80, 60]), 20)), [[5, 'lb'], [5, 'lb']]);
+  // A 2 kg dumbbell: the step (2.5) would be heavier than the main set.
+  assert.deepEqual(drops(moved(mainDrops(40, [32.5, 25], 'kg'), 2)), [[2, 'kg'], [2, 'kg']]);
+});
+
+test('followMainWeight: a new unit converts the drops, then keeps the gaps', () => {
+  // 100 lb shows as 45.5 kg, 80 as 36.5 and 60 as 27: 45 kg is 0.5 lighter.
+  assert.deepEqual(drops(moved(mainDrops(100, [80, 60]), 45, 'kg')), [[36, 'kg'], [26.5, 'kg']]);
+});
+
+test('followMainWeight: back to bodyweight clears the drops; added weight fills them again', () => {
+  const set = mainDrops(20, [10, 5]);
+  const bw = moved(set, null);
+  assert.deepEqual(drops(bw), [[null, 'lb'], [null, 'lb']]);
+  assert.equal(moved(bw, 0).parts, bw.parts, 'already blank: unchanged');
+  assert.deepEqual(drops(moved(bw, 20)), [[15, 'lb'], [10, 'lb']]);
+});
+
+test('followMainWeight: from no main weight, drops with a weight keep it and blanks fill', () => {
+  assert.deepEqual(drops(moved(mainDrops(null, [80, null]), 100)), [[80, 'lb'], [60, 'lb']]);
+});
+
+test('followMainWeight: the same weight, Normal sets and myo-reps change nothing', () => {
+  const set = mainDrops(100, [80, 60]);
+  assert.equal(moved(set, 100).parts, set.parts);
+  const normal = { id: 'n', weight: 100, unit: 'lb', reps: 5 };
+  const after = { ...normal, weight: 120 };
+  assert.equal(followMainWeight(normal, after), after);
+  const myo = { id: 'm', weight: 100, unit: 'lb', reps: 12, type: 'myo', parts: [{ id: 'p', weight: null, unit: null, reps: 5 }] };
+  const myoAfter = { ...myo, weight: 120 };
+  assert.equal(followMainWeight(myo, myoAfter), myoAfter);
+});
+
+test('A drop set\'s main weight edited in a session moves its drops', () => {
+  const r = routineWith([slot('s1', 'Barbell_Squat', { startWeight: 100, startUnit: 'lb', setType: 'drop' })]);
+  let s = startOn(r);
+  const [e] = s.entries;
+  const last = e.sets[2];
+  assert.deepEqual(shape(last.parts), [[80, 'lb', 5], [60, 'lb', 5]]);
+  s = editSet(s, e.id, last.id, { weight: 60, unit: 'lb' });
+  assert.deepEqual(shape(s.entries[0].sets[2].parts), [[40, 'lb', 5], [20, 'lb', 5]]);
 });
 
 test('Apply to later sets fills each later drop set\'s blanks', async () => {

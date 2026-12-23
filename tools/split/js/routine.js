@@ -50,13 +50,36 @@ export function nextWorkout(routine, sessions) {
   return rotation(routine, finishedSessionsOf(routine.id, sessions))[0] ?? null;
 }
 
+// Start a workout (SPEC §3 Train [15]): every workout that can be started,
+// grouped by routine. The Solo workouts container (solo: true) comes first,
+// then every other routine in Plan order, active or not. Routines with no
+// workouts are left out.
+//   [{ routine, workouts: [{ workout, last }] }]
+// Workouts keep the routine's own order (this is a picker, not the
+// rotation); last is the workout's newest finished session in this
+// routine, or null if never done.
+export function startableWorkouts(routines, sessions) {
+  const ordered = [...routines.filter((r) => r.solo), ...routines.filter((r) => !r.solo)];
+  return ordered.filter((r) => r.workouts.length > 0).map((routine) => {
+    const finished = finishedSessionsOf(routine.id, sessions);
+    return {
+      routine,
+      workouts: routine.workouts.map((workout) => ({
+        workout,
+        last: finished.find((s) => s.workoutId === workout.id) ?? null,
+      })),
+    };
+  });
+}
+
 // Train's rows (SPEC §3 Train): one per active routine, in Plan order.
+// Solo workouts never get a row (SPEC §3 Plan, phase 15).
 //   routine:  the routine
 //   workouts: [{ workout, last }] in rotation order, next first (empty for
 //             a routine with no workouts); last is this workout's newest
 //             finished session in this routine, or null if never done
 export function todayRows(routines, sessions) {
-  return routines.filter((r) => r.active).map((routine) => {
+  return routines.filter((r) => r.active && !r.solo).map((routine) => {
     const finished = finishedSessionsOf(routine.id, sessions);
     return {
       routine,

@@ -1050,3 +1050,13 @@ test('last workout label: name and day, forces, most sets, then the action', () 
     'Upper A, yesterday. 2 push, 1 pull. Most sets: chest 8, triceps 5. Show sets');
   assert.equal(lastWorkoutLabel({ name: 'Workout', day: 'Nov 20', forces: [], top: [] }), 'Workout, nov 20. Show sets');
 });
+
+// ── Solo workouts (phase 15) ────────────────────────────────────────
+
+test('active planned week: Solo workouts add nothing, even if stored active', () => {
+  const lifts = routineOf('r1', true, 2, [slot('bench', 3)], []);
+  const solo = { ...routineOf('rS', false, null, [slot('bench', 5)], [slot('plank', 4)]), solo: true };
+  assert.deepEqual(activeWeek(lifts, solo), activeWeek(lifts));
+  assert.deepEqual(activeWeek(lifts, { ...solo, active: true }), activeWeek(lifts));
+  assert.deepEqual(activeWeek({ ...solo, active: true }), counts());
+});

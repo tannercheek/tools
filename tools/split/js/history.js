@@ -10,7 +10,10 @@
 
 import { isLocalDate, monthOf, removeSet } from './session.js';
 import { localDate } from './retention.js';
-import { MONTHS_SHORT } from './units.js';
+import { SET_TYPE_LETTERS, SET_TYPE_NAMES, TYPED_KINDS } from './set-types.js';
+import {
+  MONTHS_SHORT, WEIGHT_UNITS, displayWeight, formatWeight, displayDistance, distanceUnit, formatDistance, formatTime,
+} from './units.js';
 
 // A session's longest duration: 24 hours (SPEC §3 History).
 export const MAX_DURATION = 24 * 3600;
@@ -93,6 +96,114 @@ export function sessionStats(session) {
     exercises: done.filter((n) => n > 0).length,
   };
 }
+
+// ── An exercise's sets as one line (Train's Last workout, phase 15) ──
+
+const BLANK = '—';
+const WEIGHT_WORDS = Object.freeze({ lb: 'pounds', kg: 'kilograms' });
+const DISTANCE_WORDS = Object.freeze({ mi: 'miles', km: 'kilometers' });
+
+// An entry's done sets as the Last workout sheet lists them (DESIGN §7.17
+// [15]), weights and distances in `units`:
+//   weighted     185 × 5, 5, 4          the same weight
+//                185 × 5 · 175 × 6      a new weight starts a new group
+//   bodyweight   BW × 8, 8, 7  ·  +20 × 8
+//   timed        0:45, 0:40   (+25 × 0:45 with added weight)
+//   cardio       30:00 · 5 km
+// A drop or myo set adds D or M before its main values and stands as its
+// own group; its drops and mini-sets are in History. A blank value is —.
+// Sets in the other unit are converted, so they group by what's shown.
+//   kind: the exercise's kind (an unknown one reads as weighted)
+// → { chunks, text, spoken }, or null for a skipped entry or one with no
+//   done set:
+//   chunks: one per set, never to be broken: { sep, text, unit }. sep is
+//           what goes before it ('' first, ', ' in a group, ' · ' between
+//           groups); unit is a distance unit to show after the text, or null
+//   text:   the whole line, for tests and plain text
+//   spoken: the line for a screen reader: "185 pounds, 5, 5 and 4 reps;
+//           then 175 pounds, 6 reps"
+export function setsLine(entry, kind, units) {
+  if (entry.skipped) return null;
+  const sets = entry.sets.filter((set) => set.done);
+  if (sets.length === 0) return null;
+  const k = ['weighted', 'bodyweight', 'timed', 'cardio'].includes(kind) ? kind : 'weighted';
+  return k === 'cardio' ? cardioLine(sets, units) : groupedLine(sets, k, units);
+}
+
+function groupedLine(sets, kind, units) {
+  const chunks = [];
+  const spoken = [];
+  let group = null;
+  for (const set of sets) {
+    const load = loadOf(set, kind, units);
+    const value = kind === 'timed' ? timeOf(set.seconds) : repsOf(set.reps);
+    const type = TYPED_KINDS.includes(kind) && set.type ? set.type : null;
+    const joins = group !== null && !type && !group.type && group.load.text === load.text;
+    if (joins) {
+      chunks.push({ sep: ', ', text: value.text, unit: null });
+      group.values.push(value.spoken);
+      continue;
+    }
+    const head = [type && SET_TYPE_LETTERS[type], load.text !== null && `${load.text} ×`, value.text].filter(Boolean).join(' ');
+    chunks.push({ sep: chunks.length === 0 ? '' : ' · ', text: head, unit: null });
+    group = { type, load, values: [value.spoken] };
+    spoken.push(group);
+  }
+  const said = spoken.map((g) => {
+    const values = listed(g.values);
+    const amount = kind === 'timed' ? values : `${values} reps`;
+    return [g.type && SET_TYPE_NAMES[g.type].toLowerCase(), g.load.spoken, amount].filter(Boolean).join(', ');
+  });
+  return { chunks, text: textOf(chunks), spoken: said.join('; then ') };
+}
+
+function cardioLine(sets, units) {
+  const shownUnit = distanceUnit(units);
+  const chunks = [];
+  const spoken = [];
+  for (const set of sets) {
+    const from = WEIGHT_UNITS.includes(set.unit) ? distanceUnit(set.unit) : shownUnit;
+    const distance = displayDistance(set.distance, from, shownUnit);
+    const time = formatTime(set.seconds) || null;
+    const hasDistance = distance !== null && distance > 0;
+    const text = [time, hasDistance && formatDistance(distance)].filter(Boolean).join(' · ') || BLANK;
+    chunks.push({ sep: chunks.length === 0 ? '' : ', ', text, unit: hasDistance ? shownUnit : null });
+    spoken.push([time, hasDistance && `${formatDistance(distance)} ${DISTANCE_WORDS[shownUnit]}`].filter(Boolean).join(', ') || 'no time');
+  }
+  return { chunks, text: textOf(chunks), spoken: spoken.join('; then ') };
+}
+
+// A set's load in `units`: { text, spoken }, text null when there's none
+// to show. Weighted: the weight, or — when blank. Bodyweight: BW or +20.
+// Timed: +25 with added weight, else nothing.
+function loadOf(set, kind, units) {
+  const weight = typeof set.weight === 'number' && WEIGHT_UNITS.includes(set.unit)
+    ? displayWeight(set.weight, set.unit, units) : null;
+  if (kind === 'weighted') {
+    return weight === null
+      ? { text: BLANK, spoken: 'no weight' }
+      : { text: formatWeight(weight, units), spoken: `${formatWeight(weight, units)} ${WEIGHT_WORDS[units]}` };
+  }
+  if (weight === null || weight === 0) {
+    return kind === 'bodyweight' ? { text: 'BW', spoken: 'bodyweight' } : { text: null, spoken: null };
+  }
+  return { text: `+${formatWeight(weight, units)}`, spoken: `plus ${formatWeight(weight, units)} ${WEIGHT_WORDS[units]}` };
+}
+
+const repsOf = (reps) => (typeof reps === 'number' ? { text: String(reps), spoken: String(reps) } : { text: BLANK, spoken: 'no' });
+
+function timeOf(seconds) {
+  const text = formatTime(seconds);
+  return text ? { text, spoken: text } : { text: BLANK, spoken: 'no time' };
+}
+
+// "5", "5 and 4", "5, 5 and 4"
+function listed(values) {
+  if (values.length < 2) return values.join('');
+  return `${values.slice(0, -1).join(', ')} and ${values.at(-1)}`;
+}
+
+const textOf = (chunks) => chunks.map((c) => `${c.sep}${c.text}${c.unit ? ` ${c.unit}` : ''}`).join('');
 
 // ── Edits ───────────────────────────────────────────────────────────
 

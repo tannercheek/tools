@@ -1,5 +1,5 @@
 // Split — the Value sheet (DESIGN §7.3): opens from a set row's value cell
-// or the dock, with a stepper per value, "Apply to later sets" and, when
+// or the dock, with a stepper per value, "Apply weight to later sets" and, when
 // the effort column is on, the effort picker. A drop set or myo-reps also
 // lists its parts (phase 9), each value opening its stepper below its row.
 //   weighted    weight, reps
@@ -10,7 +10,7 @@
 
 import { EFFORT_VALUES, formatEffort } from '../session.js';
 import { PART_LIMITS } from '../model.js';
-import { addPart, editPart, removePart, fillDrops, PART_WORDS } from '../set-types.js';
+import { addPart, editPart, removePart, followMainWeight, PART_WORDS } from '../set-types.js';
 import {
   displayWeight, displayDistance, distanceUnit, formatWeight, formatTime, parseTime,
   formatDistance, formatSpeed, speed, speedUnit, distanceForSpeed, WEIGHT_STEP,
@@ -51,11 +51,17 @@ function whole(text) {
 //   cardioShow: the exercise's 'pace' | 'speed', for which entry opens first
 //   hasLater:   whether later sets could take the weight (shows the switch)
 //   ids:        new part ids (model.makeIds), for Add drop / Add mini-set
-// Resolves { changes, later, parts } with only the values that changed (an
-// empty changes object when Save changed nothing), or null when closed.
-// `parts` is the typed set's edited parts, or undefined when they're as
-// they were.
-export function valueSheet({ title, kind, set, units, effort = null, cardioShow = 'pace', hasLater = false, ids = null }) {
+//   onLog:      given when the set can be logged from here (a session set
+//               that isn't logged, DESIGN §7.3 [15]): the footer becomes
+//               Save and Save and log. It runs inside the Save and log tap,
+//               before the sheet closes (the sound unlocks in a tap).
+// Resolves { changes, later, parts, log } with only the values that
+// changed (an empty changes object when Save changed nothing), or null
+// when closed. `parts` is the typed set's edited parts, or undefined when
+// they're as they were. `log` is true when Save and log was tapped.
+export function valueSheet({
+  title, kind, set, units, effort = null, cardioShow = 'pace', hasLater = false, ids = null, onLog = null,
+}) {
   return new Promise((resolve) => {
     const changes = {};
     let later = true;
@@ -119,18 +125,31 @@ export function valueSheet({ title, kind, set, units, effort = null, cardioShow 
     }
 
     let sheet;
+    const result = (log) => ({ changes: { ...changes, ...cardio?.changes() }, later, parts: parts?.changed(), log });
+    const save = (variant) => button({
+      label: 'Save', variant, block: variant === 'primary', onClick: () => sheet.close(result(false)),
+    });
     sheet = openSheet({
       title,
-      className: 'sheet--values',
+      className: onLog ? 'sheet--values sheet--save-log' : 'sheet--values',
       content: [h('div', { class: 'form' },
         fields,
         parts?.node,
-        hasWeight && hasLater && switchRow({ label: 'Apply to later sets', checked: later, onChange: (on) => { later = on; } }))],
-      footer: [button({
-        label: 'Save', variant: 'primary', block: true,
-        onClick: () => sheet.close({ changes: { ...changes, ...cardio?.changes() }, later, parts: parts?.changed() }),
-      })],
-      onClose: (result) => resolve(result ?? null),
+        // It names what carries: only the weight (DESIGN §7.3 [15]).
+        hasWeight && hasLater && switchRow({
+          label: kind === 'bodyweight' ? 'Apply added weight to later sets' : 'Apply weight to later sets',
+          checked: later,
+          onChange: (on) => { later = on; },
+        }))],
+      // Save and log (DESIGN §7.3 [15]): Secondary Save, then Primary Save
+      // and log taking the rest of the row. Otherwise Primary Save alone.
+      footer: onLog
+        ? [save('secondary'), button({
+          label: 'Save and log', variant: 'primary', icon: 'check',
+          onClick: () => { onLog(); sheet.close(result(true)); },
+        })]
+        : [save('primary')],
+      onClose: (r) => resolve(r ?? null),
     });
   });
 }
@@ -140,8 +159,9 @@ export function valueSheet({ title, kind, set, units, effort = null, cardioShow 
 // value opens its stepper below that row, one at a time. Add drop / Add
 // mini-set sits under the list, up to 8 parts, and the last part can't be
 // removed. Every edit goes through set-types.js on a draft of the set.
-// Returns { node, mainWeight(weight), changed() }: mainWeight fills blank
-// drops from a main weight typed in this sheet, as Save will; changed()
+// Returns { node, mainWeight(weight), changed() }: mainWeight moves the
+// drops with a main weight changed in this sheet, keeping their gaps, and
+// fills blank ones, as Save will (set-types.followMainWeight); changed()
 // gives the parts to save, or undefined when nothing changed.
 function partsEditor(set, { kind, units, ids }) {
   let draft = set;
@@ -233,10 +253,10 @@ function partsEditor(set, { kind, units, ids }) {
       list,
       h('div', { class: 'parts__add' }, addBtn)),
     mainWeight(weight) {
-      const filled = fillDrops({ ...draft, weight, unit: units });
-      if (filled.parts === draft.parts) return;
-      draft = { ...draft, parts: filled.parts };
-      renderRows();
+      const main = { ...draft, weight, unit: units };
+      const followed = followMainWeight(draft, main);
+      draft = followed;
+      if (followed.parts !== main.parts) renderRows();
     },
     changed: () => (draft.parts === set.parts ? undefined : draft.parts),
   };

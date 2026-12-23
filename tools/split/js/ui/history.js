@@ -1,8 +1,8 @@
 // Split — the History tab, #/history and #/history/<sessionId> (SPEC §3
 // History, DESIGN §8 History): the training calendar, finished sessions
 // grouped by month, and a session's detail with its date and duration
-// (phase 11) and set rows, which can be edited or deleted, and Delete
-// session. Grouping, stats and what deleting
+// (phase 11) and set rows, which can be edited or deleted, Save as workout
+// (phase 15) and Delete session. Grouping, stats and what deleting
 // a set leaves are in js/history.js, and the calendar's days and counts in
 // js/calendar.js; this file draws, wires and saves through the store.
 // Edits save straight away (store.saveSession); targets read the log, so
@@ -27,6 +27,7 @@ import { calendarSection } from './calendar.js';
 import { exerciseCards } from './session-cards.js';
 import { builtInNow } from './library-sheet.js';
 import { valueSheet } from './value-sheet.js';
+import { canSaveAsWorkout, saveAsWorkout } from './save-workout.js';
 import { dateSheet, durationSheet } from './session-time-sheets.js';
 import { EMPTY_WORKOUT_NAME } from './today.js';
 
@@ -48,6 +49,10 @@ let nearEnd = null;
 // of those rows still listed: after a delete, the next row down, or the one
 // above when it was the oldest.
 let returnTo = null;
+// Where the detail's Save as workout saved to: { sessionId, to }. Its
+// button stays "Saved to …" until the screen is left (DESIGN §8 History
+// [15]); the next route change clears it.
+let savedFrom = null;
 
 // { header, content } for #/history, or a session's detail; { redirect }
 // for a session that isn't there (deleted, or a stale link). The list also
@@ -163,7 +168,7 @@ function showOlder(next, rerender) {
 
 // ── Session detail ──────────────────────────────────────────────────
 
-function sessionDetail(session, store) {
+function sessionDetail(session, store, ids = makeIds()) {
   const header = screenHeader({
     title: session.name || EMPTY_WORKOUT_NAME,
     kicker: sessionDate(session.startedAt, nowIso()),
@@ -213,8 +218,12 @@ function sessionDetail(session, store) {
       ids: makeIds(),
     });
     if (!result || (Object.keys(result.changes).length === 0 && !result.parts)) return;
-    // Parts first: a new main weight then fills any drop left blank.
-    update((s) => editSet(result.parts ? setSetParts(s, entryId, setId, result.parts) : s, entryId, setId, result.changes));
+    // Values first, then the sheet's parts, which already follow its main
+    // weight (so the drops aren't moved twice).
+    update((s) => {
+      const next = editSet(s, entryId, setId, result.changes);
+      return result.parts ? setSetParts(next, entryId, setId, result.parts) : next;
+    });
   }
 
   async function deleteSet(entryId, setId) {
@@ -279,6 +288,25 @@ function sessionDetail(session, store) {
     location.hash = '#/history';
   }
 
+  // Save as workout (phase 15): only exercises the library knows are saved.
+  const saved = savedFrom?.sessionId === session.id ? savedFrom.to : null;
+  const knownOf = (id) => known.get(id);
+  const saveButton = canSaveAsWorkout(session, knownOf) && button({
+    label: saved ? `Saved to ${saved}` : 'Save as workout',
+    variant: 'secondary',
+    size: 'sm',
+    icon: 'copy-plus',
+    disabled: saved !== null,
+    focusKey: 'save-as-workout',
+    onClick: () => saveAsWorkout({
+      session: store.session(session.id) ?? session, store, ids, exerciseOf: knownOf,
+      onSaved: (to) => {
+        savedFrom = { sessionId: session.id, to };
+        window.addEventListener('hashchange', () => { savedFrom = null; }, { once: true });
+      },
+    }),
+  });
+
   const stats = sessionStats(session);
   const cards = exerciseCards(session, {
     exerciseOf,
@@ -312,6 +340,7 @@ function sessionDetail(session, store) {
       listRow({ title: 'Sets', trailing: String(stats.sets) }),
     ], { label: 'Session' }),
     cards.length > 0 && h('div', { class: 'stack' }, cards),
+    saveButton && h('div', { class: 'history-detail__actions' }, saveButton),
     h('div', { class: 'history-detail__actions' },
       button({ label: 'Delete session', variant: 'danger', size: 'sm', onClick: deleteSession, focusKey: 'delete-session' })));
   return { header, content, screenClass: 'screen--history-detail' };
