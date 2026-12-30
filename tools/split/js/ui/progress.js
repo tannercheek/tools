@@ -199,7 +199,7 @@ function liftCard({ exercise, best, latest, pr, change, bars }, units, now) {
     'data-focus-key': `lift-${exercise.id}`,
   },
   h('div', { class: 'lift-card__head' },
-    h('h2', { class: 'label lift-card__name' }, exercise.name),
+    h('h2', { class: 'lift-card__name' }, exercise.name),
     pr && tag({ text: 'PR', tone: 'pr', small: true })),
   hero(best.e1rm, units, 'lift-card__hero'),
   // Always BAR_COUNT slots, so bars keep one width and the newest sits at
@@ -207,13 +207,13 @@ function liftCard({ exercise, best, latest, pr, change, bars }, units, now) {
   h('div', { class: 'bars', 'aria-hidden': 'true' },
     Array.from({ length: BAR_COUNT - bars.length }, () => h('span', { class: 'bar bar--empty' })),
     bars.map((b) => h('span', {
-      class: ['bar', b.latest && 'bar--latest', b.pr && 'bar--pr'],
+      class: ['bar', b.latest && 'bar--latest'],
       style: `height: ${Math.round(b.height * 1000) / 10}%`,
     }))),
   foot);
 }
 
-// e1RM in --fs-num-xl with its unit beside it.
+// An e1RM with its unit beside it.
 function hero(e1rm, units, className) {
   return h('p', { class: ['e1rm-hero', className] },
     h('span', { class: 'num' }, formatE1rm(e1rm)),
@@ -229,7 +229,7 @@ function liftDetail({ exercise, units, sessions, rerender }) {
   const now = nowIso();
   const header = screenHeader({ title: exercise.name, back: '#/progress' });
   const content = h('div', { class: 'lift-detail' },
-    h('section', { class: 'lift-detail__hero' },
+    card({ tag: 'section', className: 'lift-detail__hero' },
       h('p', { class: 'label' }, 'e1RM'),
       hero(best.e1rm, units),
       h('p', { class: 'lift-detail__source' }, sourceLine(best, units, now))),

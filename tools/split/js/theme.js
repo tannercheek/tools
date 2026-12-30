@@ -2,7 +2,7 @@
 // Pure: no DOM, storage, clock or randomness.
 //
 //   data-theme   'light' | 'dark', or absent for "System" (follow the OS)
-//   data-accent  one of ACCENTS; absent would also mean lime
+//   data-accent  one of ACCENTS; absent would also mean blue
 //
 // The store loads asynchronously, so a small script in index.html's <head>
 // sets the attributes before first paint from a copy in localStorage

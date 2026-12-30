@@ -7,7 +7,7 @@ import { RULE_LABELS, RULE_LINES } from '../js/ui/rule-sheet.js';
 import {
   cleanName, copyName, findRoutine, addRoutine, renameRoutine, setRoutineActive, setRoutineRule, deleteRoutine, moveRoutine,
   workoutsPerWeek, perWeekChoice, setRoutinePerWeek, setNextWorkout, PICKER_RULES,
-  findWorkout, addWorkout, renameWorkout, duplicateWorkout, deleteWorkout, moveWorkout, reorderWorkouts,
+  findWorkout, addWorkout, renameWorkout, setWorkoutEmoji, duplicateWorkout, deleteWorkout, moveWorkout, reorderWorkouts,
   canMove, moveItem, cardioWorkout, isSolo, soloRoutine, ensureSolo, planRoutines, canMoveRoutine, reorderRoutines,
   workoutFromSession, savableCounts, savedWorkoutName, saveWorkoutTo,
   SLOT_DEFAULTS, SLOT_LIMITS, slotFields, slotRuleChoices, slotSetType, fitRepRange, incrementChanges, restChanges, snapRest, formatRest, parseRest, slotFor, findSlot, addSlots, removeSlot,
@@ -244,6 +244,32 @@ test('renameWorkout trims, and ignores blank, unchanged or unknown', () => {
   assert.equal(renameWorkout(routines, 'r1', 'w2', 'B'), routines);
   assert.equal(renameWorkout(routines, 'r1', 'nope', 'X'), routines);
   assert.equal(renameWorkout(routines, 'r2', 'w2', 'X'), routines, 'workout in another routine');
+});
+
+test('setWorkoutEmoji sets and clears one workout\'s emoji by id', () => {
+  const routines = plan();
+  const next = setWorkoutEmoji(routines, 'r1', 'w2', '🔥');
+  assert.equal(findWorkout(next, 'r1', 'w2').emoji, '🔥');
+  assert.equal('emoji' in findWorkout(routines, 'r1', 'w2'), false, 'input untouched');
+  assert.equal(findWorkout(next, 'r1', 'w1'), findWorkout(routines, 'r1', 'w1'), 'the others kept as they were');
+  // Cleared: the field goes, so the plan reads as if none was ever chosen.
+  assert.deepEqual(setWorkoutEmoji(next, 'r1', 'w2', null), routines);
+});
+
+test('setWorkoutEmoji: same array when nothing changes, and only takes one emoji', () => {
+  const routines = setWorkoutEmoji(plan(), 'r1', 'w2', '🔥');
+  assert.equal(setWorkoutEmoji(routines, 'r1', 'w2', '🔥'), routines);
+  assert.equal(setWorkoutEmoji(routines, 'r1', 'w1', null), routines);
+  assert.equal(setWorkoutEmoji(routines, 'r1', 'nope', '💪'), routines);
+  assert.equal(setWorkoutEmoji(routines, 'nope', 'w1', '💪'), routines);
+  for (const bad of ['', 'a', '5', '💪🔥', undefined]) assert.throws(() => setWorkoutEmoji(routines, 'r1', 'w1', bad), /Not one emoji/);
+});
+
+test('a duplicate keeps the emoji, and renaming or reordering never changes it', () => {
+  const routines = setWorkoutEmoji(plan(), 'r1', 'w1', '👩‍🚀');
+  assert.equal(findRoutine(duplicateWorkout(routines, 'r1', 'w1', fixedIds()), 'r1').workouts[1].emoji, '👩‍🚀');
+  assert.equal(findWorkout(renameWorkout(routines, 'r1', 'w1', 'Long run'), 'r1', 'w1').emoji, '👩‍🚀');
+  assert.equal(findWorkout(moveWorkout(routines, 'r1', 'w1', 1), 'r1', 'w1').emoji, '👩‍🚀');
 });
 
 test('duplicateWorkout puts a copy right after the original', () => {

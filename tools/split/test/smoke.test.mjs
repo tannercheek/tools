@@ -40,8 +40,8 @@ function prePaint(stored) {
 }
 
 test('pre-paint script: applies a forced theme and the accent', () => {
-  assert.deepEqual(prePaint(JSON.stringify({ theme: 'dark', accent: 'aqua' })), { theme: 'dark', accent: 'aqua' });
-  assert.deepEqual(prePaint(JSON.stringify({ theme: 'light', accent: 'lime' })), { theme: 'light', accent: 'lime' });
+  assert.deepEqual(prePaint(JSON.stringify({ theme: 'dark', accent: 'ocean' })), { theme: 'dark', accent: 'ocean' });
+  assert.deepEqual(prePaint(JSON.stringify({ theme: 'light', accent: 'violet' })), { theme: 'light', accent: 'violet' });
 });
 
 test('pre-paint script: System, nothing stored, or junk leave data-theme off', () => {

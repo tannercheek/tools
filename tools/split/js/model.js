@@ -23,8 +23,10 @@ export const SET_TYPE_ON = Object.freeze(['last', 'all']);
 // A typed set's parts: at least one, at most 8 (SPEC §4).
 export const PART_LIMITS = Object.freeze({ min: 1, max: 8 });
 export const THEMES = Object.freeze(['system', 'light', 'dark']);
-// The 8 swatches, in tokens.css order; the first is the default (SPEC §3).
-export const ACCENTS = Object.freeze(['lime', 'orange', 'blue', 'white', 'pink', 'violet', 'aqua', 'sand']);
+// The accents, in the picker's order; the first is the default (SPEC §3).
+export const ACCENTS = Object.freeze(['blue', 'violet', 'pink', 'ocean', 'orange', 'black']);
+// Accents there used to be, and the one each became (SPEC §13, 2026-12-29).
+const OLD_ACCENTS = Object.freeze({ aqua: 'ocean', white: 'black', lime: 'blue', sand: 'blue' });
 // Keep history, in months; null is Forever (SPEC §9).
 export const KEEP_HISTORY = Object.freeze([6, 12, null]);
 // Rest between sets, in seconds (SPEC §3, §7): the Settings default, and
@@ -110,6 +112,15 @@ export function defaultSettings() {
     defaultRest: DEFAULT_REST,
     keepAwake: true,
   };
+}
+
+// Settings with an accent that's gone replaced by the one it became. Any
+// other accent, known or not, is left alone, and the same object comes back.
+// For settings saved or exported before the accents changed.
+export function withCurrentAccent(settings) {
+  const accent = settings?.accent;
+  if (typeof accent !== 'string' || !Object.hasOwn(OLD_ACCENTS, accent)) return settings;
+  return { ...settings, accent: OLD_ACCENTS[accent] };
 }
 
 // An empty `split` config doc (SPEC §9 storage).

@@ -96,7 +96,7 @@ export function lineChart({ points, ariaLabel, geometry, gridText, scrubText, no
 }
 
 // The scrub rule, the session's point filled in, and its label (value
-// tabular, unit and date proportional) on a small --raised tooltip card
+// tabular, unit and date proportional) on a small outlined card
 // [13] above the plot, over the gridline labels. Kept inside the chart's
 // width.
 function scrubber(geo, scrubText, width, { gap, pad, radius, pointR }) {

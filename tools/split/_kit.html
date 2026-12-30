@@ -4,12 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Split · component check</title>
-<!-- Throwaway check page for step 1.7, extended in 13.2 (starts with _ so
-     the dashboard skips it). Shows every shared component; theme and accent
-     here only set the <html> attributes, they don't save anything. -->
+<!-- Throwaway check page for step 1.7, extended in 13.2 and 17.2 (starts
+     with _ so the dashboard skips it). Shows every shared control in each of
+     its states, and opens the shared sheets on sample data. Theme and accent
+     here only set the <html> attributes; nothing is saved. Press a control to
+     see it pressed; Tab to it to see its focus ring. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -22,8 +24,14 @@
   import {
     h, icon, button, iconButton, field, stepper, QUICK_STEPS, quickOption, effortPicker,
     segmented, switchControl, switchRow, chip, chipRow, tag,
-    card, list, listRow, sectionLabel, emptyState, confirmSheet, screenHeader,
+    card, list, listRow, sectionLabel, emptyState, screenHeader,
+    confirmSheet, actionSheet, nameSheet,
   } from './js/ui/components.js';
+  import { ruleSheet, RULE_LABELS, RULE_LINES } from './js/ui/rule-sheet.js';
+  import { logCardioSheet, addCardioSheet } from './js/ui/cardio-sheet.js';
+  import { valueSheet } from './js/ui/value-sheet.js';
+  import { saveWorkoutSheet } from './js/ui/save-workout.js';
+  import { openLibrary } from './js/ui/library-sheet.js';
 
   const root = document.documentElement;
   const app = document.getElementById('app');
@@ -49,10 +57,40 @@
     result.textContent = `Result: ${ok ? 'confirmed' : 'cancelled'}`;
   }
 
+  // Open a sheet and show what it resolved to.
+  const sheetButton = (label, open) => button({ label, variant: 'secondary', size: 'sm', onClick: async () => {
+    const value = await open();
+    result.textContent = `Result: ${JSON.stringify(value) ?? 'closed'}`;
+  } });
+
+  const RUNS = [
+    { id: 'run', name: 'Outdoor Run', kind: 'cardio', cardioShow: 'pace' },
+    { id: 'ride', name: 'Outdoor Ride', kind: 'cardio', cardioShow: 'speed' },
+    { id: 'row', name: 'Rowing Machine', kind: 'cardio', cardioShow: 'speed' },
+  ];
+  const SET = { id: 's3', weight: 102.5, unit: 'lb', reps: 5, seconds: null, distance: null, effort: null };
+  // The Library reads and saves through the store; this one keeps it here.
+  const libraryStore = {
+    state: { config: { settings: { equipment: [] }, customExercises: [], routines: [] }, active: null },
+    sessions: () => [],
+    saveConfig(part) { Object.assign(this.state.config, part); },
+  };
+
+  // A check circle as the Library draws it, without its row.
+  const check = (on) => h('span', { class: 'pick-row__toggle', 'aria-pressed': String(on), style: 'position:relative;margin:0' },
+    h('span', { class: 'check-box' }, icon('check', 'md')));
+  const pickRow = (name, sub, on) => {
+    const toggle = h('button', { type: 'button', class: 'pick-row__toggle', 'aria-pressed': String(on), 'aria-label': name,
+      onClick: () => toggle.setAttribute('aria-pressed', String(toggle.getAttribute('aria-pressed') !== 'true')) },
+    h('span', { class: 'check-box' }, icon('check', 'md')));
+    return h('li', { class: 'pick-row' }, h('span', { class: 'row__tile' }, icon('dumbbell')),
+      h('span', { class: 'row__text' }, h('span', { class: 'row__title' }, name), h('span', { class: 'row__sub' }, sub)), toggle);
+  };
+
   function render() {
-    const accent = root.dataset.accent ?? 'lime';
+    const accent = root.dataset.accent ?? 'blue';
     app.replaceChildren(h('main', { class: 'screen' },
-      screenHeader({ title: 'Components', kicker: 'Step 13.2 check',
+      screenHeader({ title: 'Components', kicker: 'Step 17.2 check',
         action: iconButton({ icon: 'settings', label: 'Settings', variant: 'filled' }) }),
 
       section('Theme',
@@ -90,6 +128,8 @@
           segmented({ size: 'sm', labelledBy: 'kit-range', value: 'week',
             options: [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'all', label: 'All' }] })),
         switchRow({ label: 'Keep screen awake', checked: true }),
+        segmented({ label: 'Kind', value: 'weighted',
+          options: ['Weighted', 'Bodyweight', 'Timed', 'Cardio'].map((l) => ({ value: l.toLowerCase(), label: l })) }),
         rowOf(switchControl({ label: 'Off example' }), switchControl({ label: 'On example', checked: true }))),
 
       section('Effort picker and options',
@@ -100,7 +140,9 @@
           quickOption({ label: 'Off' }))),
 
       section('Inputs',
-        field({ label: 'Name (on the page)', placeholder: 'Workout name' }),
+        field({ label: 'Name (empty)', placeholder: 'Workout name' }),
+        field({ label: 'Name (filled)', value: 'Upper A' }),
+        field({ label: 'Name (error)', value: 'Upper A', error: 'You already have an Upper A. Pick another name.' }),
         card({ dense: true },
           field({ label: 'Name (in a card or sheet)', placeholder: 'Exercise name' }),
           field({ label: 'Weight', numeric: true }))),
@@ -121,7 +163,7 @@
           chip({ label: name, count: n, selected: muscle === id, onClick: () => { muscle = id; render(); } })), { label: 'Muscle' })),
 
       section('Tags',
-        rowOf(tag({ text: 'Superset' }), tag({ text: '45 min', num: true }), tag({ text: 'Done', tone: 'done', icon: 'check' }), tag({ text: 'PR', tone: 'pr' }), tag({ text: 'small', small: true }))),
+        rowOf(tag({ text: 'Superset' }), tag({ text: '45 min', num: true }), tag({ text: 'PR', tone: 'pr' }), tag({ text: 'small', small: true }))),
 
       section('Cards and lists',
         h('div', { class: 'stack' },
@@ -136,12 +178,34 @@
           listRow({ icon: 'dumbbell', title: 'Upper A', sub: 'Fri, Nov 20 · 6 exercises', trailing: '52:10', href: '#' }),
           listRow({ icon: 'dumbbell', title: 'A very long workout name that has to truncate on one line', sub: 'Wed, Nov 18 · 5 exercises', trailing: '1:02:09', href: '#' }),
           listRow({ title: 'Button row, no icon', sub: 'Sub line', onClick: () => {} , chevron: true }),
-          listRow({ icon: 'hard-drive', title: 'Plain row (sync indicator)' }),
-        ])),
+          listRow({ title: 'Plain row between keys', trailing: '16' }),
+        ]),
+        list([
+          listRow({ icon: 'hard-drive', title: 'Plain rows share a panel' }),
+          listRow({ title: 'Deadlift', sub: 'from 305 × 5', trailing: '356 lb' }),
+        ]),
+        h('ul', { class: 'list' }, pickRow('Back Squat', 'Quadriceps · Barbell', true), pickRow('Arnold Press', 'Shoulders · Dumbbell', false)),
+        rowOf(check(false), check(true))),
 
       section('Empty state',
         emptyState({ title: 'No active routines', line: 'Turn one on in Plan, or start an empty workout.', action: { label: 'Open Plan', href: '#' } }),
         emptyState({ title: 'No sessions yet', line: 'Finished workouts show up here.' })),
+
+      section('Sheets',
+        rowOf(
+          sheetButton('⋯ menu', () => actionSheet({ title: 'Upper A', actions: [
+            { id: 'rename', label: 'Rename', icon: 'pencil' },
+            { id: 'up', label: 'Move up', icon: 'arrow-up', disabled: true },
+            { id: 'delete', label: 'Delete', icon: 'trash-2', danger: true }] })),
+          sheetButton('Name', () => nameSheet({ title: 'New workout', placeholder: 'Workout name', confirm: 'Add', valid: (v) => v.trim() !== '' })),
+          sheetButton('Rule', () => ruleSheet({ title: 'Progression', selected: 'linear',
+            choices: Object.keys(RULE_LINES).map((id) => ({ id, label: RULE_LABELS[id], line: RULE_LINES[id] })) })),
+          sheetButton('Log cardio', () => logCardioSheet({ activities: RUNS, units: 'lb', now: new Date().toISOString() })),
+          sheetButton('Add cardio', () => addCardioSheet({ activities: RUNS })),
+          sheetButton('Value', () => valueSheet({ title: 'Set 3 · Overhead press', kind: 'weighted', set: SET, units: 'lb', effort: 'rir', hasLater: true, onLog: () => {} })),
+          sheetButton('Save as workout', () => saveWorkoutSheet({ name: 'Upper A', line: '6 exercises · 18 sets',
+            places: [{ to: 'solo', label: 'Solo workouts' }, { to: 'r1', label: 'Upper/Lower' }, { to: 'r2', label: 'Old plan', sub: 'Off' }] })),
+          sheetButton('Library', () => openLibrary({ store: libraryStore })))),
 
       section('Confirmation sheet',
         button({ label: 'Discard workout', variant: 'danger', size: 'sm',

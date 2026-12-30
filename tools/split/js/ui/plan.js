@@ -104,14 +104,14 @@ function soloSection(store, ids) {
     addPair(edits, { solo: true }));
 }
 
-// Quiet Add workout and Add cardio, side by side or stacked (DESIGN §8 Plan
-// [15]). Their focus keys say whose they are, so Plan's pair and a routine
+// Add workout and Add cardio, white keys side by side or stacked (DESIGN §8
+// Plan [15] [18]). Their focus keys say whose they are, so Plan's pair and a routine
 // editor's never share one.
 function addPair(edits, { solo = false } = {}) {
   const key = solo ? 'solo-' : '';
   return h('div', { class: 'plan-add plan-add--pair' },
-    button({ label: 'Add workout', variant: 'quiet', icon: 'plus', onClick: edits.newWorkout, focusKey: `${key}add-workout` }),
-    button({ label: 'Add cardio', variant: 'quiet', icon: 'activity', onClick: edits.newCardio, focusKey: `${key}add-cardio` }));
+    button({ label: 'Add workout', variant: 'outline', icon: 'plus', onClick: edits.newWorkout, focusKey: `${key}add-workout` }),
+    button({ label: 'Add cardio', variant: 'outline', icon: 'activity', onClick: edits.newCardio, focusKey: `${key}add-cardio` }));
 }
 
 // The workout list's edits, shared by the routine editor and Solo workouts:
@@ -230,7 +230,7 @@ function gripButton(name, focusKey) {
     class: 'plan-row__grip',
     'aria-label': `Reorder ${name}`,
     'data-focus-key': focusKey,
-  }, icon('grip-vertical', 'sm'));
+  }, icon('grip-vertical', 'lg'));
 }
 
 // Name and sub line open the editor; the switch at the trailing edge has
@@ -343,7 +343,7 @@ function routineEditor(routine, store, ids) {
             action: { label: 'Add workout', onClick: edits.newWorkout, focusKey: 'add-workout' },
           }),
           h('div', { class: 'plan-add' },
-            button({ label: 'Add cardio', variant: 'quiet', icon: 'activity', onClick: edits.newCardio, focusKey: 'add-cardio' })),
+            button({ label: 'Add cardio', variant: 'outline', icon: 'activity', block: true, onClick: edits.newCardio, focusKey: 'add-cardio' })),
         ]
         : [
           workoutsUl(routine, store, 'Workouts', (workout) => edits.menu(routine.id, workout), cardioOf),

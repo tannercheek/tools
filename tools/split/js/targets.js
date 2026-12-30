@@ -67,15 +67,16 @@ export function shortDate(iso) {
 }
 
 // A why line split for display (DESIGN §12.2): a leading change ("+5",
-// "+5 s", "±0", "−10%") and its direction, then the rest as written.
-// Lines that don't start with a change ("Same as last time · Sep 26",
-// "Deload −10% · …") come back with delta null.
+// "+5 s", "±0", "−10%", or a drop with its name, "Deload −10%" and "Reset
+// −10%") and its direction, then the rest as written. Lines that don't
+// start with a change ("Same as last time · Sep 26") come back with delta
+// null.
 //   → { delta: '+5' | null, tone: 'up' | 'hold' | 'down' | null, rest }
 export function whyParts(why) {
   const text = String(why ?? '');
-  const m = /^([+±−]\d+(?:\.\d+)?(?:%| s)?)(?=\s|$)/.exec(text);
+  const m = /^((?:(?:Deload|Reset) (?=−))?([+±−])\d+(?:\.\d+)?(?:%| s)?)(?=\s|$)/.exec(text);
   if (!m) return { delta: null, tone: null, rest: text };
-  const tone = { '+': 'up', '±': 'hold', '−': 'down' }[m[1][0]];
+  const tone = { '+': 'up', '±': 'hold', '−': 'down' }[m[2]];
   return { delta: m[1], tone, rest: text.slice(m[1].length) };
 }
 

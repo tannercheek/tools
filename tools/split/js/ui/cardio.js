@@ -39,7 +39,7 @@ function allCard(thisWeek, weeks) {
   const n = thisWeek.sessions;
   return card({ className: 'lift-card lift-card--cardio' },
     h('div', { class: 'lift-card__head' },
-      h('h3', { class: 'label lift-card__name' }, 'All cardio')),
+      h('h3', { class: 'lift-card__name' }, 'All cardio')),
     hero(formatTime(thisWeek.seconds)),
     miniWeekBars(weeks.map((w) => w.seconds)),
     h('p', { class: 'lift-card__foot' }, `${n} session${n === 1 ? '' : 's'}`));
@@ -63,16 +63,16 @@ function activityCard({ exercise, metric, thisWeek, bars, latest, lastDone, dist
     'data-focus-key': `cardio-${exercise.id}`,
   },
   h('div', { class: 'lift-card__head' },
-    h('h3', { class: 'label lift-card__name' }, exercise.name)),
+    h('h3', { class: 'lift-card__name' }, exercise.name)),
   metric === 'distance' ? hero(formatDistance(thisWeek), distanceUnit) : hero(formatTime(thisWeek)),
   miniWeekBars(bars),
   foot);
 }
 
-// The card hero at --fs-num-lg, with a hidden "this week" so the card
+// The card's number, with a hidden "this week" so the card
 // reads on its own (the section label says it once for the eye).
 function hero(value, unit) {
-  return h('p', { class: 'cardio-hero lift-card__hero' },
+  return h('p', { class: 'lift-card__hero' },
     h('span', { class: 'num' }, value),
     unit && h('span', { class: 'unit' }, unit),
     h('span', { class: 'visually-hidden' }, ' this week'));
@@ -107,7 +107,7 @@ export function cardioDetailView({ exercise, units, sessions, now, rerender }) {
   const unit = d.distanceUnit;
   const bests = bestRows(d.bests, unit, now);
   const content = h('div', { class: 'lift-detail' },
-    latest && h('section', { class: 'lift-detail__hero' },
+    latest && card({ tag: 'section', className: 'lift-detail__hero' },
       h('p', { class: 'label' }, latest.show === 'speed' ? 'Speed' : 'Pace'),
       h('p', { class: 'e1rm-hero' },
         h('span', { class: 'num' }, rateText(latest.show, latest.value)),

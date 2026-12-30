@@ -14,7 +14,7 @@
      saved. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="style.css">
 <style>
@@ -47,7 +47,7 @@
   }
 
   .pair--small {
-    grid-template-columns: repeat(2, calc(var(--space-12) * 2));
+    grid-template-columns: repeat(2, calc(var(--control-h) * 2));
     justify-content: center;
   }
 
@@ -124,7 +124,7 @@
   .level--3 { background: var(--muscle-3); }
 
   /* Body tiles: front on the left, back on the right, head to toe. Text is
-     on --raised, never on a level's fill. */
+     on --fill, never on a level's fill. */
   .tile-heads {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -147,7 +147,7 @@
     gap: var(--space-1);
     min-width: 0;
     padding: var(--space-2);
-    background: var(--raised);
+    background: var(--fill);
     border-radius: var(--radius-check);
   }
 
@@ -180,7 +180,7 @@
   }
 
   .meter span {
-    height: var(--progress-h);
+    height: var(--bar-h-sm);
     border-radius: var(--bar-radius);
   }
 
@@ -204,7 +204,7 @@
   }
 
   .dots__day--today {
-    font-weight: var(--weight-bold);
+    font-weight: var(--weight-semibold);
     color: var(--text);
   }
 
@@ -221,7 +221,7 @@
   }
 
   .dots__dot {
-    width: max(var(--progress-h), calc(var(--space-5) * var(--size)));
+    width: max(var(--bar-h-sm), calc(var(--space-5) * var(--size)));
     aspect-ratio: 1;
     border-radius: var(--radius-pill);
     background: var(--muscle-3);
@@ -231,7 +231,7 @@
     width: var(--gap-hair);
     height: var(--gap-hair);
     border-radius: var(--radius-pill);
-    background: var(--text-4);
+    background: var(--mute);
   }
 
   .dots__total {

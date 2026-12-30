@@ -1,8 +1,9 @@
-// Step 1.16: the home-screen manifest, the apple-touch-icon and the
-// theme-color metas, checked against tokens.css and the files on disk.
+// Steps 1.16 and 18.3: the home-screen manifest, the favicons, the
+// apple-touch-icon and the theme-color metas, checked against tokens.css and
+// the files on disk.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root));
@@ -23,7 +24,7 @@ function pngSize(path) {
 }
 
 test('tokens.css: light and dark --bg (the dark blocks agree)', () => {
-  assert.equal(lightBg, '#F2F2F7');
+  assert.equal(lightBg, '#FFFFFF'); // the design system's white
   assert.ok(bgValues.length >= 3);
   assert.ok(bgValues.slice(1).every((v) => v === darkBg), 'both dark blocks use one --bg');
 });
@@ -36,9 +37,9 @@ test('manifest: names, start_url, scope and display', () => {
   assert.equal(manifest.display, 'standalone');
 });
 
-test('manifest: colours are the dark --bg from tokens.css', () => {
-  assert.equal(manifest.background_color.toUpperCase(), darkBg);
-  assert.equal(manifest.theme_color.toUpperCase(), darkBg);
+test('manifest: colours are the light --bg from tokens.css, like the icon', () => {
+  assert.equal(manifest.background_color.toUpperCase(), lightBg);
+  assert.equal(manifest.theme_color.toUpperCase(), lightBg);
 });
 
 test('manifest: icons are relative, exist, and match their sizes', () => {
@@ -51,7 +52,22 @@ test('manifest: icons are relative, exist, and match their sizes', () => {
   }
   const purposes = (p) => manifest.icons.filter((i) => i.purpose === p).map((i) => i.sizes).sort();
   assert.deepEqual(purposes('any'), ['192x192', '512x512']);
-  assert.deepEqual(purposes('maskable'), ['192x192', '512x512']);
+  assert.deepEqual(purposes('maskable'), ['512x512']);
+});
+
+test('assets/icons holds only what the manifest uses', () => {
+  const files = readdirSync(new URL('assets/icons/', root)).filter((name) => !name.startsWith('.'));
+  assert.deepEqual(files.map((name) => `assets/icons/${name}`).sort(), manifest.icons.map((i) => i.src).sort());
+});
+
+test('index.html: the favicons are the 32 px PNG and the SVG, relative and on disk', () => {
+  const links = [...html.matchAll(/<link rel="icon" href="([^"]+)"([^>]*)>/g)].map((m) => [m[1], m[2].trim()]);
+  assert.deepEqual(links, [
+    ['favicon-32.png', 'type="image/png" sizes="32x32"'],
+    ['favicon.svg', 'type="image/svg+xml"'],
+  ]);
+  assert.deepEqual(pngSize('favicon-32.png'), [32, 32]);
+  assert.match(read('favicon.svg').toString(), /^<svg /);
 });
 
 test('index.html links the manifest and the 180 px apple-touch-icon', () => {

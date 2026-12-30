@@ -1287,3 +1287,178 @@ After 16.1, which builds `sortable` and the grip.
 - ArrowUp / ArrowDown on a grip reorder the list and are announced
 - the routine editor's planning strip doesn't change after a reorder
 - 360px and 390px, light and dark
+
+---
+
+## Phase 17 — Playful re-skin
+
+From the 2026-12-28 design decision: Split moves to the playful style in `docs/Playful-design-system.md` (version 2). It replaces the uncommitted minimal style and phase 13's look. One screen per session.
+
+For every step in this phase:
+
+- **Also read `docs/Playful-design-system.md`.** Where it and DESIGN.md disagree about the look, it wins. SPEC still decides what exists.
+- **Restyle only**, until 17.9. Keep each screen's structure, order, controls, copy and behaviour. Change colour, type, spacing, shape, icons and emoji. Where the app's layout differs from the doc or its reference images, the app's layout wins.
+- **Every surface is one of four:** key, selected key, filled key or flat. Only something you press gets the thick edge. If a card holds its own buttons, the card is flat.
+- **One black button per screen.** Accent only for now and selected. Green and red only for results, with an icon or a word.
+- **Reuse 17.1's pieces** (the Keys block in `style.css`, the tokens). Use tokens only; a missing one goes in `tokens.css`, which these steps may edit.
+- **Dark stays provisional:** the doc is light only, so keep the dark theme working with the same rules.
+- **Screenshots use sample data with Firebase blocked,** so my synced data is never touched.
+- **Every step is done when,** besides its own list: tests pass; the screen looks right at 360px and 390px, in light and dark, and at 390px in all six accents; no sideways scroll; targets are at least 44px; and I've been shown a 390px screenshot.
+
+### [x] 17.1 Tokens, shared pieces and Train (design)
+
+- `tokens.css`: the doc's colours, three-value accents, type, spacing, radii and icon strokes. Component tokens point at them.
+- Shared: black button, white key, icon key, tags, cards, section headings, empty state, screen header, tab bar.
+- Train: the last workout as one big key, flat workout cards, and a black Start only on the first routine's next workout.
+- `js/emoji.js` (pure): each workout's default emoji, worked out from its exercises and never stored.
+
+**Done when:** I've approved the Train screenshot (2026-12-28).
+
+### [x] 17.2 Controls and sheets (design)
+
+Every later screen uses these, so they come first. The doc doesn't cover most of them; build them from the four surfaces.
+
+- **Docs first** (this step may edit them): CLAUDE.md "Which doc wins" and a note at the top of DESIGN.md both say `docs/Playful-design-system.md` decides the look, and DESIGN.md still describes components and behaviour.
+- **Controls:**
+  - segmented control and chips: white keys, with the chosen one a selected key
+  - RIR / RPE picker: 48px keys, 6px apart, the chosen one a selected key
+  - stepper: − and + as icon keys, the value at `hero-s`; quick chips as keys
+  - switch: accent when on, `track` when off
+  - inputs: flat, 2px outline, radius 14, `ink` outline on focus, and the doc's field error
+  - list rows and check circles
+- **Sheets:** the shell (radius 22 on top, title 20 / 800, no glass edge), then the ⋯ menus, confirm, name, Start a workout, Log cardio, Last workout and Library sheets.
+- Remove what this replaces: the hairline ring on steppers and sheets, and its `--edge-hi`, `--edge-lo`, `--edge-w` and `--glass-fill` tokens.
+- `_kit.html` shows every control and state.
+
+**Done when:** the kit and every sheet listed look right; each sheet has at most one black button; focus, Escape, a tap on the scrim and the on-screen keyboard still work.
+
+### [x] 17.3 Session (design)
+
+Paste the Session reference image with this step.
+
+- **Header:** minimize and Finish as keys, the name at 13, the timer at 24, 10px progress pills (done green, current accent) beside the written count.
+- **Done card:** flat, because its expand button is its own control and stays one. `fill` tile with a green check, weight 20 / 800, `fill` rep chips.
+- **Current card:** flat, 2px `ink` outline, accent tile, `hero-s` weight, why line with its gain in dark green and its drop in dark red.
+- **Next card:** flat, 2px outline, gray tile.
+- **Set rows:** done has green at 10%; missed has red at 10%, a red circle with an x, and still says "4/5"; current is a selected key, 58 high; upcoming is gray. Skipped, drop and myo sets and supersets follow the same rows.
+- **Action bar:** context line, effort keys, the black Log button and a 56px ⋯ key. Then the rest and hold states: a running countdown is accent, and reaching the target is green with its check.
+- **Value sheet**, session time sheets, and the **Workout done** summary: stats on `fill` panels, New bests, muscle map.
+
+**Done when:** each kind (weighted, bodyweight, timed, cardio), a superset, a drop set, a miss and a skipped set look right; values line up in every row; `102.5` and `1:12:30` fit at 360px; Log is the only black button while logging.
+
+### [x] 17.4 History (design)
+
+- The training calendar becomes a flat `fill` panel. Strength, cardio and today stay told apart by shape, not only colour.
+- Session rows become keys, 8px apart, with the month headings as sections.
+- Session detail: the Date / Duration / Sets list, and the exercise cards in 17.3's logged state. Delete session is a white key with a dark red label.
+- The empty state, with the doc's voice left out: copy doesn't change.
+
+**Done when:** the list, paging and a session's detail look right with several months of sessions; Back returns to the same row.
+
+### [x] 17.5 Stats (design)
+
+- The muscle map, its bars and Untrained go on flat `fill` panels, shaded by the accent at 22%, 55% and 100%. The strokes between muscles match the panel.
+- Lift and cardio cards become keys, since the whole card is the link. Numbers at 800.
+- Exercise detail: the e1RM hero, the line chart and weekly bars, the rep-max table and the calculator on `fill` panels. Charts use `ink` on `track`, with the accent only for the latest or chosen point. PR keeps its word.
+
+**Done when:** Muscles, Lifts and Cardio, a lift's detail and a cardio detail look right; scrubbing the chart still works; labels read at 4.5 : 1 on the panel.
+
+### [x] 17.6 Plan (design)
+
+- Routine, solo workout and exercise rows become keys, radius 16, with the grip in `mute` and a bare ⋯. The switch keeps its own target.
+- The planning strip becomes a big key with the accent muscle map.
+- The routine editor, the workout editor (A1/A2 badges, a superset's rows together in one flat card) and their sheets: Exercise settings, rule picker and Save as workout.
+- Add workout and Add cardio stay text buttons or white keys as they are now; at most one black button per screen.
+
+**Done when:** all three levels of Plan look right; dragging by the grip, the arrow keys and the ⋯'s Move up / Move down still work, and the lifted row reads as lifted without a blurred shadow.
+
+### [x] 17.7 Settings and the six accents (design)
+
+This step changes stored values, so it's the one exception to restyle only before 17.9.
+
+- **SPEC first** (this step may edit it):
+  - §3 Settings, Accent: 6 swatches: Blue, Violet, Pink, Ocean, Orange, Black. Default Blue.
+  - §13: a dated entry: the 8 accents become the design system's 6, and there are no "Paid" locks, because this is my personal app. Those are for the full release version.
+- `js/model.js`: `ACCENTS` becomes `['blue', 'violet', 'pink', 'ocean', 'orange', 'black']`.
+- A pure function converts the old names: Aqua → Ocean, White → Black, Lime and Sand → Blue. It runs when saved settings load, and on an imported file **before** it's checked, so old backups still import. Any other unknown name is still refused on import.
+- `tokens.css`: remove the lime, sand, aqua and white blocks and the `--swatch-*` tokens they need.
+- **Accent picker:** one row of six 44px circles, each in its own accent with its dark edge and its name under it. The chosen one has a white check and a ring. No locks.
+- The rest of Settings: flat cards, the sync row, Export and Import as white keys, Delete history as a white key with a dark red label.
+
+**Done when:**
+
+- tests cover each old name on load and on import, a new name left alone, and an unknown name refused
+- picking an accent recolours the app at once and survives a reload and export → import
+- arrow keys still move through the picker, and each colour is read by name
+
+### [x] 17.8 Checklist and clean-up (design)
+
+- Go through "Checklist for converting an app" in the doc, item by item, over the whole app, and report each one. "Let the user change workout emoji" waits for 17.9.
+- Search for leftovers of the glass, premium and minimal styles: unused tokens and classes, "minimal" comments, colours outside `tokens.css`. Remove them.
+- Check at 200% text size, with reduced motion, and in WebKit.
+- DESIGN.md: bring its colour, type, shape and component sections in line with the app, or point them at the doc (this step may edit it).
+- List what I still have to check on my iPhone.
+
+**Done when:** every checklist item passes or is listed with a reason; Train still matches its approved screenshot.
+
+### [x] 17.9 Change a workout's emoji
+
+A new feature, not part of the restyle.
+
+- **SPEC first** (this step may edit it):
+  - §3 Train: tapping a workout's emoji changes it.
+  - §9 Routine: a workout gets `emoji?`, one emoji. Missing means the default from `js/emoji.js`, which is never stored. It's optional, so `schema` stays 1.
+  - §10 and §13: phase 17's line and a dated entry.
+- **Ask me first how it's picked.** The doc says a tap opens the phone's emoji keyboard, but a web page can't open that keyboard directly, only the normal one. Suggested: a small sheet with one field that saves as soon as an emoji is typed, and a "Use default" button.
+- Pure functions, with tests: read one emoji out of typed text (skin tones, flags and joined emoji count as one; letters and digits are refused), and set or clear a workout's emoji by id.
+- `js/io.js`: an imported workout's `emoji` can be missing, else must be exactly one emoji.
+- Train: the tile becomes a real button with the 4px edge, labelled "Change emoji for Upper A".
+- Duplicating a workout or its routine keeps its emoji. Renaming never changes a chosen one.
+
+**Done when:**
+
+- tests cover the rules above, and an old export without `emoji` still imports
+- a chosen emoji shows on Train, saves once, and survives a reload and export → import
+- Use default brings the worked-out emoji back
+- it works in the home-screen app on my iPhone; 360px and 390px, light and dark
+
+---
+
+## Phase 18 — Fixes from use
+
+From my 2026-12-29 notes. Look only: no behaviour, copy or stored data changes, so SPEC stays as it is. Phase 17's rules for every step still apply (the four surfaces, tokens only, the screen checks).
+
+### [x] 18.1 Sheets: space under the header (design)
+
+Scrolled content is cut off right against the × key's bottom edge (seen in the "Full Body A" sheet from Train).
+
+- `style.css`: `.sheet__head` gets `--space-3` of padding below it. The header sits outside the scroll area, so the gap stays clear while the content scrolls.
+- One fix for every sheet, not one per sheet. Where a sheet already adds its own space at the top of its content (confirmations, action sheets, the Library's sticky search), take it off there if the two together look too loose.
+- DESIGN §7.10 gets the gap (this step may edit it).
+
+**Done when:** in every kind of sheet (planned week, Library, Exercise settings, value, action, confirm, name), scrolled content never touches the × or Back key; short sheets don't look loose at the top; a title that wraps, and 200% text, keep the gap; the Library still works above the keyboard.
+
+### [x] 18.2 Plan: Add workout and Add cardio as keys (design)
+
+They're text buttons, left-aligned in their halves, so the pair looks off-centre. It's the same in both places: under Solo workouts on Plan, and under Workouts on a routine's page. They become white keys like Add exercise, with the icon and label centred.
+
+- `js/ui/plan.js`: `addPair` (which draws the pair on both pages) and the lone Add cardio under a routine's empty state go from `quiet` to `outline`. The lone one is full width, like Add exercise.
+- The layout stays: side by side, each half the width, stacking full width with Add workout first when either label wouldn't fit.
+- Both stay white keys, so Plan's black-button count doesn't change. Add set, Add round, New and Show older stay text buttons.
+- DESIGN §7.1's button table and §8 Plan say Outline for these two (this step may edit it).
+
+**Done when:** the pair looks right on both pages: under Solo workouts (with and without workouts) and on a routine's page; so does the lone Add cardio on an empty routine's page; the pair stacks cleanly when it doesn't fit (360px and 200% text); focus still returns to the button after its sheet closes.
+
+### [x] 18.3 New app icon and favicon (design)
+
+The new mark is a charcoal half-disc over a blue one, each with a thick edge, on white. My files are in `assets/brand/new/`.
+
+- **Move them into place:** `favicon.svg`, `favicon-32.png` and `apple-touch-icon.png` in `tools/split/`; `icon-192.png`, `icon-512.png` and `icon-maskable-512.png` in `assets/icons/`. Then remove `assets/brand/new/`.
+- **Remove what they replace:** `favicon.ico`, `icon-maskable-192.png`, and the old masters `app-icon.svg` and `app-icon-maskable.svg`. The `logo-mark` files went too, just after this step (2026-12-29): nothing in the app used them.
+- **Paths stay relative.** The head tags and manifest that came with the icons use `/favicon.svg` and `"start_url": "/"`, which would point at the site's root, not `tools/split/`. Keep the current manifest's `./` start and scope, description and orientation, and change only its icons and colours.
+- **Manifest colours** become white, the light `--bg`, so Android's launch screen matches the icon.
+- **`index.html`:** the favicon links become the SVG and the 32px PNG. The two theme-color tags stay (white in light, black in dark), not the single white one supplied, so dark mode keeps its dark bar.
+- `test/home-screen.test.mjs`: the new colours, the icon list and the favicon links.
+- DESIGN §2.1's head tags, §11a and the closing note on the app icon describe the new mark (this step may edit it).
+
+**Done when:** tests pass; the favicon reads at 16px on a light and a dark tab bar; no old icon is referenced anywhere; Android's round mask doesn't clip the mark; on my iPhone, the new icon shows after adding Split to the home screen again. **Before removing the old one, check that Settings says synced, and export a backup:** removing it can delete what's stored only on the phone.

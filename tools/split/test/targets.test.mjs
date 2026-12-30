@@ -1622,6 +1622,12 @@ test('whyParts: a leading change is split off with its direction', () => {
   assert.deepEqual(whyParts('−10% · 3 misses'), { delta: '−10%', tone: 'down', rest: ' · 3 misses' });
 });
 
+// PLAN 17.3: the drop is dark red, and the engine always names it.
+test('whyParts: a named drop is the change', () => {
+  assert.deepEqual(whyParts('Deload −10% · 3 misses at 225'), { delta: 'Deload −10%', tone: 'down', rest: ' · 3 misses at 225' });
+  assert.deepEqual(whyParts('Reset −10% · AMRAP 4 on Sep 26'), { delta: 'Reset −10%', tone: 'down', rest: ' · AMRAP 4 on Sep 26' });
+});
+
 test('whyParts: Effort target lines stay whole', () => {
   for (const why of ['Last time 185×5 at RPE 9 · Sep 26', 'Last time 8 reps at 2 RIR · Sep 26']) {
     assert.deepEqual(whyParts(why), { delta: null, tone: null, rest: why });
@@ -1631,8 +1637,7 @@ test('whyParts: Effort target lines stay whole', () => {
 test('whyParts: lines that start with words stay whole', () => {
   for (const why of [
     'Same as last time · Sep 26', 'First time · your start weight', 'First time · enter a weight', 'First time',
-    'Deload −10% · 3 misses at 225', 'Reset −10% · AMRAP 4 on Sep 26', 'Same · can\'t go below 45',
-    'Same weight · got 12/11/10, all sets need 12', 'Deload −10% · 3 sessions at 135 without more reps',
+    'Same · can\'t go below 45', 'Same weight · got 12/11/10, all sets need 12',
     'Same · can\'t go below 5 s', 'Same · can\'t go below 1 rep',
   ]) {
     assert.deepEqual(whyParts(why), { delta: null, tone: null, rest: why });

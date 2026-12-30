@@ -17,7 +17,7 @@
 // The helpers above the store are pure and tested; the store is the only
 // part that touches storage and the clock.
 
-import { emptyConfig } from './model.js';
+import { emptyConfig, withCurrentAccent } from './model.js';
 import { monthOf } from './session.js';
 import { THEME_CACHE_KEY, themeCache } from './theme.js';
 import { monthsToPrune, localDate } from './retention.js';
@@ -465,7 +465,7 @@ function readConfig(doc) {
   const base = emptyConfig();
   return {
     schema: doc.get('schema') ?? base.schema,
-    settings: { ...base.settings, ...doc.get('settings') },
+    settings: { ...base.settings, ...withCurrentAccent(doc.get('settings')) },
     routines: doc.get('routines') ?? base.routines,
     customExercises: doc.get('customExercises') ?? base.customExercises,
     logMonths: doc.get('logMonths') ?? base.logMonths,

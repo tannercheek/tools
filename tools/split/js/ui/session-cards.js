@@ -17,10 +17,12 @@ import {
   pace, speed, formatPace, formatSpeed, speedUnit,
 } from '../units.js';
 import { h, icon, button, iconButton, card, tag } from './components.js';
+import { KIND_ICONS } from './library-sheet.js';
 
 const UNIT_WORDS = Object.freeze({ lb: 'pounds', kg: 'kilograms', mi: 'miles', km: 'kilometres' });
 const BLANK = '—';
 const NO_EFFORT = '–';
+const LONG_WEIGHT = 5;   // characters: "102.5" fits at the full size
 const SCALE_WORDS = Object.freeze({ rir: 'RIR', rpe: 'RPE' });
 
 // The cards for a session, one per exercise or superset, in workout order.
@@ -102,42 +104,54 @@ function isCollapsed(entry, ctx) {
   return !ctx.logged && entryDone(entry) && !ctx.expanded.has(entry.id);
 }
 
-// An exercise: its label row, then either the collapsed summary or the
-// hero, why line and set rows.
+// An exercise: its head (a tile, then the name over the hero), the why line
+// and set rows. A collapsed one is only its head, with its sets as chips.
 function exerciseBlock(entry, ctx, { badge, collapsed }) {
   const exercise = ctx.exerciseOf(entry.exerciseId);
-  const name = exercise.name;
-  // The name is the card's title [13] (13.4), shown as the library or I
-  // wrote it.
-  const nameEl = h('h2', { class: 'ex-name' }, name);
-  const badgeEl = badge && h('span', { class: 'badge num' }, badge);
+  const { name, kind } = exercise;
+  // "A1 Bench press · Done": the word goes with the tile's check, so the
+  // state never rests on the colour.
+  const nameLine = (state, word) => h('div', { class: 'ex-name' },
+    badge && h('span', { class: 'badge num' }, badge),
+    h('h2', { class: 'ex-name__text' }, name),
+    word && [' · ', h('span', { class: `ex-name__state ex-name__state--${state}` }, word)]);
+  const head = (state, iconName, text, action, classes = []) => h('div', { class: ['ex-head', ...classes] },
+    exerciseTile(state, iconName),
+    h('div', { class: 'ex-head__text' }, text),
+    action);
 
   if (collapsed) {
-    return h('div', { class: ['ex-collapsed', ctx.fresh.has(entry.id) && 'is-new'] },
-      h('div', { class: 'ex-head' }, badgeEl, nameEl, tag({ text: 'Done', tone: 'done', icon: 'check', small: true })),
-      collapsedRow(entry, exercise, ctx));
+    return head('done', 'check', [nameLine('done', 'Done'), collapsedRow(entry, exercise, ctx)],
+      iconButton({
+        icon: 'chevron-down', label: `Show sets for ${name}`, variant: 'filled', size: 'sm',
+        onClick: () => ctx.on.expand(entry), focusKey: `expand-${entry.id}`,
+      }),
+      ['ex-collapsed', ctx.fresh.has(entry.id) && 'is-new']);
   }
 
   // History: an exercise saved with no done sets (SPEC §4).
-  if (entry.skipped) {
-    return h('div', { class: 'ex-head' }, badgeEl, nameEl,
-      tag({ text: 'Skipped', tone: 'skipped', icon: 'skip-forward', small: true }));
-  }
+  if (entry.skipped) return head('skipped', 'skip-forward', nameLine('skipped', 'Skipped'));
 
   if (ctx.logged) {
-    return [h('div', { class: 'ex-head' }, badgeEl, nameEl), entry.sets.length > 0 && setTable(entry, exercise, ctx)];
+    return [head('done', 'check', nameLine()), entry.sets.length > 0 && setTable(entry, exercise, ctx)];
   }
 
+  const state = entryDone(entry) ? 'done' : holdsCurrent([entry], ctx) ? 'current' : 'next';
   return [
-    h('div', { class: 'ex-head' }, badgeEl, nameEl,
-      iconButton({
-        icon: 'ellipsis', label: `More for ${name}`, variant: 'filled', size: 'sm',
+    head(state, state === 'done' ? 'check' : KIND_ICONS[kind], [nameLine(), hero(entry, exercise, ctx.units)],
+      h('div', { class: 'ex-head__more' }, iconButton({
+        icon: 'ellipsis', label: `More for ${name}`, size: 'sm',
         onClick: () => ctx.on.more(entry), focusKey: `more-${entry.id}`,
-      })),
-    hero(entry, exercise, ctx.units),
+      }))),
     entry.why && whyLine(entry.why),
     entry.sets.length > 0 && setTable(entry, exercise, ctx),
   ];
+}
+
+// The square before an exercise: a green check when it's done, the accent
+// with its kind's icon for the one being done now, gray for the rest.
+function exerciseTile(state, iconName) {
+  return h('span', { class: ['ex-tile', `ex-tile--${state}`], 'aria-hidden': 'true' }, icon(iconName));
 }
 
 // ── Hero and why line ───────────────────────────────────────────────
@@ -285,14 +299,7 @@ function setRow(entry, set, number, { exercise, cols, scale, ctx }) {
     if (content === v.text && v.otherScale) content = [v.text, h('span', { class: 'set-cell__scale' }, v.otherScale)];
     const cls = [
       'set-cell', 'num', v.blank && 'set-cell--blank', col === 'rate' && 'set-cell--derived',
-      col === 'effort' && 'set-cell--effort', v.preset && 'set-cell--preset',
     ];
-    // Upcoming values sit in pills [13] (13.4). An empty effort isn't a
-    // value, and a worked-out pace or speed can't be tapped, so neither
-    // gets one.
-    if (state === 'upcoming' && col !== 'rate' && !(col === 'effort' && v.blank)) {
-      content = h('span', { class: 'set-pill' }, content);
-    }
     if (col === 'rate') return h('span', { class: cls }, content);
     return h('button', {
       type: 'button',
@@ -311,7 +318,11 @@ function setRow(entry, set, number, { exercise, cols, scale, ctx }) {
   const holding = holds && ctx.holdSetId === set.id;
   let action = logged ? 'Options' : skipped ? 'Unskip' : 'Log';
   if (holds) action = holding ? 'Stop hold' : 'Start hold';
-  return h('div', { class: ['set-row', `set-row--${state}`, typed && 'set-row--typed'], 'data-set-id': set.id },
+  // "101.25" is too wide for its column at the current row's size.
+  const long = cols.includes('weight') && values.weight.text.length > LONG_WEIGHT;
+  return h('div', {
+    class: ['set-row', `set-row--${state}`, typed && 'set-row--typed', long && 'set-row--long'], 'data-set-id': set.id,
+  },
     h('span', { class: 'set-row__n num' }, String(number)),
     typed && h('button', {
       type: 'button',
@@ -328,7 +339,8 @@ function setRow(entry, set, number, { exercise, cols, scale, ctx }) {
       'data-focus-key': `box-${set.id}`,
       onClick: () => ctx.on.box(entry, set, holds ? (holding ? 'holding' : 'hold') : state),
     }, h('span', { class: ['check-box', `check-box--${state}`, holds && 'check-box--hold'] },
-      logged && icon('check', 'sm'),
+      state === 'done' && icon('check', 'sm'),
+      state === 'missed' && icon('x', 'sm'),
       skipped && icon('skip-forward', 'sm'),
       holds && icon(holding ? 'square' : 'play', 'xs'))),
     typed && stageList(entry, set, typed, { missed: state === 'missed', reps: values.reps, ctx }));
@@ -391,7 +403,6 @@ function cellValues(set, exercise, units, { effort = set.effort, scale = null } 
     effort: {
       text: formatEffort(effort) || NO_EFFORT,
       blank: !effort,
-      preset: Boolean(effort) && effort !== set.effort,
       otherScale: effort && effort.scale !== scale ? SCALE_WORDS[effort.scale] : null,
       spoken: effort ? `${SCALE_WORDS[effort.scale]} ${formatEffort(effort).replace('+', ' or more')}` : 'none',
     },
@@ -420,15 +431,14 @@ function rowDescription(number, state, set, exercise, units, v, typed) {
 
 // ── Collapsed exercise ──────────────────────────────────────────────
 
-// The weight, then a chip per set (done, missed with ↓, or skipped), then
-// expand.
+// The weight, then a chip per set (done, missed with ↓, or skipped).
 function collapsedRow(entry, exercise, ctx) {
   const { kind } = exercise;
   const first = entry.sets[0];
   const weight = first && kind !== 'cardio' ? displayWeight(first.weight, first.unit ?? ctx.units, ctx.units) : null;
   const showWeight = weight !== null && (kind === 'weighted' || weight > 0);
-  return h('div', { class: 'ex-collapsed__row' },
-    showWeight && h('span', { class: 'ex-collapsed__weight' },
+  return h('div', { class: 'ex-sets' },
+    showWeight && h('span', { class: 'ex-sets__weight' },
       h('span', { class: 'num' }, `${kind === 'weighted' ? '' : '+'}${formatWeight(weight, ctx.units)}`),
       h('span', { class: 'unit' }, ctx.units)),
     h('ul', { class: 'set-chips', 'aria-label': 'Sets' }, entry.sets.map((set, i) => {
@@ -444,9 +454,5 @@ function collapsedRow(entry, exercise, ctx) {
         class: ['set-chip', 'num', missed ? 'set-chip--missed' : 'set-chip--done'],
         'aria-label': `Set ${i + 1}, ${type}${v.spoken}, ${missed ? 'missed' : 'done'}`,
       }, set.type && h('span', { class: 'set-chip__type' }, SET_TYPE_LETTERS[set.type]), v.text, missed && icon('arrow-down', 'xs'));
-    })),
-    iconButton({
-      icon: 'chevron-down', label: `Show sets for ${exercise.name}`, variant: 'filled', size: 'sm',
-      onClick: () => ctx.on.expand(entry), focusKey: `expand-${entry.id}`,
-    }));
+    })));
 }

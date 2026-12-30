@@ -5,6 +5,7 @@ import { SCHEMA, defaultSettings } from '../js/model.js';
 import {
   APP, exportFileName, buildExport, parseImport, importError, importCounts, importLine, importedLine, importPlan,
 } from '../js/io.js';
+import { setWorkoutEmoji } from '../js/plan.js';
 
 // Local-time timestamps, so dates and months don't shift with the machine's timezone.
 const at = (y, m, d, h = 12, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
@@ -52,7 +53,7 @@ function state() {
   return {
     config: {
       schema: SCHEMA,
-      settings: { ...defaultSettings(), units: 'kg', effort: 'rpe', theme: 'dark', accent: 'aqua' },
+      settings: { ...defaultSettings(), units: 'kg', effort: 'rpe', theme: 'dark', accent: 'ocean' },
       routines: [routine()],
       customExercises: [custom()],
       logMonths: ['2026-10', '2026-11'],
@@ -170,10 +171,36 @@ test('importError: missing config, routines, custom exercises or sessions', () =
   assert.equal(errorFor((d) => { delete d.sessions; }), 'The file has no sessions list.');
 });
 
+// PLAN 17.7: the 8 accents became 6, and old backups still import.
+test('parseImport: an accent that is gone becomes the one that replaced it', () => {
+  for (const [old, now] of [['aqua', 'ocean'], ['white', 'black'], ['lime', 'blue'], ['sand', 'blue'], ['black', 'black']]) {
+    const data = file();
+    data.config.settings.accent = old;
+    const result = parseImport(JSON.stringify(data));
+    assert.equal(result.ok, true, `${old}: ${result.error}`);
+    assert.deepEqual(result.data, { ...data, config: { ...data.config, settings: { ...data.config.settings, accent: now } } });
+    assert.equal(importPlan(result.data).config.settings.accent, now);
+  }
+});
+
+test('parseImport: an unknown accent is still refused, and missing or bad settings read as before', () => {
+  const read = (change) => {
+    const data = file();
+    change(data);
+    return parseImport(JSON.stringify(data));
+  };
+  assert.deepEqual(read((d) => { d.config.settings.accent = 'green'; }),
+    { ok: false, error: 'Settings: accent is "green", not one of blue, violet, pink, ocean, orange, black.' });
+  assert.equal(read((d) => { delete d.config.settings; }).ok, true);
+  assert.equal(read((d) => { d.config.settings = 'aqua'; }).ok, false);
+  assert.equal(read((d) => { delete d.config; }).error, 'The file has no config.');
+  assert.equal(parseImport('null').ok, false);
+});
+
 test('importError: a setting with a value the app does not have', () => {
   assert.equal(errorFor((d) => { d.config.settings.units = 'st'; }), 'Settings: units is "st", not one of lb, kg.');
   assert.equal(errorFor((d) => { d.config.settings.accent = 'green'; }),
-    'Settings: accent is "green", not one of lime, orange, blue, white, pink, violet, aqua, sand.');
+    'Settings: accent is "green", not one of blue, violet, pink, ocean, orange, black.');
   assert.equal(errorFor((d) => { d.config.settings.effort = true; }), 'Settings: effort is "true", not one of off, rir, rpe.');
   assert.equal(errorFor((d) => { d.config.settings.equipment = 'barbell'; }), 'Settings: equipment is not a list of names.');
   assert.equal(errorFor((d) => { d.config.settings.keepHistory = 3; }),
@@ -267,6 +294,23 @@ test('a bad next workout choice fails the import and changes nothing', () => {
   const result = parseImport(JSON.stringify(data));
   assert.equal(result.ok, false);
   assert.equal(result.error, 'Routine 1: next workout choice has no time.');
+});
+
+test('importError: a workout\'s emoji can be missing, else exactly one emoji', () => {
+  const withEmoji = (emoji) => errorFor((d) => { d.config.routines[0].workouts[0].emoji = emoji; });
+  assert.equal(withEmoji(undefined), null, 'an old export');
+  for (const good of ['💪', '👍🏽', '🇺🇸', '👨‍👩‍👧‍👦', '❤️']) assert.equal(withEmoji(good), null, good);
+  for (const bad of ['', 'a', '5', '💪🔥', '💪 ', null, 5, ['💪']]) {
+    assert.equal(withEmoji(bad), `Routine 1, workout 1: emoji is "${bad}", not one emoji.`);
+  }
+});
+
+test('a chosen emoji survives export → import, and a missing one stays missing', () => {
+  const s = state();
+  s.config.routines = [setWorkoutEmoji([routine('r1')], 'r1', 'w1', '👩‍🚀')[0], routine('r2')];
+  const { config } = importPlan(parseImport(JSON.stringify(buildExport(s, EXPORTED_AT))).data);
+  assert.equal(config.routines[0].workouts[0].emoji, '👩‍🚀');
+  assert.equal('emoji' in config.routines[1].workouts[0], false);
 });
 
 test('importError: routines, workouts and slots say where the problem is', () => {

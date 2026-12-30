@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  SCHEMA, KINDS, RULES, ACCENTS, ID_LENGTH, EFFORT_VALUES, isEffortTarget,
+  SCHEMA, KINDS, RULES, ACCENTS, withCurrentAccent, ID_LENGTH, EFFORT_VALUES, isEffortTarget,
   shortId, makeIds, defaultSettings, emptyConfig,
   createRoutine, createSoloRoutine, createWorkout, createSlot, createSession, createEntry, createSet,
 } from '../js/model.js';
@@ -82,14 +82,29 @@ test('defaultSettings match the SPEC §3 defaults', () => {
     units: 'lb',
     effort: 'off',
     theme: 'system',
-    accent: 'lime',
+    accent: 'blue',
     equipment: [],
     keepHistory: null,
     defaultRest: 120,
     keepAwake: true,
   });
-  assert.equal(ACCENTS.length, 8);
-  assert.equal(ACCENTS[0], 'lime');
+  assert.deepEqual(ACCENTS, ['blue', 'violet', 'pink', 'ocean', 'orange', 'black']);
+});
+
+test('withCurrentAccent: each accent that is gone becomes the one that replaced it', () => {
+  for (const [old, now] of [['aqua', 'ocean'], ['white', 'black'], ['lime', 'blue'], ['sand', 'blue']]) {
+    const settings = { units: 'kg', accent: old };
+    assert.deepEqual(withCurrentAccent(settings), { units: 'kg', accent: now }, old);
+    assert.equal(settings.accent, old, 'the settings passed in are not changed');
+  }
+});
+
+test('withCurrentAccent: a current accent, an unknown one or no settings is left alone', () => {
+  for (const accent of [...ACCENTS, 'green', 'Aqua', 'constructor', '', null, 3, ['aqua'], undefined]) {
+    const settings = { accent };
+    assert.equal(withCurrentAccent(settings), settings, String(accent));
+  }
+  for (const settings of [undefined, null, {}, 'aqua']) assert.equal(withCurrentAccent(settings), settings);
 });
 
 test('defaultSettings returns a fresh object each time', () => {

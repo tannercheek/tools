@@ -2,14 +2,15 @@
 // header's ＋ (Empty workout, Start a workout or Log cardio), the banner for a session in
 // progress, the last workout's muscles, then per active routine a row of
 // its workouts, next one first, each with its own Start and a ⋯ for Skip /
-// Make next, Log as done and Edit workout.
+// Make next, Log as done and Edit workout, and an emoji to tap and change.
 // Which workout is next, the counts and the dates come from the pure
 // modules; this file draws and wires.
 
+import { workoutEmoji } from '../emoji.js';
 import { exerciseIndex } from '../library.js';
 import { makeIds } from '../model.js';
 import { lastWorkout } from '../muscles.js';
-import { setNextWorkout } from '../plan.js';
+import { findWorkout, setNextWorkout, setWorkoutEmoji } from '../plan.js';
 import { todayRows, startableWorkouts } from '../routine.js';
 import {
   startSession, startEmptySession, setCounts, elapsedSeconds, cardioTarget,
@@ -22,6 +23,7 @@ import {
 } from './components.js';
 import { loadBuiltIn, builtInNow } from './library-sheet.js';
 import { logCardioSheet } from './cardio-sheet.js';
+import { emojiSheet } from './emoji-sheet.js';
 import { lastWorkoutCard } from './muscles.js';
 import { countLabel } from './plan.js';
 import { unlockSound } from './sound.js';
@@ -58,6 +60,10 @@ export function todayView(store, { ids = makeIds() } = {}) {
   const exercises = builtIn && exerciseIndex(builtIn, config.customExercises);
   const cardioOf = (routine, workout) => exercises
     && cardioTarget({ routine, workout, exercises, sessions, settings: config.settings });
+
+  // A picture for each card: the chosen one, or one from what's in the
+  // workout.
+  const emojiOf = (workout) => workoutEmoji(workout, exercises);
 
   // Only one session at a time (SPEC §3 Session): starting another asks
   // before the one in progress is thrown away.
@@ -134,6 +140,22 @@ export function todayView(store, { ids = makeIds() } = {}) {
     // have moved out of view.
     store.saveConfig({ routines: changed });
     document.querySelector(`[data-focus-key="${CSS.escape(`start-${chosen}`)}"]`)?.focus({ preventScroll: true });
+  }
+
+  // A card's emoji (SPEC §3 Train, phase 17): the sheet, then one save. The
+  // row keeps its place, and focus goes back to the tile.
+  async function changeEmoji(routineId, workoutId) {
+    const workout = findWorkout(store.state.config.routines, routineId, workoutId);
+    if (!workout) return;
+    const choice = await emojiSheet({
+      name: workout.name, shown: emojiOf(workout), chosen: workout.emoji !== undefined,
+    });
+    if (!choice) return;
+    // Read the plan again: it may have changed while the sheet was open.
+    const { routines } = store.state.config;
+    const changed = setWorkoutEmoji(routines, routineId, workoutId, choice.emoji);
+    if (changed !== routines) store.saveConfig({ routines: changed });
+    document.querySelector(`[data-focus-key="${CSS.escape(`emoji-${workoutId}`)}"]`)?.focus({ preventScroll: true });
   }
 
   // Log cardio (SPEC §3 Train [11]): a finished session straight into its
@@ -238,9 +260,10 @@ export function todayView(store, { ids = makeIds() } = {}) {
     icon: 'plus', label: 'Start or log', variant: 'filled', onClick: openQuick, focusKey: 'quick-start',
   }));
 
-  // With a session running, Resume is the main action and every Start is
-  // Secondary; otherwise each row's first (next) card gets a Strong Start
-  // (DESIGN §8 Train).
+  // One black button per screen. With a session running it's Resume, and
+  // every Start is Secondary; otherwise it's Start on the next workout of
+  // the first routine that has any.
+  const leadRow = rows.find((row) => row.workouts.length > 0);
   const content = h('div', { class: 'today' },
     active && banner(active, now),
     exercises && lastCard(sessions, exercises, now, config.settings.units),
@@ -251,7 +274,7 @@ export function todayView(store, { ids = makeIds() } = {}) {
         action: { label: 'Open Plan', href: '#/plan', focusKey: 'open-plan' },
       })
       : rows.map((row) => routineRow(row, {
-        now, running: Boolean(active), onStart: start, onMenu: openMenu, cardioOf,
+        now, lead: !active && row === leadRow, onStart: start, onMenu: openMenu, onEmoji: changeEmoji, cardioOf, emojiOf,
       })));
   if (active) startElapsedTicker();
   return { header, content };
@@ -311,7 +334,8 @@ export function startElapsedTicker() {
 // The routine's name, then its workouts as cards in one line that scrolls
 // sideways (with a count and scroll buttons by the name on wider screens),
 // or the empty card when it has none.
-function routineRow({ routine, workouts }, { now, running, onStart, onMenu, cardioOf }) {
+//   lead: this row's next workout is the one to do now
+function routineRow({ routine, workouts }, { now, lead, onStart, onMenu, onEmoji, cardioOf, emojiOf }) {
   if (workouts.length === 0) {
     return h('section', { class: 'today-routine' },
       sectionLabel(routine.name),
@@ -326,10 +350,12 @@ function routineRow({ routine, workouts }, { now, running, onStart, onMenu, card
       now,
       next: i === 0,
       canSkip: workouts.length > 1,
-      variant: !running && i === 0 ? 'strong' : 'secondary',
+      lead: lead && i === 0,
       cardio: cardioOf(routine, w.workout),
+      emoji: emojiOf(w.workout),
       onStart,
       onMenu,
+      onEmoji,
     })),
     {
       label: routine.name,
@@ -338,7 +364,23 @@ function routineRow({ routine, workouts }, { now, running, onStart, onMenu, card
       focusKey: `rail-${routine.id}`,
     },
   );
+  keepPlace(row, routine.id, workouts.map((w) => w.workout.id).join());
   return h('section', { class: 'today-routine' }, sectionLabel(routine.name, nav), row);
+}
+
+// Where each row is scrolled to, so a re-render (an emoji saved, a sync
+// finishing) leaves it there. A new order starts at the beginning again, and
+// so does coming back to Train.
+//   order: the row's workout ids, as one string
+const places = new Map();
+if (typeof window !== 'undefined') window.addEventListener('hashchange', () => places.clear());
+
+function keepPlace(row, routineId, order) {
+  const place = places.get(routineId);
+  row.addEventListener('scroll', () => {
+    if (row.isConnected) places.set(routineId, { order, left: row.scrollLeft });
+  }, { passive: true });
+  if (place?.order === order && place.left > 0) requestAnimationFrame(() => { row.scrollLeft = place.left; });
 }
 
 // "6 exercises · last Sep 26", or "Run · 30:00 · 5 km · last Sep 26" for
@@ -353,22 +395,31 @@ function workoutSub(workout, last, cardio, now, { tag: tagName, className }) {
       [countLabel(workout.slots.length, 'exercise'), lastText].filter(Boolean).join(' · '));
 }
 
-// Name (+ "Next" on the first card) and ⋯, then the sub line, then Start.
-function workoutCard(routine, { workout, last }, { now, next, canSkip, variant, cardio, onStart, onMenu }) {
+// The emoji (tap to change it), the name (+ "Next" on the first card) and
+// ⋯, then the sub line, then Start.
+//   lead: the one workout to do now: "Next" in the accent and a black Start
+function workoutCard(routine, { workout, last }, { now, next, canSkip, lead, cardio, emoji, onStart, onMenu, onEmoji }) {
   const more = iconButton({
     icon: 'ellipsis', label: `More for ${workout.name}`, size: 'sm',
     onClick: () => onMenu(routine.id, workout, { next, canSkip }),
     focusKey: `more-${workout.id}`,
   });
   more.classList.add('today-card__more');
-  return card({},
+  return card({ className: 'workout-card' },
+    h('button', {
+      type: 'button',
+      class: 'emoji-tile',
+      'aria-label': `Change emoji for ${workout.name}`,
+      'data-focus-key': `emoji-${workout.id}`,
+      onClick: () => onEmoji(routine.id, workout.id),
+    }, emoji),
     h('div', { class: 'today-card__head' },
       h('h3', { class: 'today-card__name' }, workout.name),
-      next && tag({ text: 'Next', small: true }),
+      next && tag({ text: 'Next', tone: lead ? 'now' : 'neutral', small: true }),
       more),
     workoutSub(workout, last, cardio, now, { tag: 'p', className: 'today-card__sub' }),
     button({
-      label: 'Start', variant, block: true,
+      label: 'Start', variant: lead ? 'strong' : 'secondary', block: true,
       ariaLabel: `Start ${workout.name}`,
       onClick: () => onStart(routine.id, workout.id),
       focusKey: `start-${workout.id}`,

@@ -47,6 +47,7 @@ Navigation is a suggestion; DESIGN.md decides layout. Suggested: a bottom tab ba
 - **Last workout:** the muscles my last strength workout trained, so I can see what to train today (pushed yesterday, so pull today). It shows that session's name and day, how many of its exercises were push, pull or static, and its most-worked muscles on the figure (§8). Tapping it opens every muscle's sets for that session, as in the session summary. Cardio-only sessions are passed over, so a logged run doesn't hide yesterday's lifting. Nothing shows until a strength session is finished.
   - **More of that session (phase 15):** the sheet also shows the session's duration, sets done and exercise count; any new estimated-1RM bests it set (compared with the sessions before it, as the summary does); each exercise with the sets it did; and a link to the session in History, where it can be edited. Everything is worked out from the log; nothing new is stored.
 - For each active routine: its name, then its workouts in a row that scrolls sideways, starting with the **next workout** (the one after the last one I finished in that routine, wrapping round, unless I've chosen another since: see Skip below) and continuing in routine order. Each workout shows its exercise count, when I last did it, and **Start**, so any workout is one tap away.
+- **Workout emoji (phase 17):** each of those workouts shows an emoji. Until I choose one, Split works it out from the workout's exercises (lifting, legs, a run, a long run). Tapping it opens a small sheet with one field: the first emoji I type saves at once and closes the sheet. **Use default** goes back to the worked-out one. Any single emoji works; letters and digits are refused. Renaming the workout never changes a chosen emoji, and a duplicate keeps it.
 - **Skip** on the next workout (when the routine has two or more) makes the one after it next. **Make next** on any other workout makes that one next. The row then continues in routine order after it. The choice lasts until I next finish a session in that routine, and then the usual rotation carries on from that session. Skipping logs nothing and doesn't affect progression. (phase 11)
 - **Start empty workout** for ad-hoc days (a quick accessory session). Labelled **Empty workout** from phase 11. It and Log cardio sit behind a ＋ button at the top of Train, beside Settings, which opens a small menu of the two (phase 15: three, with Start a workout).
 - **Start a workout** (phase 15), in the ＋ menu, lists every workout I've made: solo workouts first, then each routine's workouts in Plan order, inactive routines included. Starting one is exactly its Start on Train: it counts for its routine's rotation and progression (and asks first if a session is in progress). It's how I start a solo workout, or a workout from a routine that isn't active. There's no "copy that doesn't count": that would need a third kind of history for targets.
@@ -140,7 +141,7 @@ Navigation is a suggestion; DESIGN.md decides layout. Suggested: a bottom tab ba
 | Units | lb / kg | lb |
 | Effort column | Off / RIR / RPE | Off |
 | Theme | System / Light / Dark | System |
-| Accent | 8 swatches (named in tokens.css) | first swatch |
+| Accent | 6 swatches: Blue, Violet, Pink, Ocean, Orange, Black | Blue |
 | Library equipment | multi-select (remembered from the Library sheet) | any |
 | Keep screen awake during workouts | on / off (phase 3) | on |
 | Default rest | Off, or 15–600 seconds in 15 s steps (phase 3; Off: phase 5) | 120 |
@@ -310,7 +311,9 @@ A routine picks one rule; a slot can override it. **Bodyweight** exercises use *
                                                 // at is later than the routine's last finished session and the workout still exists
   solo?: true,                                  // phase 15; the Solo workouts container. At most one. Stored with active: false,
                                                 // rule: 'repeat', perWeek: null and no nextOverride; its name is never shown
-  workouts: [ { id, name, slots: [Slot] } ] }
+  workouts: [ { id, name, slots: [Slot],
+                emoji?: '🏋️' } ] }              // phase 17; exactly one emoji. Missing = the default worked out in
+                                                // js/emoji.js, which is never stored
 
 // Slot
 { id, exerciseId, group: null|'g-<random>',   // same group on adjacent slots = superset
@@ -348,7 +351,7 @@ A routine picks one rule; a slot can override it. **Bodyweight** exercises use *
 
 - Startup loads `split`, `split-active` and every month in `logMonths`, then prunes (below). (At personal scale that's a few dozen small docs; revisit if it gets slow.)
 - Ids are random and stable; nothing is keyed by array index.
-- `schema: 1` on the config doc and in exports, for future migrations. The fields added in phases 5–15 are optional, so it stays 1.
+- `schema: 1` on the config doc and in exports, for future migrations. The fields added in phases 5–17 are optional, so it stays 1.
 - Last write wins between devices; no conflict handling.
 
 ### Keep history (pruning)
@@ -391,6 +394,7 @@ Each phase ends with a usable app.
 14. **Chart range.** 3M / 1Y / All on a lift's e1RM curve and a cardio activity's pace or speed curve. (Phase 13, the premium polish, changed only the look, so it isn't listed here.)
 15. **A week of use.** Fixes from logging real workouts: the date under Train's title, routine order, the Library above the keyboard, Save and log, order and supersets in a session, later sets, Add cardio, more of the last workout, Start a workout, solo workouts and Save as workout.
 16. **Drag to reorder.** Routines in Plan's list, then workouts, dragged by a grip.
+17. **Playful.** The look of `docs/Playful-design-system.md` on every screen, its six accents, and an emoji for each workout on Train, which I can change.
 
 Text tagged with a phase applies once its step is done. Until then, the app keeps its current behaviour.
 
@@ -492,3 +496,5 @@ Warm-up sets · rest-pause sets other than myo-reps · plate calculator · sessi
 | 2026-12-13 | A drop set's drops kept their weights when the main weight changed, so they could end up heavier than the main set. They now keep their gaps to it. |
 | 2026-12-14 | Workouts get the routines' grip, in the routine editor and in Solo workouts, so all of Plan's lists reorder the same way. Exercises keep Move up / Move down for now, because a superset has to move as one. |
 | 2026-12-14 | Routines are dragged into order by a grip on Plan's rows, as in Daily Flow. Move up / Move down took four taps a place, off the list, so I couldn't see where the routine was going. The ⋯ items stay for screen readers. No new fields: the order is still the `routines` array. |
+| 2026-12-29 | The 8 accents become the playful design system's 6. A saved or imported old name becomes its nearest: Aqua is Ocean, White is Black, Lime and Sand are Blue, so old backups still import. The design system marks five of them "Paid", but there are no locks here, because this is my personal app; those are for the full release version. No new fields. |
+| 2026-12-29 | A workout's emoji can be changed from Train. A web page can't open the phone's emoji keyboard, only the normal one, so it's picked in a sheet with one field that saves as soon as an emoji is typed, not from a grid that would limit the choice. Only a chosen emoji is stored (`emoji` on the workout); the default is worked out each time, so it keeps following the exercises. Optional, so `schema` stays 1. |

@@ -12,7 +12,9 @@
 import {
   SCHEMA, KINDS, RULES, UNITS, EFFORT_SETTINGS, THEMES, ACCENTS, KEEP_HISTORY, REST_LIMITS, PER_WEEK_LIMITS,
   SET_TYPES, SET_TYPE_ON, PART_LIMITS, isPerWeek, isEffortTarget, defaultSettings,
+  withCurrentAccent,
 } from './model.js';
+import { isEmoji } from './emoji.js';
 import { monthOf } from './session.js';
 
 export const APP = 'split';
@@ -46,13 +48,17 @@ export function buildExport(state, exportedAt) {
 // ── Import ──────────────────────────────────────────────────────────
 
 // Read an import file's text. Returns { ok: true, data } with the parsed
-// object, or { ok: false, error } with one sentence saying what's wrong.
+// object, or { ok: false, error } with one sentence saying what's wrong. An
+// accent that's gone is replaced before the check, so old backups import.
 export function parseImport(text) {
   let data;
   try {
     data = JSON.parse(text);
   } catch {
     return { ok: false, error: "This file isn't JSON." };
+  }
+  if (isObject(data) && isObject(data.config)) {
+    data = { ...data, config: { ...data.config, settings: withCurrentAccent(data.config.settings) } };
   }
   const error = importError(data);
   return error ? { ok: false, error } : { ok: true, data };
@@ -246,6 +252,7 @@ function checkWorkout(workout, where) {
   if (!isObject(workout)) fail(`${where} is not a workout.`);
   if (!isId(workout.id)) fail(`${where} has no id.`);
   if (typeof workout.name !== 'string') fail(`${where} has no name.`);
+  if (workout.emoji !== undefined && !isEmoji(workout.emoji)) fail(`${where}: emoji is "${workout.emoji}", not one emoji.`);
   if (!Array.isArray(workout.slots)) fail(`${where} has no exercises list.`);
   workout.slots.forEach((s, i) => checkSlot(s, `${where}, exercise ${i + 1}`));
 }

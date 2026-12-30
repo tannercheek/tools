@@ -8,6 +8,7 @@
 // blank name, a move past the end) it returns the same array, so callers
 // can skip the save.
 
+import { isEmoji } from './emoji.js';
 import {
   createSlot, createWorkout, createSoloRoutine, isPerWeek, isEffortTarget, RULES, UNITS, REST_LIMITS, SET_TYPES, SET_TYPE_ON,
 } from './model.js';
@@ -177,9 +178,22 @@ export function renameWorkout(routines, routineId, workoutId, name) {
   });
 }
 
+// Set a workout's emoji (SPEC §9 emoji, phase 17), or clear it with null so
+// the default shows again. Same array when nothing changes.
+export function setWorkoutEmoji(routines, routineId, workoutId, emoji) {
+  if (emoji !== null && !isEmoji(emoji)) throw new Error(`Not one emoji: "${emoji}"`);
+  return updateWorkouts(routines, routineId, (ws) => {
+    const i = ws.findIndex((w) => w.id === workoutId);
+    if (i === -1 || (ws[i].emoji ?? null) === emoji) return ws;
+    const { emoji: _, ...rest } = ws[i];
+    return ws.with(i, emoji === null ? rest : { ...rest, emoji });
+  });
+}
+
 // Copy a workout to just after itself, named "<name> copy". The copy and
 // each of its slots get new ids, and each superset gets a new group id, so
-// the copy shares nothing with the original but keeps its groupings.
+// the copy shares nothing with the original but keeps its groupings. A
+// chosen emoji is copied too.
 export function duplicateWorkout(routines, routineId, workoutId, ids) {
   return updateWorkouts(routines, routineId, (ws) => {
     const i = ws.findIndex((w) => w.id === workoutId);

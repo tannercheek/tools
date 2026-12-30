@@ -612,6 +612,7 @@ export function sessionView(store, { ids = makeIds(), rerender = () => {} } = {}
 // Minimize · name over elapsed time · Finish; then the progress segments.
 function sessionHeader(session, onFinish) {
   const { done, total } = setCounts(session);
+  const open = nextSet(session) !== null;   // false once the rest are skipped
   return h('header', { class: 'session-head' },
     h('div', { class: 'session-head__row' },
       iconButton({ icon: 'chevron-down', label: 'Minimize', variant: 'filled', href: '#/today', focusKey: 'minimize' }),
@@ -626,7 +627,7 @@ function sessionHeader(session, onFinish) {
         ? h('div', { class: 'progress progress--bar', 'aria-hidden': 'true' },
           h('span', { class: 'progress__fill', style: `width: ${(done / total) * 100}%` }))
         : h('div', { class: 'progress', 'aria-hidden': 'true' },
-          Array.from({ length: total }, (_, i) => h('span', { class: ['progress__seg', i < done && 'is-filled'] }))),
+          Array.from({ length: total }, (_, i) => h('span', { class: ['progress__seg', i < done && 'is-filled', i === done && open && 'is-current'] }))),
       h('p', { class: 'session-head__count' },
         h('span', { class: 'num' }, `${done}/${total}`),
         h('span', { class: 'session-head__sets' }, ' sets'))));
@@ -658,8 +659,7 @@ function dock(session, current, {
   } else if (!current) {
     body = [primary({ label: 'Finish', iconName: 'check', onClick: onFinish, focusKey: 'dock-finish' })];
   } else if (rest) {
-    // The rest floats over the content as a pill, not a dock [13] (13.4).
-    return h('div', { class: 'dock dock--rest' }, restDock(session, current, rest, { exerciseOf, units }));
+    body = restDock(session, current, rest, { exerciseOf, units });
   } else {
     const entry = session.entries.find((e) => e.id === current.entryId);
     const set = entry.sets.find((s) => s.id === current.setId);
@@ -703,13 +703,10 @@ function dock(session, current, {
             onClick: () => onLog(entry.id, set.id),
             focusKey: 'dock-log',
           }),
-        h('button', {
-          type: 'button',
-          class: 'icon-btn icon-btn--filled dock__more',
-          'aria-label': 'Set options',
-          'data-focus-key': 'dock-more',
-          onClick: () => onOptions(entry.id, set.id),
-        }, icon('ellipsis'))),
+        iconButton({
+          icon: 'ellipsis', label: 'Set options', variant: 'filled', size: 'lg',
+          onClick: () => onOptions(entry.id, set.id), focusKey: 'dock-more',
+        })),
     ];
   }
   return h('div', { class: 'dock' }, h('div', { class: 'dock__inner' }, body));
@@ -730,8 +727,8 @@ function dockContext(session, entry, set, exercise) {
 }
 
 // Hold state: the held set's label, a 3 · 2 · 1 count-in, then the count
-// up with "/ 0:45" and a bar that fills; at the target the number turns
-// --ok and a check shows, and counting carries on. Stop logs it.
+// up in the accent with "/ 0:45" and a bar that fills; at the target they
+// turn green and a check shows, and counting carries on. Stop logs it.
 function holdDock(session, hold, { exerciseOf }) {
   const entry = session.entries.find((e) => e.id === hold.entryId);
   const set = entry.sets.find((s) => s.id === hold.setId);
@@ -770,10 +767,10 @@ function drawHold(el, state) {
   if (fill) fill.style.width = `${counting ? 0 : Math.min(1, state.elapsed / target) * 100}%`;
 }
 
-// Rest state, a floating pill [13] (13.4): "Rest · Next · Overhead press
-// 95 × 5", then the countdown with −15 / +15 and Skip beside it, then a bar
-// that empties. At zero the number turns --ok and the label reads "Go"
-// until timers.GO_SECONDS pass.
+// Rest state: "Rest · Next · Overhead press 95 × 5", then the countdown in
+// the accent with −15 / +15 and Skip beside it, then a bar that empties. At
+// zero the number turns green and the label reads "Go" until
+// timers.GO_SECONDS pass.
 function restDock(session, current, rest, { exerciseOf, units }) {
   const go = rest.phase === 'go';
   const entry = session.entries.find((e) => e.id === current.entryId);
@@ -789,9 +786,9 @@ function restDock(session, current, rest, { exerciseOf, units }) {
     h('div', { class: 'rest__row' },
       h('p', { class: 'rest__count num', role: 'timer' }),
       h('div', { class: 'rest__controls' },
-        button({ label: `−${REST_STEP}`, variant: 'secondary', size: 'sm', ariaLabel: `${REST_STEP} seconds less`, onClick: rest.controls.minus, focusKey: 'rest-minus' }),
-        button({ label: `+${REST_STEP}`, variant: 'secondary', size: 'sm', ariaLabel: `${REST_STEP} seconds more`, onClick: rest.controls.plus, focusKey: 'rest-plus' }),
-        button({ label: 'Skip', variant: 'strong', size: 'sm', ariaLabel: 'Skip rest', onClick: rest.controls.skip, focusKey: 'rest-skip' }))),
+        button({ label: `−${REST_STEP}`, variant: 'secondary', size: 'lg', ariaLabel: `${REST_STEP} seconds less`, onClick: rest.controls.minus, focusKey: 'rest-minus' }),
+        button({ label: `+${REST_STEP}`, variant: 'secondary', size: 'lg', ariaLabel: `${REST_STEP} seconds more`, onClick: rest.controls.plus, focusKey: 'rest-plus' }),
+        button({ label: 'Skip', variant: 'strong', size: 'lg', ariaLabel: 'Skip rest', onClick: rest.controls.skip, focusKey: 'rest-skip' }))),
     h('div', { class: 'progress progress--bar rest__bar', 'aria-hidden': 'true' }, h('span', { class: 'progress__fill' })));
   drawRest(timer, rest);
   return timer;

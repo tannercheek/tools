@@ -8,6 +8,7 @@ import {
   localBackend, openBackend, loadStore, saveThemeCache, replacedSessions, agoLabel, movedSession,
 } from '../js/store.js';
 import { buildExport, importPlan, parseImport } from '../js/io.js';
+import { setWorkoutEmoji } from '../js/plan.js';
 
 // Local-time timestamps, so month buckets don't shift with the machine's timezone.
 const at = (y, m, d, h = 12, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
@@ -552,13 +553,29 @@ const themeCopy = (storage) => JSON.parse(storage.getItem('split-theme'));
 test('theme copy: written on load, from the saved settings or the defaults', async () => {
   const fresh = fakeStorage();
   await loadStore({ backend: localBackend(fakeStorage()), now: NOW, themeStorage: fresh });
-  assert.deepEqual(themeCopy(fresh), { theme: 'system', accent: 'lime' });
+  assert.deepEqual(themeCopy(fresh), { theme: 'system', accent: 'blue' });
 
   const storage = fakeStorage();
-  storage.setItem('toolState:split', JSON.stringify({ settings: { theme: 'dark', accent: 'aqua' } }));
+  storage.setItem('toolState:split', JSON.stringify({ settings: { theme: 'dark', accent: 'ocean' } }));
   const copy = fakeStorage();
   await loadStore({ backend: localBackend(storage), now: NOW, themeStorage: copy });
-  assert.deepEqual(themeCopy(copy), { theme: 'dark', accent: 'aqua' });
+  assert.deepEqual(themeCopy(copy), { theme: 'dark', accent: 'ocean' });
+});
+
+// PLAN 17.7: the 8 accents became 6.
+test('load: a saved accent that is gone becomes the one that replaced it, theme copy too', async () => {
+  for (const [old, now] of [['aqua', 'ocean'], ['white', 'black'], ['lime', 'blue'], ['sand', 'blue'], ['orange', 'orange']]) {
+    const storage = fakeStorage();
+    storage.setItem('toolState:split', JSON.stringify({ settings: { units: 'kg', theme: 'dark', accent: old } }));
+    const copy = fakeStorage();
+    const store = await loadStore({ backend: localBackend(storage), now: NOW, themeStorage: copy });
+    assert.equal(store.state.config.settings.accent, now, old);
+    assert.equal(store.state.config.settings.units, 'kg');
+    assert.deepEqual(themeCopy(copy), { theme: 'dark', accent: now });
+    // The next settings save keeps the new name.
+    store.saveConfig({ settings: { ...store.state.config.settings, units: 'lb' } });
+    assert.equal(JSON.parse(storage.getItem('toolState:split')).settings.accent, now);
+  }
 });
 
 test('theme copy: follows saveConfig settings, and only settings', async () => {
@@ -622,6 +639,18 @@ async function filledStore(backend, themeStorage = fakeStorage()) {
   await store.finish(session('c', at(2026, 11, 20)));
   return store;
 }
+
+test('a chosen emoji survives a reload, and so does going back to the default', async () => {
+  const p = fakePersist();
+  const store = await filledStore(p.backend);
+  const plain = [{ id: 'r1', name: 'Upper/Lower', active: true, rule: 'repeat', workouts: [{ id: 'w1', name: 'Upper A', slots: [] }] }];
+  const reloaded = async () => (await loadStore({ backend: p.backend, now: NOW })).state.config.routines;
+
+  store.saveConfig({ routines: setWorkoutEmoji(plain, 'r1', 'w1', '👩‍🚀') });
+  assert.equal((await reloaded())[0].workouts[0].emoji, '👩‍🚀');
+  store.saveConfig({ routines: setWorkoutEmoji(store.state.config.routines, 'r1', 'w1', null) });
+  assert.deepEqual(await reloaded(), plain);
+});
 
 test('replaceAll: export → change things → import puts everything back, through a reload', async () => {
   const p = fakePersist();
@@ -723,13 +752,13 @@ test('replaceAll: updates the theme copy and calls onChange once', async () => {
   const themeStorage = fakeStorage();
   const store = await filledStore(localBackend(fakeStorage()), themeStorage);
   const file = buildExport(store.state, EXPORTED_AT);
-  file.config.settings = { ...file.config.settings, theme: 'dark', accent: 'sand' };
+  file.config.settings = { ...file.config.settings, theme: 'dark', accent: 'orange' };
   let calls = 0;
   store.onChange(() => { calls += 1; });
 
   await store.replaceAll(importPlan(roundTrip(file)));
   assert.equal(calls, 1);
-  assert.deepEqual(JSON.parse(themeStorage.getItem('split-theme')), { theme: 'dark', accent: 'sand' });
+  assert.deepEqual(JSON.parse(themeStorage.getItem('split-theme')), { theme: 'dark', accent: 'orange' });
 });
 
 // ── Store: Keep history (prune) ─────────────────────────────────────

@@ -167,7 +167,7 @@ export function lastWorkoutCard(last, { name, day, sessions = [], units = 'lb', 
   if (!last) return null;
   const volume = muscleVolume(last.sets);
   const top = volume.trained.slice(0, LAST_MUSCLES);
-  const meta = [day, forceText(last.forces)].filter(Boolean).join(' · ');
+  const forces = forceText(last.forces);
   return h('section', { class: 'section' },
     sectionLabel(LAST_LABEL),
     h('button', {
@@ -181,7 +181,8 @@ export function lastWorkoutCard(last, { name, day, sessions = [], units = 'lb', 
       VIEWS.map(([view]) => figureView(view, levelsOf(volume)))),
     h('span', { class: 'last-workout__text' },
       h('span', { class: 'last-workout__name' }, name),
-      h('span', { class: 'last-workout__meta' }, meta),
+      h('span', { class: 'last-workout__meta' }, day,
+        forces && [' · ', h('span', { class: 'last-workout__forces' }, forces)]),
       top.length > 0 && h('span', { class: 'last-workout__muscles' },
         muscleList(top))),
     h('span', { class: 'row__chev' }, icon('chevron-right', 'md'))));

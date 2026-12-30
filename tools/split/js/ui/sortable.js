@@ -67,9 +67,12 @@ function drag({ e, grip, row, rows, listEl, onDrop }) {
   const tops = rows.map((r) => r.getBoundingClientRect().top + window.scrollY);
   const heights = rows.map((r) => r.getBoundingClientRect().height);
   const mids = tops.map((t, i) => t + heights[i] / 2);
-  const shift = heights[from];
+  const height = heights[from];
+  // The rows are keys, a gap apart: a neighbour moves by the dragged row's
+  // height and that gap, into exactly the place it leaves.
+  const shift = height + (tops[1] - tops[0] - heights[0]);
   const minDy = tops[0] - tops[from];
-  const maxDy = tops.at(-1) + heights.at(-1) - (tops[from] + shift);
+  const maxDy = tops.at(-1) + heights.at(-1) - (tops[from] + height);
   const startY = e.clientY + window.scrollY;
   let lastClientY = e.clientY;
   let to = from;
@@ -91,7 +94,7 @@ function drag({ e, grip, row, rows, listEl, onDrop }) {
     // A neighbour gives way once the dragged row's leading edge passes its
     // middle, so the ends are always reachable, whatever the rows' heights.
     const top = tops[from] + dy;
-    const bottom = top + shift;
+    const bottom = top + height;
     to = from;
     while (to < rows.length - 1 && bottom > mids[to + 1]) to += 1;
     while (to > 0 && top < mids[to - 1]) to -= 1;

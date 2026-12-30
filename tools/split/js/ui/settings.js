@@ -94,8 +94,10 @@ function defaultRestField(value, onChange) {
 
 // ── Accent (DESIGN §8) ──────────────────────────────────────────────
 
-// A 4 × 2 radio group of swatches, each named underneath. The selected one
-// has a ring and a check. Arrow keys move and select, as in a radio group.
+// One row of circles, a radio group, each named underneath. Each sets its
+// own data-accent, so tokens.css gives it that accent's colours. The
+// selected one has a ring and a check. Arrow keys move and select, as in a
+// radio group.
 function accentPicker({ value, onChange }) {
   const labelId = 'settings-accent-label';
   const selected = ACCENTS.includes(value) ? value : null;
@@ -108,7 +110,7 @@ function accentPicker({ value, onChange }) {
       'aria-checked': on ? 'true' : 'false',
       'aria-label': capitalise(name),
       tabindex: on || (!selected && i === 0) ? '0' : '-1',
-      'data-swatch': name,
+      'data-accent': name,
       'data-focus-key': `accent-${name}`,
       onClick: () => { if (name !== selected) onChange(name); },
       onKeydown: (e) => {
@@ -121,7 +123,7 @@ function accentPicker({ value, onChange }) {
         onChange(next);
       },
     },
-    h('span', { class: 'swatch__dot' }, on && icon('check', 'md')),
+    h('span', { class: 'swatch__dot' }, on && icon('check')),
     h('span', { class: 'swatch__name', 'aria-hidden': 'true' }, capitalise(name)));
   });
   return h('div', { class: 'field' },

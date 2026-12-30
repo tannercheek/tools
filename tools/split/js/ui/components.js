@@ -69,10 +69,10 @@ export function button({
   }, content);
 }
 
-// Round icon-only button. label is required: it becomes the aria-label.
-// variant: 'plain' (transparent) | 'filled' (--fill-secondary) | 'primary'
-// size:    omitted (44) | 'lg' (52) | 'sm' (a 32 circle drawn inside the
-//          44 hit area, like a chip)
+// Icon-only button. label is required: it becomes the aria-label.
+// variant: 'plain' (a bare glyph) | 'filled' (a white key) | 'primary'
+// size:    omitted (44) | 'lg' (56) | 'sm' (a face drawn inside the 44 hit
+//          area, like a chip)
 // disabled keeps it focusable with aria-disabled and ignores clicks; it can
 // be toggled later through the aria-disabled attribute.
 export function iconButton({
@@ -96,10 +96,12 @@ export function iconButton({
 
 // A labelled text field. numeric: tabular figures and a numeric keypad
 // (inputmode 'decimal', or pass inputmode 'numeric' for whole numbers).
-// Returns the wrapper; the <input> is wrapper.input.
+// error: what's wrong, shown under the field with an x and read with it.
+// Returns the wrapper; the <input> is wrapper.input, and wrapper.setError(
+// text | null) shows or clears the error.
 export function field({
   label, value = '', placeholder, numeric = false, inputmode, type = 'text',
-  name, onInput, onChange,
+  name, onInput, onChange, error = null,
 } = {}) {
   const id = nextId('field');
   const input = h('input', {
@@ -114,6 +116,19 @@ export function field({
   });
   const wrap = h('div', { class: 'field' }, h('label', { class: 'field__label', for: id }, label), input);
   wrap.input = input;
+  const errorId = `${id}-error`;
+  wrap.setError = (text) => {
+    wrap.querySelector('.field__error')?.remove();
+    if (!text) {
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-describedby');
+      return;
+    }
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', errorId);
+    wrap.append(h('p', { class: 'field__error', id: errorId }, icon('x', 'xs'), h('span', {}, text)));
+  };
+  wrap.setError(error);
   return wrap;
 }
 
@@ -238,7 +253,7 @@ export function stepper({
 }
 
 // A quick chip that's an option, not a delta ("Off", "Default (2:00)").
-// Selected, it shows a check. Returns the button; change aria-pressed to
+// Selected, it's a selected key with a check. Returns the button; change aria-pressed to
 // move the selection without a redraw.
 export function quickOption({ label, selected = false, ariaLabel, onClick, focusKey } = {}) {
   return h('button', {
@@ -306,7 +321,7 @@ export function effortPicker({
 
 // ── Segmented control (§7.4) ────────────────────────────────────────
 
-// A radio group of equal segments. Arrow keys move and select, as in a
+// A radio group of keys, the chosen one a selected key. Arrow keys move and select, as in a
 // native radio group; only the selected segment is in the tab order.
 //   label:   the group's name for screen readers (shown above when visible)
 //   options: [{ value, label, name? }]; name is the segment's accessible
@@ -427,7 +442,7 @@ export function switchRow({ label, checked = false, onChange, focusKey } = {}) {
 
 // ── Chips and tags (§7.7) ───────────────────────────────────────────
 
-// A filter chip: a 44px button around a 36px pill. multi adds the leading
+// A filter chip: a 44px key. multi adds the leading
 // check when selected. count (optional) follows the label, in tabular figures.
 export function chip({ label, count, selected = false, multi = false, onClick, ariaLabel, focusKey } = {}) {
   return h('button', {
@@ -449,7 +464,7 @@ export function chipRow(chips, { label, wrap = false } = {}) {
   return h('div', { class: ['chip-row', wrap && 'chip-row--wrap'], role: 'group', 'aria-label': label }, chips);
 }
 
-// A tag (not interactive). tone: 'neutral' | 'done' | 'skipped' | 'pr'.
+// A tag (not interactive). tone: 'neutral' | 'now' (up next) | 'pr'.
 // num: tabular figures.
 export function tag({ text, tone = 'neutral', icon: iconName, num = false, small = false } = {}) {
   return h('span', { class: ['tag', `tag--${tone}`, num && 'num', small && 'tag--sm'] },
@@ -467,12 +482,18 @@ export function tag({ text, tone = 'neutral', icon: iconName, num = false, small
 //   className: the wrapper's own classes (its type size and colour)
 //   extra:     text after the target ("last Sep 26"), or null
 export function cardioLine({ exercise, seconds, distance, distanceUnit }, { tag = 'p', className, extra = null } = {}) {
-  const part = (...children) => h('span', { class: 'cardio-line__part' }, ' · ', ...children);
+  // Each dot stays with the part before it, so a line that wraps never
+  // starts with one.
+  const parts = [
+    seconds !== null && [h('span', { class: 'num' }, formatTime(seconds))],
+    distance !== null && [h('span', { class: 'num' }, formatDistance(distance)), h('span', { class: 'unit' }, distanceUnit)],
+    extra && [extra],
+  ].filter(Boolean);
   return h(tag, { class: ['cardio-line', className] },
     h('span', { class: 'cardio-line__exercise' }, exercise.name),
-    seconds !== null && part(h('span', { class: 'num' }, formatTime(seconds))),
-    distance !== null && part(h('span', { class: 'num' }, formatDistance(distance)), h('span', { class: 'unit' }, distanceUnit)),
-    extra && part(extra));
+    parts.length > 0 && h('span', { class: 'cardio-line__part' }, ' · '),
+    parts.map((children, i) => h('span', { class: 'cardio-line__part' },
+      children, i < parts.length - 1 && ' · ')));
 }
 
 // ── Cards, lists and section labels (§7.8) ──────────────────────────
@@ -483,7 +504,8 @@ export function card({ current = false, empty = false, dense = false, tag: tagNa
   return h(tagName, { class: ['card', current && 'card--current', empty && 'card--empty', dense && 'card--dense', className] }, children);
 }
 
-// A grouped list: one card, rows split by hairlines.
+// A list. Rows that link or act are keys, a gap apart; rows that only show
+// something share one flat gray panel (style.css).
 export function list(rows, { label } = {}) {
   return h('ul', { class: 'list', 'aria-label': label }, rows.map((row) => h('li', {}, row)));
 }
@@ -645,7 +667,7 @@ export function openSheet({ closeButton = true, initialFocus, onClose, className
       back && iconButton({ icon: 'chevron-left', label: 'Back', variant: 'filled', onClick: back }),
       h('h2', { class: 'sheet__title', id: titleId }, title),
       h('div', { class: 'sheet__actions' }, actions,
-        closeButton && iconButton({ icon: 'x', label: 'Close', focusKey: 'sheet-close', onClick: () => close() })),
+        closeButton && iconButton({ icon: 'x', label: 'Close', variant: 'filled', focusKey: 'sheet-close', onClick: () => close() })),
     ].filter(Boolean));
     body.replaceChildren(...[content].flat(Infinity).filter(Boolean));
     body.scrollTop = 0;
@@ -709,8 +731,8 @@ export function openSheet({ closeButton = true, initialFocus, onClose, className
   return { dialog, close, show };
 }
 
-// An action sheet (the ⋯ menus): a grouped list of actions, each an icon
-// and a label. Destructive ones go last and read in --danger.
+// An action sheet (the ⋯ menus): a key per action, each an icon and a
+// label. Destructive ones go last and read in --danger.
 //   actions: [{ id, label, icon, danger?, disabled? }]
 // Resolves the chosen action's id, or null when cancelled.
 export function actionSheet({ title, actions = [] } = {}) {

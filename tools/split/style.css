@@ -2,7 +2,7 @@
    Order: base · shell (screen, header, tab bar) · components (buttons,
    inputs, stepper, segmented, switch, chips, tags, cards and lists, empty
    state, sheets) · sync indicator · Library sheet · Plan · Train ·
-   Session · History · Settings · Stats. */
+   Session · History · Settings · Stats · zoomed in. */
 
 /* --------------------------------------------------------------------------
    Base
@@ -25,7 +25,9 @@ body {
   color: var(--text);
   font-family: var(--font-ui);
   font-size: var(--fs-body);
+  font-weight: var(--weight-regular);
   line-height: var(--lh-body);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -113,10 +115,11 @@ a {
   display: contents;
 }
 
-/* Section label: sentence case, quiet grey (DESIGN §4.2) [13]. */
+/* Section label: sentence case, quiet gray (DESIGN §4.2). */
 .label {
-  font-size: var(--fs-body-sm);
+  font-size: var(--fs-caption);
   font-weight: var(--weight-medium);
+  line-height: var(--lh-label);
   letter-spacing: var(--tracking-label);
   color: var(--text-3);
 }
@@ -133,22 +136,22 @@ a {
   padding: calc(var(--safe-top) + var(--page-top)) var(--page-x) var(--section-gap);
 }
 
-/* Content clears the floating tab bar plus --section-gap of room, so the
-   last card never sits tight against the bar. Focus and scrollIntoView stop
+/* Content clears the tab bar plus --section-gap of room, so the last card
+   never sits tight against the bar. Focus and scrollIntoView stop
    at the same line (the document is the scroller, hence html). */
 .screen--tabs {
-  padding-bottom: calc(var(--tabbar-h) + var(--tabbar-inset) * 2 + var(--safe-bottom) + var(--section-gap));
+  padding-bottom: calc(var(--tabbar-h) + var(--tabbar-pad-bottom) + var(--section-gap));
 }
 
 html:has(.screen--tabs) {
-  scroll-padding-bottom: calc(var(--tabbar-h) + var(--tabbar-inset) * 2 + var(--safe-bottom) + var(--section-gap));
+  scroll-padding-bottom: calc(var(--tabbar-h) + var(--tabbar-pad-bottom) + var(--section-gap));
 }
 
 .screen-head {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--head-gap);
 }
 
 .screen-head__bar,
@@ -167,11 +170,15 @@ html:has(.screen--tabs) {
 }
 
 .screen-head__titles {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
 .screen-head__kicker {
-  font-size: var(--fs-body-sm);
+  font-size: var(--fs-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--lh-label);
   color: var(--text-3);
 }
 
@@ -185,33 +192,42 @@ html:has(.screen--tabs) {
 
 .screen-head__title {
   font-size: var(--fs-screen);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-screen);
-  line-height: var(--lh-tight);
+  line-height: var(--lh-screen);
   overflow-wrap: anywhere;
 }
 
-/* Train's date under the title (DESIGN §8 Train [15]). */
+/* A pushed screen (back button above): the smaller title. */
+.screen-head:has(> .screen-head__bar) .screen-head__title {
+  font-size: var(--fs-screen-pushed);
+  line-height: var(--lh-screen-pushed);
+}
+
+/* Train's date (DESIGN §8 Train [15]): under the title, so "Train" sits on
+   the same line as History, Stats and Plan. */
 .screen-head__sub {
   margin-top: var(--space-1);
-  font-size: var(--fs-body-sm);
-  font-weight: var(--weight-regular);
+  font-size: var(--fs-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--lh-label);
   color: var(--text-3);
 }
 
-/* The title row above a sub line: the actions centre on the title. They
-   take no height of their own (the buttons overflow it evenly), so the row
-   is exactly the title's line and "Train" sits where History, Stats and
-   Plan put their titles. */
+/* The title row above a sub line: the keys are centred on the title and
+   reach past it evenly, so they add no height of their own. */
+.screen-head__row--title {
+  align-items: center;
+}
+
 .screen-head__row--title > .screen-head__actions {
-  align-self: center;
-  height: 0;
+  margin-block: calc((var(--lh-screen) - var(--icon-btn)) / 2);
 }
 
 .section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--label-gap);
 }
 
 .section + .section {
@@ -227,85 +243,136 @@ html:has(.screen--tabs) {
 .tabbar {
   position: fixed;
   z-index: var(--z-tabbar);
-  bottom: calc(var(--tabbar-inset) + var(--safe-bottom));
-  left: max(var(--tabbar-inset), calc((100% - var(--app-max-w)) / 2 + var(--tabbar-inset)));
-  right: max(var(--tabbar-inset), calc((100% - var(--app-max-w)) / 2 + var(--tabbar-inset)));
+  bottom: 0;
+  left: max(0px, calc((100% - var(--app-max-w)) / 2));
+  right: max(0px, calc((100% - var(--app-max-w)) / 2));
   display: flex;
   align-items: stretch;
-  gap: var(--space-1);
-  height: var(--tabbar-h);
-  padding: var(--space-2);
+  padding: var(--tabbar-pad-top) var(--space-2) var(--tabbar-pad-bottom);
   background: var(--tabbar-bg);
-  border-radius: var(--radius-bar);
-  box-shadow: var(--shadow-float);
+  border-top: var(--line-w) solid var(--line);
 }
 
-/* Frosted where blur works (DESIGN §7.9); otherwise the bar stays solid.
-   The blur is a literal, not a token, because some Safari versions ignore
-   -webkit-backdrop-filter when its value comes from var(). */
-@supports (backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px)) {
-  .tabbar {
-    background: var(--tabbar-glass);
-    -webkit-backdrop-filter: blur(20px);
-    backdrop-filter: blur(20px);
-  }
-}
-
-/* Back to solid. Keep this after the @supports block, which it overrides. */
-@media (prefers-reduced-transparency: reduce) {
-  .tabbar {
-    background: var(--tabbar-bg);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
+/* The active tab is the accent, with a heavier label and stroke. */
 .tab {
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
+  gap: var(--tab-gap);
   min-width: var(--tab-min-w);
-  min-height: var(--tap-min);
-  border-radius: calc(var(--radius-bar) - var(--space-2));
+  min-height: var(--tab-h);
   color: var(--tab-inactive);
-  font-size: var(--fs-micro);
+  font-size: var(--fs-label);
   font-weight: var(--weight-medium);
-  line-height: var(--lh-snug);
-  transition: background-color var(--dur-fast) var(--ease-out);
+  line-height: var(--lh-label);
 }
 
-/* Active [13]: a capsule behind icon and label, the label in --tab-active
-   and the icon in the accent. The capsule is the non-colour cue. */
+.tab .icon {
+  width: var(--icon-tab);
+  height: var(--icon-tab);
+}
+
 .tab[aria-current="page"] {
-  background: var(--tab-capsule);
   color: var(--tab-active);
+  font-weight: var(--weight-semibold);
 }
 
 .tab[aria-current="page"] .icon {
-  color: var(--tab-active-icon);
+  stroke-width: var(--icon-stroke-strong);
+}
+
+/* --------------------------------------------------------------------------
+   Keys: the design system's surfaces with a thick bottom edge. Only things
+   you press get one.
+     Key           white, --line-w outline, --key-edge-w bottom edge
+     Selected key  the accent's soft fill, its outline and its dark edge
+     Filled key    solid, the edge drawn inside, the same height of padding
+   Pressed, the edge goes and the key moves down by its height; a margin
+   takes up the difference, so nothing around it moves. Never blurred.
+   -------------------------------------------------------------------------- */
+.btn--secondary,
+.btn--outline,
+.btn--danger,
+.icon-btn--filled:not(.icon-btn--sm),
+.icon-btn--primary,
+.icon-btn--filled .icon-btn__face,
+.stepper__btn,
+.quick-chip,
+.seg,
+.chip__face,
+.pick__value,
+a.row,
+button.row,
+.pick-row,
+.plan-row,
+.how-to__toggle,
+button.card,
+a.card {
+  border: var(--line-w) solid var(--key-border);
+  border-bottom: var(--key-edge-w) solid var(--key-border-edge);
+  background: var(--key-face);
+}
+
+/* The chosen option. The outline, the edge and the fill all change, so it
+   doesn't rest on colour alone. */
+.quick-chip[aria-pressed="true"],
+.seg[aria-checked="true"],
+.chip[aria-pressed="true"] .chip__face,
+.pick__value[aria-pressed="true"],
+.row[aria-checked="true"],
+.pick-row:has(.pick-row__toggle[aria-pressed="true"]),
+.sortable__row--lifted {
+  --key-border: var(--key-selected-border);
+  --key-border-edge: var(--key-selected-edge);
+  --key-face: var(--key-selected-face);
+  color: var(--key-selected-fg);
+}
+
+button.card:active,
+a.card:active {
+  margin-top: calc(var(--key-edge-w) - var(--line-w));
+  border-bottom: var(--line-w) solid var(--key-border);
+}
+
+/* Pressed, for the small keys and the rows. --key-h is the key's height
+   (a minimum, where it can grow). */
+.stepper__btn:active,
+.quick-chip:active,
+.seg:active,
+.chip:active .chip__face,
+.pick__value:active,
+a.row:active,
+button.row:not([aria-disabled="true"]):active,
+.how-to__toggle:active,
+.pick-row:has(.pick-row__toggle:active),
+.plan-row:has(.plan-row__link:active) {
+  --key-drop: calc(var(--key-edge-w) - var(--line-w));
+  min-height: calc(var(--key-h) - var(--key-drop));
+  margin-bottom: var(--key-drop);
+  border-bottom: var(--line-w) solid var(--key-border);
+  transform: translateY(var(--key-drop));
 }
 
 /* --------------------------------------------------------------------------
    Buttons (DESIGN §7.1)
    -------------------------------------------------------------------------- */
 .btn {
+  --btn-min-h: var(--btn-h);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: var(--control-h);
+  min-height: var(--btn-min-h);
   min-width: 0;
   padding: 0 var(--btn-pad-x);
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-body);
-  font-weight: var(--weight-medium);
+  border-radius: var(--radius-key-lg);
+  font-size: var(--fs-button-lg);
+  font-weight: var(--weight-semibold);
   line-height: var(--lh-snug);
   white-space: nowrap;
   user-select: none;
-  transition: transform var(--dur-instant) var(--ease-out);
 }
 
 .btn__label {
@@ -313,38 +380,15 @@ html:has(.screen--tabs) {
   text-overflow: ellipsis;
 }
 
-.btn:active,
-.icon-btn:active,
-.stepper__btn:active,
-.quick-chip:active {
-  transform: scale(var(--press-scale));
-}
-
-.btn[aria-disabled="true"] {
-  opacity: var(--disabled-opacity);
-  cursor: default;
-}
-
-.btn[aria-disabled="true"]:active {
-  transform: none;
-}
-
-.icon-btn[aria-disabled="true"] {
-  opacity: var(--disabled-opacity);
-  cursor: default;
-}
-
-.icon-btn[aria-disabled="true"]:active {
-  transform: none;
-}
-
 .btn--sm {
-  min-height: var(--control-h-sm);
+  --btn-min-h: var(--control-h-sm);
   padding: 0 var(--btn-pad-x-sm);
+  border-radius: var(--radius-key);
+  font-size: var(--fs-button-sm);
 }
 
 .btn--lg {
-  min-height: var(--control-h-lg);
+  --btn-min-h: var(--control-h-lg);
 }
 
 .btn--block {
@@ -352,40 +396,84 @@ html:has(.screen--tabs) {
   width: 100%;
 }
 
-.btn--primary {
-  background: var(--button-primary-bg);
-  color: var(--button-primary-fg);
-  font-weight: var(--weight-semibold);
-}
-
+/* The black button: one per screen. */
+.btn--primary,
 .btn--strong {
-  background: var(--button-strong-bg);
-  color: var(--button-strong-fg);
-  font-weight: var(--weight-semibold);
+  padding-bottom: var(--key-edge-w);
+  background: var(--button-primary-bg);
+  box-shadow: inset 0 calc(var(--key-edge-w) * -1) 0 var(--button-primary-edge);
+  color: var(--button-primary-fg);
 }
 
 .btn--secondary {
-  background: var(--button-secondary-bg);
   color: var(--button-secondary-fg);
 }
 
 .btn--outline {
-  border: var(--hairline) solid var(--button-outline-border);
   color: var(--text);
 }
 
-.btn--quiet {
-  min-height: var(--control-h-sm);
-  padding: 0 var(--btn-pad-x-sm);
-  background: var(--button-quiet-bg);
-  color: var(--button-quiet-fg);
-}
-
 .btn--danger {
-  background: var(--button-danger-bg);
   color: var(--button-danger-fg);
 }
 
+.btn--secondary:active,
+.btn--outline:active,
+.btn--danger:active {
+  --key-drop: calc(var(--key-edge-w) - var(--line-w));
+  min-height: calc(var(--btn-min-h) - var(--key-drop));
+  margin-bottom: var(--key-drop);
+  border-bottom: var(--line-w) solid var(--key-border);
+  transform: translateY(var(--key-drop));
+}
+
+.btn--primary:active,
+.btn--strong:active {
+  min-height: calc(var(--btn-min-h) - var(--key-edge-w));
+  margin-bottom: var(--key-edge-w);
+  padding-bottom: 0;
+  box-shadow: none;
+  transform: translateY(var(--key-edge-w));
+}
+
+.btn--quiet:active,
+.icon-btn:not(.icon-btn--filled):active {
+  opacity: var(--pressed-opacity);
+}
+
+/* The text button (Add set): no surface, a leading plus, left-aligned. */
+.btn--quiet {
+  --btn-min-h: var(--control-h-sm);
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: 0;
+  border-radius: 0;
+  background: var(--button-quiet-bg);
+  color: var(--button-quiet-fg);
+  font-size: var(--fs-button-sm);
+}
+
+.btn--quiet .icon {
+  width: var(--icon);
+  height: var(--icon);
+  stroke-width: var(--icon-stroke-strong);
+}
+
+/* Disabled: faded, no edge, and it doesn't move. */
+.btn[aria-disabled="true"],
+.btn[aria-disabled="true"]:active {
+  min-height: var(--btn-min-h);
+  margin-bottom: 0;
+  border-bottom-width: var(--line-w);
+  border-bottom-color: var(--key-border);
+  padding-bottom: 0;
+  box-shadow: none;
+  opacity: var(--disabled-opacity);
+  transform: none;
+  cursor: default;
+}
+
+/* Icon keys: 44px squares. Plain and small ones are bare glyphs. */
 .icon-btn {
   display: inline-flex;
   flex: none;
@@ -393,74 +481,76 @@ html:has(.screen--tabs) {
   justify-content: center;
   width: var(--icon-btn);
   height: var(--icon-btn);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-key);
   color: var(--text-2);
-  transition: transform var(--dur-instant) var(--ease-out);
 }
 
-.icon-btn--filled {
-  background: var(--glass-fill);
+.icon-btn .icon {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
 }
 
+.icon-btn .icon--chevron-left,
+.icon-btn .icon--chevron-right,
+.icon-btn .icon--chevron-down {
+  stroke-width: var(--icon-stroke-strong);
+}
+
+.icon--ellipsis {
+  stroke-width: var(--icon-stroke-dots);
+}
+
+.icon-btn .icon--plus {
+  stroke-width: var(--icon-stroke-plus);
+}
+
+.icon-btn--filled,
 .icon-btn--primary {
-  background: var(--button-primary-bg);
-  color: var(--button-primary-fg);
+  color: var(--text);
+}
+
+.screen-head .icon-btn--lg {
+  --key-h: var(--icon-btn);
+  width: var(--icon-btn);
+  height: var(--icon-btn);
 }
 
 .icon-btn--lg {
+  --key-h: var(--icon-btn-lg);
   width: var(--icon-btn-lg);
   height: var(--icon-btn-lg);
+  border-radius: var(--radius-key-lg);
 }
 
-/* Small: a --icon-btn-sm circle inside the 44px hit area. The fill and the
-   focus ring go on the circle, not the hit area. */
-.icon-btn--sm.icon-btn--filled {
-  background: none;
-}
-
+/* Small and filled: the key is a face inside the hit area, so the focus ring
+   goes on the face. */
 .icon-btn__face {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: var(--icon-btn-sm);
   height: var(--icon-btn-sm);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-key);
 }
 
-.icon-btn--filled .icon-btn__face {
-  background: var(--glass-fill);
+.icon-btn--filled:not(.icon-btn--sm):not([aria-disabled="true"]):active,
+.icon-btn--filled:not([aria-disabled="true"]):active .icon-btn__face {
+  --key-drop: calc(var(--key-edge-w) - var(--line-w));
+  height: calc(var(--key-h, var(--icon-btn)) - var(--key-drop));
+  margin-bottom: var(--key-drop);
+  border-bottom: var(--line-w) solid var(--key-border);
+  transform: translateY(var(--key-drop));
 }
 
-/* Glass edge (DESIGN rule 7 [13]): round filled icon buttons and stepper
-   buttons get a hairline lit from above, --edge-hi fading to --edge-lo. It's
-   a masked ::before (the ring is everything but the content box), so the
-   see-through --glass-fill inside stays clear of the gradient. The mask is
-   written as longhands: WebKit drops a -webkit-mask shorthand whose
-   gradient uses var(). */
-.icon-btn--filled:not(.icon-btn--sm),
-.icon-btn--filled .icon-btn__face,
-.stepper__btn {
-  position: relative;
+.icon-btn[aria-disabled="true"] {
+  opacity: var(--disabled-opacity);
+  cursor: default;
 }
 
-.icon-btn--filled:not(.icon-btn--sm)::before,
-.icon-btn--filled .icon-btn__face::before,
-.stepper__btn::before,
-.tabbar::before,
-.sheet::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  padding: var(--edge-w);
-  border-radius: inherit;
-  background: linear-gradient(var(--edge-hi), var(--edge-lo));
-  -webkit-mask-image:
-    linear-gradient(var(--mask-solid) 0 0),
-    linear-gradient(var(--mask-solid) 0 0);
-  -webkit-mask-clip: content-box, border-box;
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
+/* Disabled: no edge. */
+.icon-btn--filled[aria-disabled="true"]:not(.icon-btn--sm),
+.icon-btn--filled[aria-disabled="true"] .icon-btn__face {
+  border-bottom: var(--line-w) solid var(--key-border);
 }
 
 .icon-btn--sm:focus-visible {
@@ -491,20 +581,13 @@ html:has(.screen--tabs) {
 .input {
   width: 100%;
   height: var(--control-h);
-  padding: 0 var(--space-4);
-  border: var(--hairline) solid var(--input-border);
+  padding: 0 var(--row-pad-y);
+  border: var(--line-w) solid var(--input-border);
   border-radius: var(--radius-input);
   background: var(--input-bg);
   color: var(--input-fg);
   font-size: var(--fs-body);
-}
-
-/* Inside a sheet or card (both --surface) a field steps down to --raised.
-   On the page it stays --surface, like a card: --raised would vanish into
-   the light theme's --bg. */
-.sheet .input,
-.card .input {
-  background: var(--input-bg-inset);
+  transition: border-color var(--dur-fast) var(--ease-out);
 }
 
 .input::placeholder {
@@ -512,14 +595,30 @@ html:has(.screen--tabs) {
   opacity: 1;
 }
 
-/* Focus thickens the border instead of adding an outline; the padding
-   shrinks by the same amount so the text doesn't move. */
+/* Focus darkens the outline instead of adding a ring. */
 .input:focus,
 .input:focus-visible {
   outline: none;
-  border-width: var(--input-focus-w);
   border-color: var(--input-border-focus);
-  padding-inline: calc(var(--space-4) - var(--input-focus-w) + var(--hairline));
+}
+
+/* An error: a red outline, and under the field an x with what's wrong. */
+.input[aria-invalid="true"] {
+  border-color: var(--input-border-error);
+}
+
+.field__error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--lh-label);
+  color: var(--input-error-fg);
+}
+
+.field__error .icon {
+  stroke-width: var(--icon-stroke-done);
 }
 
 .input--num {
@@ -535,23 +634,24 @@ html:has(.screen--tabs) {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2);
-  background: var(--stepper-bg);
-  border: var(--hairline) solid var(--stepper-border);
-  border-radius: var(--radius-card);
 }
 
 .stepper__btn {
+  --key-h: var(--icon-btn-lg);
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   width: var(--icon-btn-lg);
-  height: var(--icon-btn-lg);
-  border-radius: var(--radius-pill);
-  background: var(--stepper-button-bg);
+  min-height: var(--key-h);
+  border-radius: var(--radius-key-lg);
   color: var(--text);
-  transition: transform var(--dur-instant) var(--ease-out);
+}
+
+.stepper__btn .icon {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  stroke-width: var(--icon-stroke-plus);
 }
 
 .stepper__value {
@@ -569,12 +669,13 @@ html:has(.screen--tabs) {
 .stepper__num {
   font-size: var(--fs-num-lg);
   font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-num-lg);
-  line-height: var(--lh-none);
+  letter-spacing: var(--tracking-hero-s);
+  line-height: var(--lh-hero-s);
 }
 
 .stepper__unit {
   font-size: var(--fs-unit);
+  font-weight: var(--weight-medium);
 }
 
 .stepper__input {
@@ -583,7 +684,8 @@ html:has(.screen--tabs) {
   height: var(--icon-btn-lg);
   text-align: center;
   font-size: var(--fs-num-lg);
-  letter-spacing: var(--tracking-num-lg);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-hero-s);
 }
 
 .quick-chips {
@@ -594,37 +696,27 @@ html:has(.screen--tabs) {
 }
 
 .quick-chip {
-  min-height: var(--control-h-sm);
-  border-radius: var(--radius-pill);
-  background: var(--quick-chip-bg);
-  color: var(--quick-chip-fg);
-  font-size: var(--fs-body-sm);
+  --key-h: var(--control-h-sm);
+  min-height: var(--key-h);
+  border-radius: var(--radius-key);
+  color: var(--text);
+  font-size: var(--fs-button-sm);
+  font-weight: var(--weight-semibold);
   text-align: center;
-  transition: transform var(--dur-instant) var(--ease-out);
 }
 
 /* A quick chip that's an option, not a delta: "Default (2:00)" and "Off"
-   under the Rest steppers. On, it's selected like a chip (--strong), with a check and
-   a heavier weight as the non-colour cues. */
+   under the Rest steppers. On, it's a selected key with a check. */
 .quick-chip[aria-pressed] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  transition:
-    transform var(--dur-instant) var(--ease-out),
-    background var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
 }
 
 .quick-chip[aria-pressed] .icon {
   display: none;
-}
-
-.quick-chip[aria-pressed="true"] {
-  background: var(--chip-selected-bg);
-  color: var(--chip-selected-fg);
-  font-weight: var(--weight-semibold);
+  stroke-width: var(--icon-stroke-done);
 }
 
 .quick-chip[aria-pressed="true"] .icon {
@@ -632,59 +724,39 @@ html:has(.screen--tabs) {
 }
 
 /* --------------------------------------------------------------------------
-   Segmented control (DESIGN §7.4)
+   Segmented control (DESIGN §7.4): a row of keys, the chosen one selected.
    -------------------------------------------------------------------------- */
 .segmented {
   display: flex;
-  padding: var(--space-1);
-  background: var(--seg-track);
-  border: var(--hairline) solid var(--seg-border);
-  border-radius: var(--radius-pill);
+  gap: var(--key-gap);
 }
 
 /* Equal where the labels fit; a longer label ("Bodyweight") takes a little
    more room rather than truncating at 360. */
 .seg {
+  --key-h: var(--control-h-sm);
   flex: 1 1 auto;
   min-width: 0;
-  min-height: var(--control-h-sm);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  color: var(--seg-text);
+  min-height: var(--key-h);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-key);
+  color: var(--text);
   font-size: var(--fs-body-sm);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   text-align: center;
   white-space: nowrap;
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
 }
 
-.seg[aria-checked="true"] {
-  background: var(--seg-thumb);
-  color: var(--seg-text-active);
-  font-weight: var(--weight-semibold);
-}
-
-/* Compact (DESIGN §7.4 [11]): for a label row on calm screens. The track is
-   --tap-min-calm tall with no padding. Each segment covers the track's full
-   height, its hairline included, so its whole height is the hit area; a
-   transparent --space-1 border insets the thumb, which looks like the
-   full-size control's. Segments size to their labels. */
+/* Compact (DESIGN §7.4 [11]): for a label row on calm screens. Segments
+   size to their labels. */
 .segmented--sm {
   flex: none;
-  height: var(--tap-min-calm);
-  padding: 0;
 }
 
 .segmented--sm .seg {
   flex: none;
-  min-height: var(--tap-min-calm);
-  margin-block: calc(-1 * var(--hairline));
-  padding: 0 var(--space-3);
-  border: var(--space-1) solid transparent;
-  background-clip: padding-box;
-  font-size: var(--fs-label);
+  min-width: var(--tap-min-calm);
+  padding: 0 var(--space-2);
 }
 
 /* A section label with a control at its right: centred on the control.
@@ -712,7 +784,6 @@ html:has(.screen--tabs) {
 
   .section-label > .segmented--sm .seg {
     flex: 1 1 0;
-    min-width: var(--tap-min-calm);
     padding: 0 var(--space-1);
   }
 }
@@ -733,6 +804,7 @@ html:has(.screen--tabs) {
 .switch__track {
   position: relative;
   display: block;
+  flex: none;
   width: var(--switch-w);
   height: var(--switch-h);
   border-radius: var(--radius-pill);
@@ -772,27 +844,24 @@ html:has(.screen--tabs) {
   outline-offset: var(--focus-offset);
 }
 
-/* A switch tile (§7.6): the whole row is the button, so it takes the ring. */
+/* A switch row (§7.6): the whole row is the button, so it takes the ring.
+   Flat: the switch is what reads as pressable, so the row has no edge. */
 .switch-row {
   justify-content: space-between;
   gap: var(--space-3);
   width: 100%;
-  padding: var(--row-pad-y) var(--space-4);
-  border: var(--hairline) solid var(--line-1);
-  border-radius: var(--radius-tile);
-  background: var(--surface);
+  min-height: var(--list-row-h);
+  padding: var(--row-pad-key) var(--row-pad-y);
+  border: var(--line-w) solid var(--card-border);
+  border-radius: var(--radius-key-lg);
   text-align: left;
-}
-
-/* In a sheet (Apply to later sets) it steps down to --raised [13]. */
-.sheet .switch-row {
-  background: var(--list-bg-inset);
-  border-color: transparent;
 }
 
 .switch-row__label {
   min-width: 0;
   font-size: var(--fs-body);
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-snug);
   /* A label that wraps at 360px ("Apply added weight to later sets",
      DESIGN §7.3 [15]) splits evenly instead of leaving one word alone. */
   text-wrap: balance;
@@ -810,7 +879,7 @@ html:has(.screen--tabs) {
 /* --------------------------------------------------------------------------
    Chips and tags (DESIGN §7.7)
    -------------------------------------------------------------------------- */
-/* The button is the 44px hit area; the face is the 36px visual. */
+/* The button is the hit area; the face is the key. */
 .chip {
   display: inline-flex;
   flex: none;
@@ -819,39 +888,33 @@ html:has(.screen--tabs) {
 }
 
 .chip__face {
+  --key-h: var(--chip-h);
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  height: var(--chip-h);
-  padding: 0 var(--space-4);
-  border: var(--hairline) solid var(--chip-border);
-  border-radius: var(--radius-pill);
-  background: var(--chip-bg);
-  color: var(--chip-fg);
+  gap: var(--key-gap);
+  min-height: var(--key-h);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-key);
+  color: var(--text);
   font-size: var(--fs-body-sm);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
 }
 
-.chip[aria-pressed="true"] .chip__face {
-  border-color: transparent;
-  background: var(--chip-selected-bg);
-  color: var(--chip-selected-fg);
+.chip__face .icon {
+  stroke-width: var(--icon-stroke-done);
 }
 
 .chip__count {
+  font-weight: var(--weight-medium);
   color: var(--chip-count-fg);
 }
 
 .chip[aria-pressed="true"] .chip__count {
-  color: var(--chip-count-selected-fg);
+  color: inherit;
 }
 
-/* The ring goes round the visible pill, not the invisible hit area. */
+/* The ring goes round the key, not the hit area. */
 .chip:focus-visible {
   outline: none;
 }
@@ -861,12 +924,13 @@ html:has(.screen--tabs) {
   outline-offset: var(--focus-offset);
 }
 
-/* One line that scrolls sideways, bleeding to the screen edges. */
+/* One line that scrolls sideways, bleeding to the screen edges. The padding
+   above and below, taken back by the margin, leaves room for focus rings. */
 .chip-row {
   display: flex;
   gap: var(--space-2);
-  margin-inline: calc(var(--page-x) * -1);
-  padding-inline: var(--page-x);
+  margin: calc(var(--space-1) * -1) calc(var(--page-x) * -1);
+  padding: var(--space-1) var(--page-x);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
@@ -884,11 +948,9 @@ html:has(.screen--tabs) {
 
 .chip-row--wrap {
   flex-wrap: wrap;
-  margin-inline: 0;
-  padding-inline: 0;
+  margin: 0;
+  padding: 0;
   overflow-x: visible;
-  column-gap: var(--space-2);
-  row-gap: 0;
 }
 
 /* Wider than the app column (as for .rail below; change them together): a
@@ -904,18 +966,20 @@ html:has(.screen--tabs) {
   }
 }
 
+/* A tag: a small pill, never pressed. */
 .tag {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: var(--space-1);
   height: var(--tag-h);
-  padding: 0 var(--space-3);
+  padding: 0 var(--tag-pad-x);
   border-radius: var(--radius-pill);
   background: var(--tag-neutral-bg);
   color: var(--tag-neutral-fg);
   font-size: var(--fs-label);
   font-weight: var(--weight-semibold);
+  line-height: var(--lh-label);
   white-space: nowrap;
 }
 
@@ -923,20 +987,15 @@ html:has(.screen--tabs) {
   height: var(--tag-h-sm);
 }
 
-.tag--done {
-  background: var(--state-done-bg);
-  color: var(--state-done);
-}
-
-.tag--skipped {
-  background: var(--state-skipped-bg);
-  color: var(--state-skipped);
+/* The one workout to do now. */
+.tag--now {
+  background: var(--tag-now-bg);
+  color: var(--tag-now-fg);
 }
 
 .tag--pr {
   background: var(--tag-pr-bg);
   color: var(--tag-pr-fg);
-  font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-tag);
 }
 
@@ -950,7 +1009,7 @@ html:has(.screen--tabs) {
   min-width: 0;
   padding: var(--card-pad);
   background: var(--card-bg);
-  border: var(--hairline) solid var(--card-border);
+  border: var(--line-w) solid var(--card-border);
   border-radius: var(--radius-card);
 }
 
@@ -962,58 +1021,95 @@ html:has(.screen--tabs) {
   border-color: var(--card-border-current);
 }
 
-.card--empty {
-  background: var(--card-empty-bg);
-  border-color: transparent;
+/* Information panels: flat gray, no outline, no edge. They only show
+   something, or hold their own keys (the calculator). The strokes between
+   muscles match the panel. */
+.card.calendar,
+.card.summary,
+.card.muscle-bars,
+.card.muscle-untrained,
+.card:not(button):has(> .muscle-figure),
+.card.exercise-info,
+.card.lift-card:not(a),
+.card.lift-detail__hero,
+.card.chart-card,
+.card:has(> .week-chart),
+.card.calc {
+  --muscle-gap: var(--fill);
+  padding: var(--card-pad-panel);
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--fill);
 }
 
+/* Train's In progress banner is what's happening now: its label is the
+   accent. */
+.today .card--current > .label {
+  color: var(--tag-next-fg);
+}
+
+/* A list. Rows you press are keys, a gap apart. Rows that only show
+   something share one flat gray panel, split by hairlines. */
 .list {
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow: hidden;
-  background: var(--card-bg);
-  border: var(--hairline) solid var(--card-border);
-  border-radius: var(--radius-card);
 }
 
-/* Full-width dividers, edge to edge. */
-.list > li + li {
-  border-top: var(--hairline) solid var(--line-1);
+.list > li + li:not(.pick-row, .plan-row, .plan-group) {
+  border-top: var(--hairline) solid var(--divider);
 }
 
-/* In a sheet a list steps down to --raised, like a field. */
-.sheet .list {
-  background: var(--list-bg-inset);
-  border-color: transparent;
+.list:has(> li > .row, > .pick-row, > .plan-row, > .plan-group) {
+  display: flex;
+  flex-direction: column;
+}
+
+.list:has(> li > a.row, > li > button.row, > .pick-row, > .plan-row, > .plan-group) {
+  gap: var(--row-gap-keys);
+}
+
+.list:has(> li > a.row, > li > button.row) > li + li {
+  border-top: 0;
+}
+
+.list:has(> li > div.row):not(:has(> li > a.row, > li > button.row)) {
+  padding: var(--space-1) var(--card-pad-panel);
+  border-radius: var(--radius-panel);
+  background: var(--fill);
+}
+
+/* A plain row between keys (a session's Sets) is a panel of its own. A clear
+   outline keeps its text in line with the keys'. */
+.list:has(> li > a.row, > li > button.row) > li > div.row {
+  border: var(--line-w) solid transparent;
+  border-radius: var(--radius-key-lg);
+  background: var(--fill);
 }
 
 .row {
+  --key-h: var(--list-row-h);
   display: flex;
   align-items: center;
   gap: var(--row-pad-y);
   width: 100%;
-  min-height: var(--list-row-h);
-  padding: var(--row-pad-y) var(--space-4);
+  min-height: var(--key-h);
+  padding: var(--row-pad-key) 0;
   text-align: left;
 }
 
-a.row:active,
-button.row:active {
-  background: var(--row-press-bg);
+a.row,
+button.row,
+.list:has(> li > a.row, > li > button.row) > li > div.row {
+  padding-inline: var(--row-pad-y);
 }
 
-.sheet a.row:active,
-.sheet button.row:active {
-  background: var(--row-press-bg-inset);
+a.row,
+button.row {
+  border-radius: var(--radius-key-lg);
 }
 
-/* Inset, so the list's rounded clip doesn't cut the ring off. */
-.row:focus-visible {
-  outline-offset: calc(var(--focus-w) * -1);
-}
-
-/* A bare icon, no tile behind it [13]; the box keeps icons in one column. */
+/* A bare icon, no tile behind it; the box keeps icons in one column. */
 .row__tile {
   display: inline-flex;
   flex: none;
@@ -1041,11 +1137,13 @@ button.row:active {
 
 .row__title {
   font-size: var(--fs-body);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-snug);
 }
 
 .row__sub {
   font-size: var(--fs-caption);
+  line-height: var(--lh-meta);
   color: var(--text-3);
 }
 
@@ -1057,7 +1155,11 @@ button.row:active {
 
 .row__chev {
   flex: none;
-  color: var(--text-4);
+  color: var(--text-2);
+}
+
+.row__chev .icon {
+  stroke-width: var(--icon-stroke-strong);
 }
 
 .section-label {
@@ -1067,8 +1169,17 @@ button.row:active {
   gap: var(--space-3);
 }
 
+/* A section's heading. */
+.section-label > .label {
+  font-size: var(--fs-section);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-section);
+  line-height: var(--lh-section);
+  color: var(--text);
+}
+
 .section-label__count {
-  font-size: var(--fs-label);
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 
@@ -1110,22 +1221,11 @@ button.row:active {
   min-width: 0;
 }
 
-/* Position count and scroll buttons, shown only on wider screens (below).
-   Small icon buttons whose hit areas touch (--tap-min-calm square), so the
-   circles sit a hit area minus --icon-btn-sm apart. The hit area spills
-   past the circle into the space around it: the label row only grows to the
-   circle's height, and the right circle lines up with the content edge.
-   The count sits just before them, centred on them. */
+/* Position count and scroll keys, shown only on wider screens (below). The
+   count sits just before the two keys, centred on them. */
 .rail__nav {
   display: none;
   align-items: center;
-  margin: calc((var(--icon-btn-sm) - var(--tap-min-calm)) / 2);
-  margin-left: 0;
-}
-
-.rail__nav .icon-btn {
-  width: var(--tap-min-calm);
-  height: var(--tap-min-calm);
 }
 
 .rail__count {
@@ -1169,17 +1269,22 @@ button.row:active {
 .card--empty {
   align-items: center;
   gap: var(--space-3);
-  padding: var(--empty-pad-y) var(--space-5);
+  padding: var(--empty-pad-y);
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--card-empty-bg);
   text-align: center;
 }
 
 .empty__title {
-  font-size: var(--fs-body);
-  font-weight: var(--weight-medium);
+  font-size: var(--fs-empty-title);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-title-m);
+  line-height: var(--lh-title-m);
 }
 
 .empty__line {
-  font-size: var(--fs-body-sm);
+  font-size: var(--fs-button-sm);
   color: var(--text-3);
 }
 
@@ -1212,14 +1317,6 @@ button.row:active {
   transform: none;
 }
 
-/* The sheet's glass edge (§7.10 [13]) is lit along the top and fades over
-   --space-16, so the sides stay faint however tall the sheet is. It sits
-   above the Library's sticky search band (z-index 1). */
-.sheet::before {
-  z-index: 2;
-  background: linear-gradient(var(--edge-hi), var(--edge-lo) var(--space-16));
-}
-
 .sheet::backdrop {
   background: var(--scrim);
   opacity: 0;
@@ -1246,26 +1343,24 @@ button.row:active {
   background: var(--sheet-grabber);
 }
 
+/* The space under the header belongs to it, not to the content, so it stays
+   clear while the content scrolls (§7.10 [18]). min-height covers both. */
 .sheet__head {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: var(--icon-btn);
+  min-height: calc(var(--icon-btn) + var(--space-3));
   margin-top: var(--space-2);
+  padding-bottom: var(--space-3);
 }
 
 .sheet__actions {
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--space-1);
-}
-
-/* The × is a bare icon; pull it out so the glyph lines up with the edge. */
-.sheet__actions > .icon-btn:last-child {
-  margin-right: calc(var(--space-3) * -1);
+  gap: var(--space-3);
 }
 
 .sheet__title {
@@ -1273,19 +1368,24 @@ button.row:active {
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: var(--fs-sheet-title);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-section);
-  line-height: var(--lh-snug);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--lh-title-s);
 }
 
 /* Full sheet width with the padding inside, so chip rows can bleed to the
-   edge and focus rings aren't clipped by the scroll box. */
+   edge and focus rings aren't clipped by the scroll box. The header has the
+   space above, so a form adds none. */
 .sheet__content {
   flex: 1;
   min-height: 0;
   margin-inline: calc(var(--page-x) * -1);
   padding-inline: var(--page-x);
   overflow-y: auto;
+}
+
+.sheet__content > .form:first-child {
+  padding-top: 0;
 }
 
 .sheet__foot:empty {
@@ -1315,10 +1415,6 @@ button.row:active {
   min-width: 0;
 }
 
-.sheet--confirm .sheet__content {
-  padding-top: var(--space-2);
-}
-
 .sheet--confirm .sheet__foot {
   padding-top: var(--space-6);
 }
@@ -1337,9 +1433,10 @@ button.row:active {
   color: var(--text-3);
 }
 
-/* Action sheet rows (the ⋯ menus): icon + label, nothing trailing. */
+/* Action sheet rows (the ⋯ menus): keys with an icon and a label, nothing
+   trailing. The space above is only room for the first key's focus ring. */
 .sheet--actions .sheet__content {
-  padding-block: var(--space-2);
+  padding-block: var(--space-1);
 }
 
 .action-row {
@@ -1347,6 +1444,8 @@ button.row:active {
 }
 
 .action-row .icon {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
   color: var(--text-2);
 }
 
@@ -1356,17 +1455,29 @@ button.row:active {
 }
 
 .action-row[aria-disabled="true"] {
+  border-bottom: var(--line-w) solid var(--key-border);
   opacity: var(--disabled-opacity);
   cursor: default;
 }
 
 /* Rule picker rows (DESIGN §8 Plan): name over one line, and a check on
-   the selected rule. The check's slot is always there, so names line up. */
+   the selected rule, which is a selected key. The check's slot is always there, so names line up. */
+/* The line wraps rather than losing its end. */
+.rule-row .row__sub {
+  white-space: normal;
+}
+
 .rule-row__check {
   display: inline-flex;
   flex: none;
-  width: var(--icon-md);
-  color: var(--text);
+  width: var(--icon);
+  color: var(--key-selected-border);
+}
+
+.rule-row__check .icon {
+  width: var(--icon);
+  height: var(--icon);
+  stroke-width: var(--icon-stroke-check);
 }
 
 /* --------------------------------------------------------------------------
@@ -1374,7 +1485,7 @@ button.row:active {
    -------------------------------------------------------------------------- */
 .sync--synced .row__tile,
 .sync--synced .row__title {
-  color: var(--state-done);
+  color: var(--ok);
 }
 
 .sync--error .row__tile,
@@ -1401,14 +1512,14 @@ button.row:active {
   top: 0;
   z-index: 1;
   margin-inline: calc(var(--page-x) * -1);
-  padding: var(--space-2) var(--page-x);
+  padding: 0 var(--page-x) var(--space-2);
   background: var(--sheet-bg);
 }
 
 .library__search-icon {
   position: absolute;
-  top: 50%;
-  left: calc(var(--page-x) + var(--space-4));
+  top: calc((100% - var(--space-2)) / 2); /* the input's middle, not the padding's */
+  left: calc(var(--page-x) + var(--row-pad-y));
   color: var(--text-3);
   transform: translateY(-50%);
   pointer-events: none;
@@ -1417,7 +1528,7 @@ button.row:active {
 .input--search,
 .input--search:focus,
 .input--search:focus-visible {
-  padding-left: calc(var(--space-4) + var(--icon) + var(--space-2));
+  padding-left: calc(var(--row-pad-y) + var(--icon) + var(--space-2));
 }
 
 .input--search::-webkit-search-decoration {
@@ -1427,27 +1538,27 @@ button.row:active {
 .library__filters {
   display: flex;
   flex-direction: column;
+  gap: var(--space-2);
 }
 
 .library__results {
   padding-block: var(--space-3) var(--space-2);
 }
 
-/* A result row. The toggle's ::after covers the whole row, so a tap
-   anywhere picks it; the ⋯ (custom exercises) sits above that layer.
-   isolation keeps the ⋯ under the sticky search when the list scrolls. */
+/* A result row: one key, selected once it's picked. The toggle's ::after
+   covers the whole key, its outline and edge included, so a tap anywhere
+   picks it; the ⋯ (custom exercises) sits above that layer. isolation keeps
+   the ⋯ under the sticky search when the list scrolls. */
 .pick-row {
+  --key-h: var(--list-row-h);
   position: relative;
   isolation: isolate;
   display: flex;
   align-items: center;
   gap: var(--row-pad-y);
-  min-height: var(--tap-min);
-  padding: var(--row-pad-y) calc(var(--space-4) - (var(--tap-min) - var(--check-box)) / 2) var(--row-pad-y) var(--space-4);
-}
-
-.pick-row:has(.pick-row__toggle:active) {
-  background: var(--row-press-bg-inset);
+  min-height: var(--key-h);
+  padding: var(--row-pad-key) var(--row-pad-y);
+  border-radius: var(--radius-key-lg);
 }
 
 .pick-row__more {
@@ -1470,12 +1581,15 @@ button.row:active {
   width: var(--tap-min);
   height: var(--tap-min);
   margin-block: calc((var(--icon-tile) - var(--tap-min)) / 2);
+  /* The circle, not its hit area, lines up with the margin. */
+  margin-right: calc((var(--check-box) - var(--tap-min)) / 2);
 }
 
 .pick-row__toggle::after {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: calc(var(--line-w) * -1) calc(var(--line-w) * -1) calc(var(--key-edge-w) * -1);
+  border-radius: var(--radius-key-lg);
 }
 
 .pick-row__toggle:focus-visible {
@@ -1484,10 +1598,10 @@ button.row:active {
 
 .pick-row__toggle:focus-visible::after {
   outline: var(--focus-w) solid var(--focus-ring);
-  outline-offset: calc(var(--focus-w) * -1);
+  outline-offset: var(--focus-offset);
 }
 
-/* Empty: an outlined box. Picked: filled with --strong and a check. */
+/* A check circle. Empty: an outline. Picked: the accent with a check. */
 .check-box {
   display: inline-flex;
   align-items: center;
@@ -1495,7 +1609,7 @@ button.row:active {
   width: var(--check-box);
   height: var(--check-box);
   border: var(--outline-w) solid var(--check-empty);
-  border-radius: var(--radius-check);
+  border-radius: var(--radius-pill);
   color: transparent;
   transition:
     background-color var(--dur-fast) var(--ease-out),
@@ -1503,9 +1617,15 @@ button.row:active {
 }
 
 .pick-row__toggle[aria-pressed="true"] .check-box {
-  border-color: var(--strong);
-  background: var(--strong);
-  color: var(--on-strong);
+  border-color: var(--check-picked-bg);
+  background: var(--check-picked-bg);
+  color: var(--check-picked-fg);
+}
+
+.pick-row__toggle .icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke-check);
 }
 
 .form {
@@ -1516,19 +1636,22 @@ button.row:active {
 }
 
 /* --------------------------------------------------------------------------
-   Plan (DESIGN §8): routines and workouts as list rows with a trailing
-   switch or ⋯. A row's link stretches over the whole row (::after), so a
-   tap anywhere opens it; the trailing control sits above that layer with
-   its own 44px target.
+   Plan (DESIGN §8): routines, workouts and exercises as keys, with a grip
+   before the name and a switch or a bare ⋯ after it. A row's link stretches
+   over the whole key (::after), its outline and edge included, so a tap
+   anywhere opens it; the grip and the trailing control sit above that layer
+   with their own 44px targets, which don't add to the row's height.
    -------------------------------------------------------------------------- */
 .plan-row {
+  --key-h: var(--list-row-h);
   position: relative;
   isolation: isolate;
   display: flex;
   align-items: center;
   gap: var(--row-pad-y);
-  min-height: var(--tap-min);
-  padding: var(--row-pad-y) var(--space-4);
+  min-height: var(--key-h);
+  padding: var(--row-pad-key) var(--row-pad-y);
+  border-radius: var(--radius-key-lg);
 }
 
 .plan-row__link {
@@ -1540,11 +1663,8 @@ button.row:active {
 .plan-row__link::after {
   content: '';
   position: absolute;
-  inset: 0;
-}
-
-.plan-row:has(.plan-row__link:active) {
-  background: var(--raised);
+  inset: calc(var(--line-w) * -1) calc(var(--line-w) * -1) calc(var(--key-edge-w) * -1);
+  border-radius: var(--radius-key-lg);
 }
 
 .plan-row__link:focus-visible {
@@ -1553,7 +1673,7 @@ button.row:active {
 
 .plan-row__link:focus-visible::after {
   outline: var(--focus-w) solid var(--focus-ring);
-  outline-offset: calc(var(--focus-w) * -1);
+  outline-offset: var(--focus-offset);
 }
 
 .plan-row__end {
@@ -1561,20 +1681,22 @@ button.row:active {
   z-index: 1;
   display: flex;
   flex: none;
+  margin-block: calc(var(--row-pad-key) * -1);
 }
 
 /* The ⋯ glyph lines up with the row's padding edge, like a chevron. */
 .plan-row__more {
-  margin-right: calc((var(--tap-min) - var(--icon)) / -2);
+  margin-right: calc((var(--tap-min) - var(--icon-lg)) / -2);
 }
 
 .plan-row__more .icon-btn {
-  color: var(--text-3);
+  color: var(--text);
 }
 
 /* The grip (DESIGN §8 Plan [16]): a --tap-min-calm column at the leading
-   edge, the full height of the row, above the link's stretched layer. The
-   glyph lines up with the row's padding edge, like the ⋯ at the other end.
+   edge, the full height of the key's face, above the link's stretched
+   layer. The glyph lines up with the row's padding edge, like the ⋯ at the
+   other end, and the name starts just after the column.
    touch-action: none, so a press-and-drag on it moves the row, not the
    page; swiping anywhere else on the row still scrolls. */
 .plan-row__grip {
@@ -1587,17 +1709,23 @@ button.row:active {
   align-self: stretch;
   width: var(--tap-min-calm);
   min-height: var(--tap-min-calm);
-  margin-left: calc((var(--tap-min-calm) - var(--icon-sm)) / -2);
+  margin-block: calc(var(--row-pad-key) * -1);
+  margin-left: calc((var(--tap-min-calm) - var(--icon-lg)) / -2);
+  margin-right: calc(var(--space-1) - var(--row-pad-y));
   padding: 0;
   border: 0;
-  border-radius: var(--radius-check);
+  border-radius: var(--radius-key);
   background: none;
-  color: var(--text-3);
+  color: var(--mute);
   cursor: grab;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+.plan-row__grip .icon {
+  stroke-width: var(--icon-stroke-grip);
 }
 
 .plan-row__grip:active {
@@ -1609,26 +1737,23 @@ button.row:active {
   outline-offset: calc(var(--focus-w) * -1);
 }
 
-/* While a row is dragged (js/ui/sortable.js): the list stops clipping so
-   the row can ride over its edge, and the other rows slide out of its way.
-   The lifted row floats; while the pointer holds it, it follows with no
-   lag (--dragging), and after a cancel it slides home still lifted, so it
-   passes over its neighbours. Reduced motion collapses --dur-move, so rows
-   jump instead of sliding. A drop that changes the order settles with no
-   animation, since the save re-renders the list. */
-.sortable--active {
-  overflow: visible;
-}
-
+/* While a row is dragged (js/ui/sortable.js), the other rows slide out of
+   its way. The lifted row is a selected key (the Keys block) riding over
+   its neighbours, never a blurred shadow; while the pointer holds it, it
+   follows with no lag (--dragging), and after a cancel it slides home still
+   lifted, so it passes over them. Reduced motion collapses --dur-move, so
+   rows jump instead of sliding. A drop that changes the order settles with
+   no animation, since the save re-renders the list. */
 .sortable--active > li {
   transition: transform var(--dur-move) var(--ease-out);
 }
 
 .sortable__row--lifted {
   z-index: 2;
-  background: var(--card-bg);
-  border-radius: var(--radius-row);
-  box-shadow: var(--shadow-float);
+}
+
+.sortable__row--lifted .plan-row__grip {
+  color: var(--key-selected-border);
 }
 
 .sortable--active > .sortable__row--dragging,
@@ -1646,12 +1771,13 @@ button.row:active {
   display: flex;
 }
 
-/* Add workout and Add cardio (DESIGN §8 Plan [15]): side by side, each
+/* Add workout and Add cardio (DESIGN §8 Plan [15] [18]): side by side, each
    half the width, while both labels fit; when either wouldn't, they stack
    full width, Add workout first. Each button's basis is half the row, but
    never less than its label (min-width), so the switch follows the
    labels' real width: a narrow screen, larger text and 200% zoom all stack
-   the same way. Labels never truncate. */
+   the same way. Labels never truncate. The smaller side padding is what
+   lets the two keys share a row at 390. */
 .plan-add--pair {
   flex-wrap: wrap;
   gap: var(--space-3);
@@ -1660,6 +1786,7 @@ button.row:active {
 .plan-add--pair > .btn {
   flex: 1 1 calc((100% - var(--space-3)) / 2);
   min-width: max-content;
+  padding-inline: var(--btn-pad-x-sm);
 }
 
 /* --------------------------------------------------------------------------
@@ -1670,7 +1797,7 @@ button.plan-row__link {
   text-align: left;
 }
 
-/* A1/A2 (DESIGN §7.12): tabular, on --raised, before the name. */
+/* A1/A2 (DESIGN §7.12): tabular, on --fill, before the name. */
 .badge {
   display: inline-flex;
   flex: none;
@@ -1679,7 +1806,7 @@ button.plan-row__link {
   height: var(--tag-h);
   padding: 0 var(--space-2);
   border-radius: var(--radius-tag);
-  background: var(--raised);
+  background: var(--fill);
   color: var(--text);
   font-size: var(--fs-num-xs);
   font-weight: var(--weight-semibold);
@@ -1717,14 +1844,14 @@ button.plan-row__link {
   display: none;
 }
 
-/* Exercise settings: the exercise (DESIGN §8 Plan [12]). The muscles card
+/* Exercise settings: the exercise (DESIGN §8 Plan [12]). The muscles panel
    comes before the form, with the strip's small figure beside the text;
-   without the figure, the text fills the card. Not a button. */
+   without the figure, the text fills the panel. Not a button. */
 .exercise-info {
   flex-direction: row;
   align-items: center;
   gap: var(--space-4);
-  margin-top: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 
 .exercise-info__text {
@@ -1754,7 +1881,7 @@ button.plan-row__link {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-weight: 500;
+  font-weight: var(--weight-semibold);
   color: var(--text);
 }
 
@@ -1770,43 +1897,42 @@ button.plan-row__link {
   color: var(--text-3);
 }
 
-/* How to: last, after the settings. A full-width disclosure row, then the
-   numbered steps, which fade in with no height animation (§9). */
-/* With the form's own bottom padding, it sits --space-6 below the last
-   field, as the fields sit apart. */
+/* How to: last, after the settings. A full-width key that opens the
+   numbered steps, on a panel of their own; they fade in with no height
+   animation (§9). With the form's own bottom padding, it sits --space-6
+   below the last field, as the fields sit apart. */
 .how-to {
   margin-top: var(--space-3);
   padding-bottom: var(--space-3);
 }
 
 .how-to__toggle {
+  --key-h: var(--list-row-h);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   width: 100%;
-  min-height: var(--tap-min-calm);
-  padding: 0;
-  font: inherit;
-  font-size: var(--fs-body);
-  font-weight: 500;
-  color: var(--text);
-  text-align: left;
-  background: none;
-  border: 0;
-  cursor: pointer;
+  min-height: var(--key-h);
+  padding: var(--row-pad-key) var(--row-pad-y);
+  border-radius: var(--radius-key-lg);
+  font-weight: var(--weight-semibold);
 }
 
 .how-to__toggle > .icon {
-  color: var(--text-3);
+  color: var(--text-2);
+  stroke-width: var(--icon-stroke-strong);
 }
 
 .how-to__steps {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  margin: var(--space-2) 0 0;
-  padding-left: var(--space-5);
+  margin: var(--row-gap-keys) 0 0;
+  padding: var(--card-pad-panel);
+  padding-left: calc(var(--card-pad-panel) + var(--space-5));
+  border-radius: var(--radius-panel);
+  background: var(--fill);
   font-size: var(--fs-body-sm);
   color: var(--text-2);
   animation: fade-in var(--dur-base) var(--ease-out);
@@ -1816,16 +1942,21 @@ button.plan-row__link {
   display: none;
 }
 
-/* A superset's rows share one list item: no hairline between them, so
-   only the badges and the block's own dividers mark the group. */
+/* A superset: its rows are keys together in one flat card. The card holds
+   what you press, so it has no edge of its own. */
+.plan-group {
+  padding: var(--row-gap-keys);
+  border: var(--line-w) solid var(--card-border);
+  border-radius: var(--radius-card);
+}
+
 .plan-group__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-gap-keys);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.plan-group__list > .plan-row + .plan-row {
-  padding-top: 0;
 }
 
 /* --------------------------------------------------------------------------
@@ -1841,12 +1972,65 @@ button.plan-row__link {
 .today-routine {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--label-gap);
 }
 
-/* Cards in a row match heights; Start sits at the bottom of each. */
-.today-routine .card > .btn:last-child {
-  margin-top: auto;
+/* A workout's emoji, a filled key: tap it to change it. Always the same
+   gray; the emoji is the colour. */
+.emoji-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--emoji-tile);
+  height: var(--emoji-tile);
+  padding-bottom: var(--key-edge-w);
+  border-radius: var(--radius-tile);
+  background: var(--tile-bg);
+  box-shadow: inset 0 calc(var(--key-edge-w) * -1) 0 var(--tile-edge);
+  font-family: var(--font-emoji);
+  font-size: var(--fs-emoji);
+  line-height: var(--lh-none);
+}
+
+.emoji-tile:active {
+  height: calc(var(--emoji-tile) - var(--key-edge-w));
+  margin-bottom: var(--key-edge-w);
+  padding-bottom: 0;
+  box-shadow: none;
+  transform: translateY(var(--key-edge-w));
+}
+
+/* A workout card: flat, because it holds its own button. The tile sits
+   beside the name and the sub line, which share its height; Start runs
+   across the bottom. */
+.workout-card {
+  display: grid;
+  grid-template-columns: var(--emoji-tile) minmax(0, 1fr);
+  align-content: space-between;
+  gap: var(--gap-hair) var(--card-gap);
+}
+
+.workout-card > .emoji-tile {
+  grid-row: 1 / 3;
+}
+
+.workout-card > .today-card__head {
+  align-self: end;
+}
+
+/* The tile leaves less room here than in Plan's rows, so a cardio line too
+   long for it goes onto a second line instead of losing the exercise. */
+.workout-card > .today-card__sub {
+  align-self: start;
+}
+
+.workout-card > .cardio-line {
+  flex-wrap: wrap;
+}
+
+.workout-card > .btn {
+  grid-column: 1 / -1;
+  margin-top: calc(var(--card-gap) - var(--gap-hair));
 }
 
 .today-card__head {
@@ -1859,33 +2043,28 @@ button.plan-row__link {
 .today-card__name {
   min-width: 0;
   overflow: hidden;
-  font-size: var(--fs-section);
+  font-size: var(--fs-title);
   font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-section);
-  line-height: var(--lh-tight);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--lh-card-title);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* The card's ⋯ (DESIGN §8 Train [11]): a small Icon button with no fill in a
-   --tap-min-calm hit area. The circle's right edge sits on the content edge
-   and the hit area spills into the padding. Its box is only as tall as the
-   name's line, so the head row doesn't grow; the hit area spills above and
-   below. The name truncates before the tag and the ⋯. */
+/* The card's ⋯ (DESIGN §8 Train [11]): a bare glyph in a --tap-min-calm hit
+   area, which spills above, below and into the card's padding, so the head
+   row doesn't grow. The name truncates before the tag and the ⋯. */
 .today-card__more {
-  width: var(--tap-min-calm);
-  height: var(--tap-min-calm);
-  margin-block: calc((var(--fs-section) * var(--lh-tight) - var(--tap-min-calm)) / 2);
-  margin-inline: auto calc((var(--icon-btn-sm) - var(--tap-min-calm)) / 2);
-  color: var(--text-3);
+  margin-block: calc((var(--lh-card-title) - var(--tap-min-calm)) / 2);
+  margin-inline: auto calc(var(--space-2) * -1);
 }
 
 .today-card__title {
   overflow: hidden;
-  font-size: var(--fs-title);
+  font-size: var(--fs-card-name);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-title);
-  line-height: var(--lh-tight);
+  line-height: var(--lh-title-s);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1893,6 +2072,7 @@ button.plan-row__link {
 .today-card__sub {
   overflow: hidden;
   font-size: var(--fs-caption);
+  line-height: var(--lh-meta);
   color: var(--text-3);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1918,9 +2098,17 @@ button.plan-row__link {
   white-space: pre;
 }
 
+/* The numbers that matter in a meta line: ink, 800. */
+.today-card__sub .num,
+.today-banner__meta .num {
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+
 /* "38:12 · 5/16 sets": values tabular, the word proportional (DESIGN §4.3). */
 .today-banner__meta {
-  font-size: var(--fs-num-sm);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-meta);
   color: var(--text-2);
 }
 
@@ -1943,39 +2131,37 @@ button.plan-row__link {
 
 /* --------------------------------------------------------------------------
    Session (DESIGN §7.11–7.14, §8): full screen with --page-x-dense, a
-   sticky header, exercise cards with set rows, and the dock fixed at the
-   bottom. Content clears the dock with bottom padding.
+   sticky header, flat exercise cards with set rows, and the action bar
+   fixed at the bottom. Content clears the bar with bottom padding.
    -------------------------------------------------------------------------- */
 .screen--session {
-  padding:
-    0 var(--page-x-dense)
-    calc(var(--control-h-lg) + var(--space-16) + var(--dock-pad-bottom));
+  --dock-h: calc(
+    var(--line-w) + var(--space-3) + var(--lh-label) + var(--label-gap)
+    + var(--control-h-lg) + var(--dock-pad-bottom));
+  padding: 0 var(--page-x-dense) calc(var(--dock-h) + var(--section-gap));
 }
 
 .screen--summary {
   padding-top: calc(var(--safe-top) + var(--page-top));
 }
 
-/* The effort picker adds its height and a gap to the dock. */
+/* The effort picker adds its height and a gap. */
 .screen--session.screen--effort {
   padding-bottom: calc(
-    var(--control-h-lg) + var(--space-16) + var(--dock-pad-bottom)
-    + var(--tap-min) + var(--space-1) * 2 + var(--hairline) * 2 + var(--space-3));
+    var(--dock-h) + var(--control-h) + var(--label-gap) + var(--section-gap));
 }
 
-/* The rest pill [13] (13.4): its label line, the countdown row and the bar,
-   its padding, and the inset it floats at, plus a section gap of room. */
+/* The rest: the countdown shares the keys' row, with the bar under it. */
 .screen--session.screen--rest {
   padding-bottom: calc(
-    var(--fs-body-sm) * var(--lh-snug) + var(--control-h-sm) + var(--progress-h)
-    + var(--space-3) * 4 + var(--tabbar-inset) + var(--safe-bottom) + var(--section-gap));
+    var(--dock-h) + var(--label-gap) + var(--progress-h) + var(--section-gap));
 }
 
-/* The hold state: label, count, bar and Stop. */
+/* The hold: the count and its bar go above Stop. */
 .screen--session.screen--hold {
   padding-bottom: calc(
-    var(--fs-num-display) + var(--progress-h) + var(--control-h-lg)
-    + var(--space-16) + var(--dock-pad-bottom));
+    var(--dock-h) + var(--fs-num-display) + var(--space-2) + var(--progress-h)
+    + var(--label-gap) + var(--section-gap));
 }
 
 .session-head {
@@ -1984,11 +2170,10 @@ button.plan-row__link {
   z-index: var(--z-header);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin: 0 calc(var(--page-x-dense) * -1) var(--space-4);
-  padding: calc(var(--safe-top) + var(--space-3)) var(--page-x-dense) var(--row-pad-y);
+  gap: var(--space-4);
+  margin: 0 calc(var(--page-x-dense) * -1);
+  padding: calc(var(--safe-top) + var(--space-4)) var(--page-x-dense) var(--space-4);
   background: var(--header-bg);
-  border-bottom: var(--hairline) solid var(--header-border);
 }
 
 /* Sides keep their controls; the middle takes what's left and truncates. */
@@ -2003,7 +2188,6 @@ button.plan-row__link {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -2016,8 +2200,9 @@ button.plan-row__link {
 
 .session-head__time {
   font-size: var(--fs-num-md);
-  font-weight: var(--weight-medium);
-  line-height: var(--lh-none);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-num-md);
+  line-height: var(--lh-title-m);
 }
 
 .session-head__end {
@@ -2033,13 +2218,17 @@ button.plan-row__link {
 
 .session-head__count {
   flex: none;
-  font-size: var(--fs-num-sm);
-  color: var(--text-2);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-label);
+}
+
+.session-head__count .num {
+  font-weight: var(--weight-semibold);
 }
 
 .session-head__sets {
-  font-size: var(--fs-caption);
-  color: var(--text-3);
+  font-weight: var(--weight-medium);
+  color: var(--text-2);
 }
 
 .progress {
@@ -2060,6 +2249,11 @@ button.plan-row__link {
   background: var(--progress-fill);
 }
 
+/* The set being done now: the first pill not yet filled, while one is open. */
+.progress__seg.is-current {
+  background: var(--progress-current);
+}
+
 .progress--bar {
   height: var(--progress-h);
   overflow: hidden;
@@ -2070,62 +2264,121 @@ button.plan-row__link {
 .progress__fill {
   display: block;
   height: 100%;
+  border-radius: var(--radius-pill);
   background: var(--progress-fill);
 }
 
 .session {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--section-gap);
 }
 
 .session__actions {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-6);
+  gap: var(--space-5);
 }
 
-/* ── Exercise card (§7.12) ── */
-.ex-card {
-  gap: var(--space-2);
+/* ── Exercise card (§7.12) ──
+   Flat: it holds its own buttons, so they have the edge and it doesn't. The
+   one with the current set has an ink outline (.card--current). */
+.ex-card.card,
+.ex-block {
+  gap: var(--label-gap);
+}
+
+.ex-card.card {
+  padding: var(--space-2) var(--ex-pad-x);
+}
+
+.ex-card.card--current {
+  padding-top: var(--card-pad-dense);
+}
+
+.ex-card:has(> .ex-card__add) {
+  padding-bottom: var(--space-1);
 }
 
 .ex-head {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--card-gap);
   min-width: 0;
-  min-height: var(--tap-min);
 }
 
-/* The small glass ⋯ and expand buttons [13] (13.4) sit in the set rows'
-   box column, so their circles line up with the check circles below. */
-.ex-head > .icon-btn,
-.ex-collapsed__row > .icon-btn {
-  margin-left: auto;
-}
-
-/* The exercise name is the card's title [13] (13.4). */
-.ex-name {
+.ex-head__text {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
-  overflow: hidden;
-  font-size: var(--fs-title);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-title);
-  line-height: var(--lh-snug);
+}
+
+/* A bare ⋯, as on Train's cards. */
+.ex-head__more {
+  display: flex;
+  flex: none;
+}
+
+.ex-head__more > .icon-btn {
   color: var(--text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.ex-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--ex-tile);
+  height: var(--ex-tile);
+  border-radius: var(--radius-tile);
+  background: var(--ex-tile-bg);
+  color: var(--text-2);
+}
+
+.ex-tile .icon {
+  width: var(--icon-ex);
+  height: var(--icon-ex);
+  stroke-width: var(--icon-stroke-strong);
+}
+
+.ex-tile--current {
+  background: var(--ex-tile-bg-current);
+  color: var(--accent);
+}
+
+.ex-tile--done {
+  color: var(--state-done-fg);
+}
+
+/* "A1 Bench press · Done": a line of text that wraps like one. */
+.ex-name {
+  font-size: var(--fs-button-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-button);
+  overflow-wrap: anywhere;
+}
+
+.ex-name__text {
+  display: inline;
+  font: inherit;
+}
+
+.ex-name__state { font-weight: var(--weight-semibold); }
+.ex-name__state--done { color: var(--state-done-fg); }
+.ex-name__state--skipped { color: var(--state-skipped); }
+
+.ex-name .badge {
+  height: var(--lh-button);
+  margin-right: var(--space-2);
 }
 
 .ex-hero {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  line-height: var(--lh-none);
+  column-gap: var(--label-gap);
 }
 
 .ex-hero__value {
@@ -2135,34 +2388,69 @@ button.plan-row__link {
 .ex-hero__num {
   font-size: var(--fs-num-lg);
   font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-num-lg);
+  letter-spacing: var(--tracking-hero-s);
+  line-height: var(--lh-hero-s);
 }
 
 .ex-hero__unit {
   font-size: var(--fs-unit);
+  font-weight: var(--weight-medium);
 }
 
 .ex-hero__after {
-  font-size: var(--fs-body);
+  font-size: var(--fs-section);
+  font-weight: var(--weight-semibold);
   color: var(--text-2);
+}
+
+/* In a session, done and upcoming exercises are quiet: the name in gray,
+   the weight at title-s. Only the current card is loud. */
+.screen--session .ex-card:not(.card--current) .ex-name {
+  font-size: var(--fs-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--lh-meta);
+  color: var(--text-2);
+}
+
+.screen--session .ex-card:not(.card--current) .ex-name__state {
+  font-weight: var(--weight-semibold);
+}
+
+.screen--session .ex-card:not(.card--current) .ex-name__state--done {
+  color: var(--state-done-fg);
+}
+
+.screen--session .ex-card:not(.card--current) .ex-hero__num,
+.ex-sets__weight .num {
+  font-size: var(--fs-card-name);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--lh-title-s);
+}
+
+.screen--session .ex-card:not(.card--current) .ex-hero__unit,
+.ex-sets__weight .unit {
+  font-size: var(--fs-unit-sm);
 }
 
 .why {
   overflow: hidden;
   font-size: var(--fs-caption);
-  color: var(--text-3);
+  line-height: var(--lh-meta);
+  color: var(--text-2);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.why__delta { font-weight: var(--weight-semibold); }
 .why__delta--up { color: var(--delta-up); }
 .why__delta--hold { color: var(--delta-hold); }
 .why__delta--down { color: var(--delta-down); }
 
-/* Quiet Add set / Add round: a filled pill, lined up with the card's text
-   (its own padding keeps the label inset) [13]. */
+/* Add set / Add round: a text button, its plus in line with the rows. */
 .ex-card__add {
   display: flex;
+  margin-top: calc(var(--row-gap) - var(--label-gap));
+  padding-left: var(--space-1);
 }
 
 .ss-head {
@@ -2173,35 +2461,37 @@ button.plan-row__link {
 
 .ss-head__rounds {
   font-size: var(--fs-caption);
-  color: var(--text-3);
+  font-weight: var(--weight-medium);
+  color: var(--text-2);
 }
 
 .ex-block {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
 }
 
 .ex-block + .ex-block {
-  padding-top: var(--space-3);
-  border-top: var(--hairline) solid var(--line-1);
+  padding-top: var(--label-gap);
+  border-top: var(--line-w) solid var(--divider);
 }
 
-/* ── Set rows (§7.13) ── */
+/* ── Set rows (§7.13) ──
+   Every row's grid has the same content box, whatever its outline, so the
+   values line up from the header down. */
 .sets {
   display: flex;
   flex-direction: column;
   gap: var(--row-gap);
-  margin-top: var(--space-2);
 }
 
 .set-row {
   display: grid;
   align-items: center;
-  column-gap: var(--col-gap);
   min-height: var(--row-h);
-  padding-left: var(--row-pad-left);
+  padding: 0 var(--line-w) 0 var(--row-pad-left);
   border-radius: var(--radius-row);
+  font-size: var(--fs-num-row);
+  font-weight: var(--weight-semibold);
 }
 
 .sets--weighted .set-row { grid-template-columns: var(--cols-weighted-plain); }
@@ -2216,113 +2506,63 @@ button.plan-row__link {
 
 .set-row--head {
   min-height: 0;
-  font-size: var(--fs-caption);
+  font-size: var(--fs-label);
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-column);
-  color: var(--text-3);
-}
-
-/* "Set" centres over the number circles. */
-.set-row--head > :first-child {
-  text-align: center;
-}
-
-/* Values start one pill-padding into their cell in every row, so an
-   upcoming value's text lines up with the header and the logged rows. */
-.set-row--head > :not(:first-child):not(:last-child),
-.set-cell,
-.set-type,
-.set-stages {
-  padding-left: var(--space-2);
-}
-
-/* Set numbers in circles [13] (13.4); the circle fills the Set column.
-   --text-2, not --text-3: the fill would take --text-3 under 4.5 : 1. */
-.set-row__n {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--col-set);
-  height: var(--col-set);
-  border-radius: var(--radius-pill);
-  background: var(--fill-secondary);
+  line-height: var(--lh-label);
   color: var(--text-2);
-  font-size: var(--fs-num-sm);
 }
 
-/* Upcoming [13] (13.4): no border and no fill; each value sits in a pill.
-   The pill reaches back over its cell's padding, so its text stays in
-   line with the column. */
+/* Upcoming: gray, with an empty circle. */
 .set-row--upcoming {
-  min-height: var(--row-h-upcoming);
+  font-weight: var(--weight-medium);
   color: var(--row-fg-upcoming);
-  font-size: var(--fs-num-row-upcoming);
 }
 
-.set-pill {
-  display: inline-flex;
-  align-items: baseline;
-  margin-left: calc(var(--space-2) * -1);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--fill-secondary);
-  color: var(--text-2);
-}
-
+/* Current: a selected key, with bigger values. */
 .set-row--current {
   min-height: var(--row-h-current);
-  padding-left: calc(var(--row-pad-left) - var(--ring-current));
-  border: var(--ring-current) solid var(--row-ring-current);
-  background: var(--row-bg-current);
+  padding-right: 0;
+  padding-left: calc(var(--row-pad-left) - var(--line-w));
+  border: var(--line-w) solid var(--key-selected-border);
+  border-bottom: var(--key-edge-w) solid var(--key-selected-edge);
+  background: var(--key-selected-face);
   font-size: var(--fs-num-row-current);
-  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-num-md);
 }
 
-/* The current set's number is the inverse circle: a shape-and-weight cue
-   beside the ring. */
+.sets--cardio .set-row--current,
+.set-row--current.set-row--long,
+.set-row--current .set-stages {
+  font-size: var(--fs-num-row-current-sm);
+}
+
 .set-row--current .set-row__n {
-  background: var(--strong);
-  color: var(--on-strong);
-  font-weight: var(--weight-semibold);
-}
-
-/* Done and missed rows are tinted whole [13] (13.4), in their state's hue.
-   The filled circle with its check, and "4/5" on a miss, are the cues. */
-.set-row--done,
-.set-row--missed {
   font-size: var(--fs-num-row);
+  color: var(--key-selected-fg);
 }
 
-.set-row--done {
-  background: var(--state-done-bg);
-}
+/* Done and missed: a faint result colour behind the row. The check or the
+   x, and "4/5" on a miss, say it without the colour. */
+.set-row--done { background: var(--row-bg-done); }
+.set-row--done .set-row__n { color: var(--state-done-fg); }
+.set-row--missed { background: var(--row-bg-missed); }
+.set-row--missed .set-row__n { color: var(--state-missed-fg); }
 
-.set-row--missed {
-  background: var(--state-missed-bg);
-}
-
-/* On the tint, --text-2 in the circle falls under 4.5 : 1 in dark. */
-.set-row--done .set-row__n,
-.set-row--missed .set-row__n {
-  color: var(--text);
-}
-
-/* Skipped: dashed like upcoming, logged size, values struck through. The
-   strike-through and the skip-forward box are the non-colour cues. */
+/* Skipped: struck through on gray, with a skip-forward circle. */
 .set-row--skipped {
-  padding-left: calc(var(--row-pad-left) - var(--hairline));
-  border: var(--hairline) dashed var(--row-border-upcoming);
-  font-size: var(--fs-num-row);
+  background: var(--row-bg-skipped);
+  font-weight: var(--weight-medium);
+  color: var(--state-skipped);
 }
 
-.set-row--skipped .set-cell {
-  color: var(--text-3);
+.set-row--skipped .set-cell:not(.set-cell--blank) {
   text-decoration: line-through;
 }
 
 /* A value and its "/target" stay whole; when a missed time is too wide
    for its column ("28:20/30:00" at 360), the "/target" wraps under the
-   value instead of running into the next cell [13]. */
+   value instead of running into the next cell. */
 .set-cell {
   display: flex;
   flex-wrap: wrap;
@@ -2333,84 +2573,78 @@ button.plan-row__link {
   min-height: var(--tap-min);
   font-size: inherit;
   font-weight: inherit;
+  letter-spacing: inherit;
   white-space: nowrap;
 }
 
 .set-cell:focus-visible,
-.set-box:focus-visible {
+.set-box:focus-visible,
+.set-type:focus-visible,
+.set-stages:focus-visible {
   outline-offset: calc(var(--focus-w) * -1);
   border-radius: var(--radius-row);
 }
 
 .set-cell--blank,
 .set-cell--derived {
-  color: var(--text-3);
-}
-
-.set-cell__missed {
-  color: var(--state-missed);
-}
-
-.set-cell__of {
-  font-family: var(--font-ui);
-  font-size: var(--fs-caption);
-  color: var(--text-3);
-}
-
-/* AMRAP's "+" after the target reps: same figures, --text-3 (DESIGN §7.13). */
-.set-cell__plus {
-  color: var(--text-3);
-}
-
-/* Effort: logged values in --text-2; the current row's pre-selection in
-   --text-3 (DESIGN §7.13). */
-.set-row--done .set-cell--effort,
-.set-row--missed .set-cell--effort {
+  font-weight: var(--weight-medium);
   color: var(--text-2);
 }
 
-.set-row .set-cell--preset {
-  color: var(--text-3);
+.set-cell__missed {
+  color: var(--state-missed-fg);
+}
+
+.set-cell__of {
+  font-size: var(--fs-caption);
+  font-weight: var(--weight-medium);
+  color: var(--text-2);
+}
+
+/* AMRAP's "+" after the target reps (DESIGN §7.13). */
+.set-cell__plus {
+  color: var(--text-2);
 }
 
 /* A set logged on the other scale keeps its value, with the scale's name
    under it. */
 .set-cell:has(.set-cell__scale) {
-  flex-direction: column;
+  flex-flow: column nowrap;
   align-items: flex-start;
   justify-content: center;
   line-height: var(--lh-none);
 }
 
 .set-cell__scale {
-  font-family: var(--font-ui);
   font-size: var(--fs-micro);
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-column);
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
+/* The circle sits --row-pad-left from the row's edge, in a 44px target. */
 .set-box {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   width: var(--col-action);
   height: var(--tap-min);
+  padding-right: calc(var(--row-pad-left) - var(--line-w));
 }
 
-/* In set rows every box is a circle [13] (13.4). */
 .set-box .check-box {
-  border-radius: var(--radius-pill);
+  background: var(--key-face);
 }
 
 .check-box--current {
-  border: var(--ring-check-current) solid var(--row-ring-current);
+  border-color: var(--key-selected-border);
 }
 
-.check-box--done,
-.check-box--missed,
-.check-box--skipped {
+.set-box .check-box--done,
+.set-box .check-box--missed,
+.set-box .check-box--skipped {
   border-color: transparent;
+  background-clip: border-box;
 }
 
 /* An open timed set: ▶ starts a hold, ■ shows on the set being held. */
@@ -2418,27 +2652,34 @@ button.plan-row__link {
   color: var(--text-2);
 }
 
-.check-box--skipped {
-  background: var(--state-skipped-bg);
-  color: var(--state-skipped);
+.check-box--current.check-box--hold {
+  color: var(--key-selected-fg);
 }
 
-/* Done and missed: a circle filled with the state's hue, the check on it
-   in --on-strong (black in dark, white in light) [13] (13.4). */
-.check-box--done {
+.set-box .check-box--done {
   background: var(--state-done);
   color: var(--on-strong);
 }
 
-.check-box--missed {
+.set-box .check-box--missed {
   background: var(--state-missed);
   color: var(--on-strong);
 }
 
+.set-box .check-box--skipped {
+  background: var(--state-skipped-bg);
+  color: var(--state-skipped);
+}
+
+.check-box--done .icon,
+.check-box--missed .icon {
+  stroke-width: var(--icon-stroke-check);
+}
+
 /* A drop set or myo-reps (§7.13 [12]) reads as its type. The type line
    spans the value columns (the effort cell keeps its own, and the box its
-   place), and the stage list sits under it, full width. Both take the
-   row's colour for its state; the list also takes its number size. */
+   place), and the stage list sits under it, full width, in the row's
+   colour for its state. */
 .set-type {
   grid-column: 2 / -2;
   display: flex;
@@ -2446,9 +2687,9 @@ button.plan-row__link {
   align-self: stretch;
   min-width: 0;
   min-height: var(--tap-min);
-  font-family: var(--font-ui);
-  font-size: var(--fs-body-sm);
-  font-weight: var(--weight-medium);
+  font-size: var(--fs-button-sm);
+  font-weight: inherit;
+  letter-spacing: 0;
 }
 
 .sets--effort .set-type {
@@ -2460,13 +2701,11 @@ button.plan-row__link {
   display: block;
   min-width: 0;
   min-height: var(--tap-min);
-  /* It runs under the box, so it keeps the row's left inset on the right
-     too, off the row's edge. */
-  padding: var(--space-1) var(--row-pad-left) var(--space-1) 0;
+  padding: 0 var(--row-pad-left) var(--space-2) 0;
   white-space: normal;
   font-size: inherit;
   font-weight: inherit;
-  line-height: var(--lh-tight);
+  line-height: var(--lh-snug);
   text-align: left;
 }
 
@@ -2480,28 +2719,11 @@ button.plan-row__link {
   white-space: nowrap;
 }
 
-.set-type:focus-visible,
-.set-stages:focus-visible {
-  outline-offset: calc(var(--focus-w) * -1);
-  border-radius: var(--radius-row);
-}
-
-.set-row--skipped .set-type {
-  color: var(--text-3);
-}
-
 .set-row--skipped .set-stages {
-  color: var(--text-3);
   text-decoration: line-through;
 }
 
 /* ── Collapsed exercise (§7.12) ── */
-.ex-collapsed {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
 .ex-collapsed.is-new {
   animation: fade-in var(--dur-base) var(--ease-out);
 }
@@ -2510,32 +2732,30 @@ button.plan-row__link {
   from { opacity: 0; }
 }
 
-.ex-collapsed__row {
+.ex-sets {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--label-gap);
   min-width: 0;
 }
 
-.ex-collapsed__weight {
+.ex-sets__weight {
   flex: none;
-  line-height: var(--lh-none);
 }
 
-.ex-collapsed__weight .num {
-  font-size: var(--fs-num-md);
+.ex-sets__weight .num {
+  font-weight: var(--weight-semibold);
+}
+
+.ex-sets__weight .unit {
   font-weight: var(--weight-medium);
-}
-
-.ex-collapsed__weight .unit {
-  font-size: var(--fs-unit-sm);
 }
 
 /* Chips stay on one line and scroll sideways if they run out of room. */
 .set-chips {
   display: flex;
   flex: 1;
-  gap: var(--space-1);
+  gap: var(--rep-chip-gap);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -2554,35 +2774,31 @@ button.plan-row__link {
   align-items: center;
   justify-content: center;
   gap: var(--gap-hair);
-  min-width: var(--check-box);
-  height: var(--check-box);
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-check);
-  font-size: var(--fs-num-sm);
+  min-width: var(--rep-chip);
+  height: var(--rep-chip);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--rep-chip-bg);
+  font-size: var(--fs-caption);
   font-weight: var(--weight-semibold);
 }
 
 /* D or M before a typed set's value (DESIGN §7.13). */
 .set-chip__type {
   font-size: var(--fs-num-xs);
-}
-
-.set-chip--done {
-  background: var(--state-done-bg);
-  color: var(--state-done);
+  color: var(--text-2);
 }
 
 .set-chip--missed {
-  background: var(--state-missed-bg);
-  color: var(--state-missed);
+  padding: 0 var(--rep-chip-gap);
+  color: var(--state-missed-fg);
 }
 
 .set-chip--skipped {
-  background: var(--state-skipped-bg);
   color: var(--state-skipped);
 }
 
-/* ── Dock (§7.14) ── */
+/* ── Action bar (§7.14) ── */
 .dock {
   position: fixed;
   right: 0;
@@ -2590,13 +2806,13 @@ button.plan-row__link {
   left: 0;
   z-index: var(--z-dock);
   background: var(--dock-bg);
-  border-top: var(--hairline) solid var(--dock-border);
+  border-top: var(--line-w) solid var(--dock-border);
 }
 
 .dock__inner {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--label-gap);
   max-width: var(--app-max-w);
   margin: 0 auto;
   padding: var(--space-3) var(--page-x-dense) var(--dock-pad-bottom);
@@ -2610,75 +2826,47 @@ button.plan-row__link {
 
 .dock__row {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--label-gap);
 }
 
 .dock__primary {
   flex: 1;
-  width: 100%;
-  font-size: var(--fs-button-lg);
 }
 
+/* A word space from "Log", not the button's icon gap. */
 .dock__values {
-  font-weight: var(--weight-semibold);
+  margin-left: calc(var(--space-1) * -1);
 }
 
-.dock__more {
-  width: var(--control-h-lg);
-  height: var(--control-h-lg);
+.dock__primary .icon {
+  width: var(--icon);
+  height: var(--icon);
+  stroke-width: var(--icon-stroke-done);
 }
 
-/* ── Rest pill (§7.14) [13] (13.4) ──
-   The rest floats over the content like the tab bar: inset from the sides
-   and the bottom, solid --surface, the glass edge and --shadow-float (rule
-   7). Inside: "Rest · Next · …", the countdown with −15 / +15 and Skip
-   beside it, then a bar that empties. At zero the number turns --ok; the
+/* ── Rest state (§7.14) ──
+   "Rest · Next · …", the countdown in the accent with −15 / +15 and Skip
+   beside it, then a bar that empties. At zero the number turns green; the
    label reading "Go" is the non-colour cue. */
-.dock--rest {
-  bottom: calc(var(--tabbar-inset) + var(--safe-bottom));
-  left: max(var(--tabbar-inset), calc((100% - var(--app-max-w)) / 2 + var(--tabbar-inset)));
-  right: max(var(--tabbar-inset), calc((100% - var(--app-max-w)) / 2 + var(--tabbar-inset)));
-  padding: var(--space-3) var(--space-4);
-  background: var(--surface);
-  border-top: 0;
-  border-radius: var(--radius-bar);
-  box-shadow: var(--shadow-float);
-}
-
-.dock--rest::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  padding: var(--edge-w);
-  border-radius: inherit;
-  background: linear-gradient(var(--edge-hi), var(--edge-lo));
-  -webkit-mask-image:
-    linear-gradient(var(--mask-solid) 0 0),
-    linear-gradient(var(--mask-solid) 0 0);
-  -webkit-mask-clip: content-box, border-box;
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
-
 .rest {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--label-gap);
 }
 
 .rest__head {
   overflow: hidden;
-  font-size: var(--fs-body-sm);
-  line-height: var(--lh-snug);
-  color: var(--text-3);
+  font-size: var(--fs-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--lh-label);
+  color: var(--text-2);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .rest__label {
   font-weight: var(--weight-semibold);
-  color: var(--text-2);
+  color: var(--text);
 }
 
 .rest__row {
@@ -2692,13 +2880,14 @@ button.plan-row__link {
   min-width: 0;
   font-size: var(--fs-num-lg);
   font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-num-lg);
+  letter-spacing: var(--tracking-hero-s);
   line-height: var(--lh-none);
-  color: var(--text);
+  color: var(--accent);
 }
 
+.rest--go .rest__label,
 .rest--go .rest__count {
-  color: var(--ok);
+  color: var(--state-done-fg);
 }
 
 .rest__controls {
@@ -2707,28 +2896,34 @@ button.plan-row__link {
   gap: var(--space-2);
 }
 
-/* −15 / +15 are round, and values: tabular figures. */
+.rest__controls > .btn {
+  padding-inline: var(--btn-pad-x-sm);
+}
+
 .rest__controls > .btn--secondary {
-  width: var(--control-h-sm);
-  padding: 0;
+  width: var(--control-h-lg);
+  padding-inline: 0;
+  font-size: var(--fs-button-sm);
 }
 
-.rest__controls > .btn--secondary .btn__label {
-  font-family: var(--font-num);
-  font-size: var(--fs-body-sm);
-  font-variant-numeric: tabular-nums;
+/* A running rest or hold is now, so its bar is the accent. */
+.rest__bar > .progress__fill,
+.hold__bar > .progress__fill {
+  background: var(--progress-current);
 }
 
-.rest__bar {
+.rest__bar,
+.hold__bar {
   flex: none;
   width: 100%;
 }
 
 /* ── Hold state (§7.14) ──
-   A 3 · 2 · 1 count-in, number only; then the count up with "/ 0:45" in
-   --text-3 and a bar that fills. At the target the number turns --ok and
-   a check shows (the non-colour cue); counting carries on. The bar keeps
-   its space through the count-in, so the dock's height doesn't change. */
+   A 3 · 2 · 1 count-in, number only; then the count up in the accent with
+   "/ 0:45" in gray and a bar that fills. At the target the number and bar
+   turn green and a check shows (the non-colour cue); counting carries on.
+   The bar keeps its space through the count-in, so the bar's height
+   doesn't change. */
 .hold {
   display: flex;
   flex-direction: column;
@@ -2749,22 +2944,32 @@ button.plan-row__link {
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-num-lg);
   line-height: var(--lh-none);
-  color: var(--text);
+  color: var(--accent);
 }
 
 .hold__of {
   font-size: var(--fs-num-md);
-  color: var(--text-3);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-num-md);
+  color: var(--text-2);
 }
 
 .hold__ok {
   display: none;
   align-self: center;
-  color: var(--ok);
+  color: var(--state-done-fg);
+}
+
+.hold__ok .icon {
+  stroke-width: var(--icon-stroke-done);
 }
 
 .hold--ok .hold__count {
-  color: var(--ok);
+  color: var(--state-done-fg);
+}
+
+.hold--ok .hold__bar > .progress__fill {
+  background: var(--progress-fill);
 }
 
 .hold--ok .hold__ok {
@@ -2779,28 +2984,19 @@ button.plan-row__link {
   visibility: hidden;
 }
 
-.hold__bar {
-  flex: none;
-  width: 100%;
-}
-
 /* ── Effort picker (§7.5) ── */
 .pick {
   display: flex;
   align-items: center;
-  gap: var(--gap-hair);
+  gap: var(--key-gap);
   min-width: 0;
-  padding: var(--space-1);
-  background: var(--pick-bg);
-  border: var(--hairline) solid var(--pick-border);
-  border-radius: var(--radius-pill);
 }
 
+/* As narrow as its text, so six keys fit beside it at 360. */
 .pick__label {
   flex: none;
-  padding: 0 var(--space-2);
   font-size: var(--fs-label);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-label);
   color: var(--text-3);
 }
@@ -2809,7 +3005,7 @@ button.plan-row__link {
   position: relative;
   display: flex;
   flex: 1;
-  gap: var(--gap-hair);
+  gap: var(--key-gap);
   min-width: 0;
 }
 
@@ -2826,30 +3022,23 @@ button.plan-row__link {
 }
 
 .pick__value {
+  --key-h: var(--control-h);
   display: flex;
   align-items: center;
   justify-content: center;
   flex: 1 0 var(--tap-min);
   min-width: var(--tap-min);
-  height: var(--tap-min);
-  border-radius: var(--radius-pill);
-  color: var(--pick-fg);
+  min-height: var(--key-h);
+  border-radius: var(--radius-key);
+  color: var(--text);
   font-size: var(--fs-button-lg);
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
+  font-weight: var(--weight-semibold);
 }
 
 .pick__values--scroll .pick__value {
   flex: none;
-  width: var(--tap-min);
+  width: var(--control-h);
   scroll-snap-align: center;
-}
-
-.pick__value[aria-pressed="true"] {
-  background: var(--pick-selected-bg);
-  color: var(--pick-selected-fg);
-  font-weight: var(--weight-semibold);
 }
 
 .pick__value:focus-visible {
@@ -2864,19 +3053,19 @@ button.plan-row__link {
   margin: 0;
   padding: 0;
   list-style: none;
-  border: var(--hairline) solid var(--line-1);
+  border: var(--line-w) solid var(--line);
   border-radius: var(--radius-input);
 }
 
 .part + .part {
-  border-top: var(--hairline) solid var(--line-1);
+  border-top: var(--line-w) solid var(--line);
 }
 
 .part__row {
   display: grid;
   grid-template-columns: var(--col-set) minmax(0, 1fr) minmax(0, 1fr) var(--col-action);
   align-items: center;
-  column-gap: var(--col-gap);
+  column-gap: var(--space-2);
   padding-left: var(--row-pad-left);
 }
 
@@ -2885,8 +3074,9 @@ button.plan-row__link {
 }
 
 .part__n {
-  color: var(--text-3);
-  font-size: var(--fs-num-sm);
+  color: var(--text-2);
+  font-size: var(--fs-num-row);
+  font-weight: var(--weight-semibold);
 }
 
 .part__value {
@@ -2896,12 +3086,20 @@ button.plan-row__link {
   min-height: var(--tap-min);
   padding: 0 var(--space-2);
   border-radius: var(--radius-row);
-  font-size: var(--fs-body);
+  font-size: var(--fs-num-row);
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
 }
 
+.part__value .unit {
+  font-size: var(--fs-unit-sm);
+  font-weight: var(--weight-medium);
+}
+
+/* The value whose stepper is open below. */
 .part__value[aria-expanded="true"] {
-  background: var(--raised);
+  background: var(--key-selected-face);
+  color: var(--key-selected-fg);
 }
 
 .part__value--blank {
@@ -2937,19 +3135,15 @@ button.plan-row__link {
 }
 
 /* The Last workout sheet's hero (DESIGN §7.17 [15]): Duration, Sets and
-   Exercises in three columns spread across the card, at --fs-num-lg so
-   "1:12:30" still fits all three on one row at 360. */
+   Exercises in three columns spread across the card. */
 .summary__stats--three {
   justify-content: space-between;
   column-gap: var(--space-4);
 }
 
-.summary__stats--three .summary__num {
-  font-size: var(--fs-num-lg);
-}
-
+/* --fs-num-lg, so "1:12:30" fits beside the other stats at 360. */
 .summary__num {
-  font-size: var(--fs-num-xl);
+  font-size: var(--fs-num-lg);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-num-lg);
   line-height: var(--lh-none);
@@ -2967,14 +3161,14 @@ button.plan-row__link {
 }
 
 /* --------------------------------------------------------------------------
-   History (DESIGN §8): months of grouped lists; a session's detail with
-   its Date / Duration / Sets list [11], exercise cards in their logged
-   states, then Delete session.
+   History (DESIGN §8): the training calendar, then a section of session
+   keys per month; a session's detail with its Date / Duration / Sets list
+   [11], exercise cards in their logged states, then Delete session.
    -------------------------------------------------------------------------- */
 .history-detail {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--section-gap);
 }
 
 .history-detail__actions,
@@ -2985,12 +3179,9 @@ button.plan-row__link {
 
 /* --------------------------------------------------------------------------
    Training calendar (DESIGN §7.20), above History's months: 17 columns of
-   weeks with month names above them, a legend and this week's counts.
+   weeks with month names above them, a legend and this week's counts. A flat
+   gray panel: nothing in it can be tapped.
    -------------------------------------------------------------------------- */
-.calendar {
-  gap: var(--space-3);
-}
-
 .calendar__chart {
   display: flex;
   flex-direction: column;
@@ -3012,7 +3203,9 @@ button.plan-row__link {
 
 /* Names are wider than a column and run on into the next. */
 .calendar__month {
-  font-size: var(--fs-micro);
+  font-size: var(--fs-label);
+  font-weight: var(--weight-medium);
+  line-height: var(--lh-label);
   white-space: nowrap;
   color: var(--text-3);
 }
@@ -3065,28 +3258,53 @@ button.plan-row__link {
 }
 
 .calendar__week {
-  font-size: var(--fs-body-sm);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-meta);
   text-align: center;
   color: var(--text-2);
 }
 
-/* --------------------------------------------------------------------------
-   Settings (DESIGN §8): each setting is a tile under its section label; the
-   accent is a 4 × 2 grid of swatches; Data has the sync row, Export and
-   Import side by side, and one line of import feedback.
-   -------------------------------------------------------------------------- */
-.setting-tile {
-  padding: var(--row-pad-y) var(--space-4);
-  background: var(--surface);
-  border: var(--hairline) solid var(--line-1);
-  border-radius: var(--radius-tile);
+/* The numbers that matter in a meta line, as on Train. */
+.calendar__week .num {
+  font-weight: var(--weight-semibold);
+  color: var(--text);
 }
 
+/* --------------------------------------------------------------------------
+   Settings (DESIGN §8): each setting is a flat card under its section
+   label; the accent is one row of swatches; Data has the sync row, Export
+   and Import side by side, and one line of import feedback.
+   -------------------------------------------------------------------------- */
+/* Flat, because a card holds its own keys. Plan's one setting (Workouts per
+   week) sits on the page. */
+.screen--settings .setting-tile {
+  padding: var(--space-4) var(--row-pad-y) var(--row-pad-y);
+  border: var(--line-w) solid var(--card-border);
+  border-radius: var(--radius-card);
+  background: var(--card-bg);
+}
+
+.screen--settings .switch-row {
+  border-radius: var(--radius-card);
+}
+
+/* A setting's name reads like a row title ("Keep screen awake"). */
+.setting-tile .field__label {
+  font-size: var(--fs-body);
+  color: var(--text);
+}
+
+.screen--settings .setting-tile .field__label {
+  font-weight: var(--weight-semibold);
+}
+
+/* As many circles as fit: one row on any phone, more when zoomed in. */
 .swatches {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4) var(--space-2);
-  padding-top: var(--space-1);
+  grid-template-columns: repeat(auto-fit, var(--swatch));
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-1);
+  padding-top: var(--space-2);
 }
 
 /* The button is the circle plus its name, so the target is taller than
@@ -3095,53 +3313,61 @@ button.plan-row__link {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: var(--tap-min-calm);
-  border-radius: var(--radius-input);
+  gap: var(--row-gap-keys);
+  border-radius: var(--radius-key);
 }
 
-.swatch[data-swatch="lime"]   { --swatch-fill: var(--swatch-lime); }
-.swatch[data-swatch="orange"] { --swatch-fill: var(--swatch-orange); }
-.swatch[data-swatch="blue"]   { --swatch-fill: var(--swatch-blue); }
-.swatch[data-swatch="white"]  { --swatch-fill: var(--swatch-white); }
-.swatch[data-swatch="pink"]   { --swatch-fill: var(--swatch-pink); }
-.swatch[data-swatch="violet"] { --swatch-fill: var(--swatch-violet); }
-.swatch[data-swatch="aqua"]   { --swatch-fill: var(--swatch-aqua); }
-.swatch[data-swatch="sand"]   { --swatch-fill: var(--swatch-sand); }
-
+/* A filled key in its own accent (data-accent). */
 .swatch__dot {
   position: relative;
   display: grid;
   place-items: center;
   width: var(--swatch);
   height: var(--swatch);
+  padding-bottom: var(--key-edge-w);
   border-radius: var(--radius-pill);
-  background: var(--swatch-fill);
-  /* Only the selected swatch has a check, and it is the current accent. */
+  background: var(--accent);
+  box-shadow: inset 0 calc(var(--key-edge-w) * -1) 0 var(--accent-dark);
   color: var(--on-accent);
-  transition: transform var(--dur-instant) var(--ease-out);
+}
+
+.swatch__dot .icon {
+  stroke-width: var(--icon-stroke-check);
 }
 
 .swatch:active .swatch__dot {
-  transform: scale(var(--press-scale));
+  height: calc(var(--swatch) - var(--key-edge-w));
+  margin-bottom: var(--key-edge-w);
+  padding-bottom: 0;
+  box-shadow: none;
+  transform: translateY(var(--key-edge-w));
 }
 
 .swatch[aria-checked="true"] .swatch__dot::before {
   content: '';
   position: absolute;
   inset: calc((var(--swatch-ring) + var(--swatch-ring-offset)) * -1);
-  border: var(--swatch-ring) solid var(--text);
+  border: var(--swatch-ring) solid var(--accent);
   border-radius: var(--radius-pill);
 }
 
 .swatch__name {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: var(--fs-micro);
-  color: var(--text-3);
-  text-overflow: ellipsis;
+  font-size: var(--fs-label);
+  font-weight: var(--weight-medium);
+  line-height: var(--lh-label);
+  color: var(--text-2);
   white-space: nowrap;
+}
+
+/* The focus ring goes round the name, clear of the chosen circle's ring. */
+.swatch:focus-visible {
+  outline: none;
+}
+
+.swatch:focus-visible .swatch__name {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--bar-radius);
 }
 
 .swatch[aria-checked="true"] .swatch__name {
@@ -3296,14 +3522,15 @@ button.plan-row__link {
 
 .muscle-bars__bar {
   align-self: center;
-  min-width: var(--progress-h-lg);
-  height: var(--progress-h-lg);
-  border-radius: var(--bar-radius);
+  min-width: var(--bar-h);
+  height: var(--bar-h);
+  border-radius: var(--radius-pill);
   background: var(--muscle-level);
 }
 
 .muscle-bars__sets {
   font-size: var(--fs-num-sm);
+  font-weight: var(--weight-semibold);
   text-align: right;
 }
 
@@ -3313,8 +3540,8 @@ button.plan-row__link {
 }
 
 .muscle-bars--compact .muscle-bars__bar {
-  min-width: var(--progress-h);
-  height: var(--progress-h);
+  min-width: var(--bar-h-sm);
+  height: var(--bar-h-sm);
 }
 
 /* Zones: the first row is invisible and has no height. Its cells stack
@@ -3344,18 +3571,16 @@ button.plan-row__link {
   color: var(--text-2);
 }
 
-/* Plan's strip: the whole card is one button, with the figure, the zones
-   and a chevron in a row. Without the figure, the zones fill the card. */
+/* Plan's strip: one big key, with the figure, the zones and a chevron in a
+   row. Without the figure, the zones fill it. The strokes between muscles
+   match the key. */
 .muscle-strip {
+  --muscle-gap: var(--key-face);
   flex-direction: row;
   align-items: center;
   width: 100%;
+  padding: var(--space-3) var(--summary-pad-end) var(--space-3) var(--row-pad-y);
   text-align: left;
-  transition: transform var(--dur-instant) var(--ease-out);
-}
-
-.muscle-strip:active {
-  transform: scale(var(--press-scale));
 }
 
 /* Swatch, name, number: the rows share the columns. */
@@ -3379,6 +3604,7 @@ button.plan-row__link {
 
 .muscle-strip__count {
   font-size: var(--fs-num-sm);
+  font-weight: var(--weight-semibold);
   text-align: right;
 }
 
@@ -3389,25 +3615,29 @@ button.plan-row__link {
 .muscle-figure--thumb {
   flex: none;
   grid-template-columns: repeat(2, var(--figure-w-2xs));
+  column-gap: var(--gap-hair);
+}
+
+/* The summary card: one big key. */
+.last-workout {
+  gap: var(--summary-gap);
 }
 
 .last-workout__text {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-1);
   min-width: 0;
 }
 
 .last-workout__name {
   display: -webkit-box;
-  margin-bottom: var(--space-1);
   overflow: hidden;
   overflow-wrap: anywhere;
-  font-size: var(--fs-section);
+  font-size: var(--fs-card-name);
   font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-section);
-  line-height: var(--lh-tight);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--lh-title-s);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -3416,25 +3646,38 @@ button.plan-row__link {
 .last-workout__meta,
 .last-workout__muscles {
   font-size: var(--fs-caption);
+  line-height: var(--lh-meta);
+  color: var(--text-3);
 }
 
-.last-workout__meta {
-  color: var(--text-2);
+.last-workout__forces {
+  font-weight: var(--weight-semibold);
+  color: var(--text);
 }
 
 .last-workout__muscles {
   display: -webkit-box;
   overflow: hidden;
-  color: var(--text-3);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
 
+.muscle-strip > .row__chev {
+  color: var(--text-2);
+}
+
+.muscle-strip > .row__chev .icon {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  stroke-width: var(--icon-stroke-strong);
+}
+
 /* The strip's sheet. The sizer is an invisible copy with the longest zone
-   open, in the same grid cell, so the sheet keeps its height. */
+   open, in the same grid cell, so the sheet keeps its height. The space
+   above is only room for the first chip's focus ring. */
 .sheet--zones .sheet__content {
-  padding-block: var(--space-2);
+  padding-block: var(--space-1) var(--space-2);
 }
 
 .zone-sheet {
@@ -3451,10 +3694,10 @@ button.plan-row__link {
 }
 
 /* --------------------------------------------------------------------------
-   Stats (DESIGN §7.15–7.16, §8): the Muscles / Lifts control, then the
-   muscle map or a full-width lift card per row; an exercise's detail
-   with the e1RM hero, the line chart, the rep-max table and the
-   calculator. The summary's New bests rows are here too.
+   Stats (DESIGN §7.15–7.16, §8): the Muscles / Lifts / Cardio control, then
+   the muscle map or a full-width key per lift or activity; an exercise's
+   detail with its hero, charts, rep-max table and calculator on flat gray
+   panels. The summary's New bests rows are here too.
    -------------------------------------------------------------------------- */
 .progress-overview {
   display: flex;
@@ -3471,8 +3714,9 @@ button.plan-row__link {
   list-style: none;
 }
 
-/* The whole card is the link. The name runs across the top; the e1RM and
-   the footer stack on the left, with the bars beside them on the right. */
+/* The whole card is the link, so it's a key (All cardio isn't one: it's a
+   panel). The name runs across the top; the number and the footer stack on
+   the left, with the bars beside them on the right. */
 .lift-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -3481,13 +3725,12 @@ button.plan-row__link {
     "hero bars"
     "foot bars";
   column-gap: var(--space-4);
-  row-gap: var(--space-2);
+  row-gap: var(--space-1);
   align-items: end;
-  transition: transform var(--dur-instant) var(--ease-out);
 }
 
-.lift-card:is(a):active {
-  transform: scale(var(--press-scale));
+a.lift-card {
+  padding-inline: var(--row-pad-y);
 }
 
 .lift-card__head {
@@ -3503,30 +3746,50 @@ button.plan-row__link {
 .lift-card__name {
   flex: 1;
   min-width: 0;
-  color: var(--text-2);
+  font-size: var(--fs-button-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-button);
   overflow-wrap: anywhere;
+}
+
+/* The detail's one hero number, with its unit beside it. A card's number
+   and the calculator's result are a size down. */
+.e1rm-hero,
+.lift-card__hero {
+  display: flex;
+  align-items: baseline;
+  font-size: var(--fs-num-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-num-lg);
+  line-height: var(--lh-hero);
+}
+
+.lift-card__hero,
+.calc__result > .e1rm-hero {
+  font-size: var(--fs-num-lg);
+  letter-spacing: var(--tracking-hero-s);
+  line-height: var(--lh-hero-s);
 }
 
 .lift-card__hero {
   grid-area: hero;
 }
 
-/* e1RM: --fs-num-xl with its unit beside it at --fs-unit-lg (DESIGN §4.2). */
-.e1rm-hero {
-  display: flex;
-  align-items: baseline;
-  font-size: var(--fs-num-xl);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-num-lg);
+/* The size comes from the number's box, not from .num. */
+.e1rm-hero > .num,
+.lift-card__hero > .num {
+  letter-spacing: inherit;
+}
+
+.e1rm-hero > .unit,
+.lift-card__hero > .unit {
+  font-size: var(--fs-unit);
+  font-weight: var(--weight-medium);
   line-height: var(--lh-none);
 }
 
-.e1rm-hero > .unit {
-  font-size: var(--fs-unit-lg);
-  font-weight: var(--weight-regular);
-}
-
-/* Mini bars (§7.15): heights are set inline from js/progress.js. */
+/* Mini bars (§7.15): gray, the newest in the accent. Heights are set inline
+   from js/progress.js. A best is said by the PR tag, not by its bar. */
 .bars {
   display: flex;
   align-items: flex-end;
@@ -3542,12 +3805,12 @@ button.plan-row__link {
   background: var(--chart-bar);
 }
 
-.bar--latest {
-  background: var(--chart-bar-latest);
+.lift-card .bar:not(.bar--latest) {
+  background: var(--chart-bar-card);
 }
 
-.bar--pr {
-  background: var(--chart-bar-pr);
+.bar--latest {
+  background: var(--chart-bar-latest);
 }
 
 .bar--empty {
@@ -3562,6 +3825,7 @@ button.plan-row__link {
   min-width: 0;
   overflow: hidden;
   font-size: var(--fs-caption);
+  line-height: var(--lh-meta);
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -3570,34 +3834,24 @@ button.plan-row__link {
   color: var(--delta-up);
 }
 
-/* Cardio cards [11] (§7.15): the hero is --fs-num-lg (a week's time can be
-   10:45:00), its column as wide as the hero, the bars taking the rest. */
+/* Cardio cards [11] (§7.15): a week's time can be 10:45:00, so the number's
+   column is as wide as the number, the bars taking the rest. */
 .lift-card--cardio {
   grid-template-columns: auto minmax(0, 1fr);
 }
 
-.cardio-hero {
-  display: flex;
-  align-items: baseline;
-  font-size: var(--fs-num-lg);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-num-lg);
-  line-height: var(--lh-none);
-}
-
-.cardio-hero > .unit {
-  font-size: var(--fs-unit);
-  font-weight: var(--weight-regular);
-}
-
 /* Weekly bars run from zero, so a short week still needs to show. */
 .bars--weeks > .bar:not(.bar--empty) {
-  min-height: var(--progress-h);
+  min-height: var(--bar-h-sm);
 }
 
 /* Bests: values in --text, units beside them. */
 .best__value {
   color: var(--text);
+}
+
+.best__value > .num {
+  font-weight: var(--weight-semibold);
 }
 
 /* Weekly distance [11] (§7.16): bars on a 0 / middle / top axis, labels
@@ -3660,7 +3914,7 @@ button.plan-row__link {
 .lift-detail {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--section-gap);
 }
 
 .lift-detail > .section + .section {
@@ -3668,13 +3922,12 @@ button.plan-row__link {
 }
 
 .lift-detail__hero {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 
 .lift-detail__source {
   font-size: var(--fs-caption);
+  line-height: var(--lh-meta);
   color: var(--text-3);
 }
 
@@ -3709,11 +3962,11 @@ button.plan-row__link {
   stroke-width: var(--hairline);
 }
 
-/* Labels are drawn over the line with a --surface knockout round each
-   glyph, so a line crossing "9:15" never runs through it [13]. */
+/* Labels are drawn over the line with a knockout in the panel's colour
+   round each glyph, so a line crossing "9:15" never runs through it. */
 .chart__axis {
   fill: var(--chart-axis);
-  stroke: var(--surface);
+  stroke: var(--chart-bg);
   stroke-width: calc(var(--chart-line-w) * 2);
   stroke-linejoin: round;
   paint-order: stroke;
@@ -3731,28 +3984,31 @@ button.plan-row__link {
   stroke-linecap: round;
 }
 
-/* Every session is an open circle on the line [13]; the latest (and the
-   one being scrubbed) is filled. */
+/* Every session is an open circle on the line; the latest (and the
+   one being scrubbed) is filled with the accent, ring and all, so it's the
+   same size. */
 .chart__dot {
-  fill: var(--surface);
+  fill: var(--chart-bg);
   stroke: var(--chart-line);
   stroke-width: var(--chart-line-w);
 }
 
 .chart__point {
   fill: var(--chart-point);
-  stroke: var(--surface);
+  stroke: var(--chart-point);
   stroke-width: var(--chart-line-w);
 }
 
 .chart__rule {
-  stroke: var(--line-2);
+  stroke: var(--chart-rule);
   stroke-width: var(--hairline);
 }
 
-/* The scrub label's tooltip card [13]: one step below the chart's card. */
+/* The scrub label's card: flat with an outline, to stand off the panel. */
 .chart__tip {
-  fill: var(--raised);
+  fill: var(--chart-tip-bg);
+  stroke: var(--chart-tip-border);
+  stroke-width: var(--line-w);
 }
 
 .chart__value {
@@ -3763,7 +4019,7 @@ button.plan-row__link {
 .chart__value-num {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-num);
 }
 
@@ -3772,12 +4028,12 @@ button.plan-row__link {
   fill: var(--text-3);
 }
 
-/* ── Rep-max table (§7.16): a grouped list card of 12 rows ── */
+/* ── Rep-max table (§7.16): 12 rows on one panel. The wrapper and the outer
+   cells share its side padding, so the marked row can reach past the text. ── */
 .repmax {
-  overflow: hidden;
-  background: var(--card-bg);
-  border: var(--hairline) solid var(--card-border);
-  border-radius: var(--radius-card);
+  padding: var(--space-2);
+  border-radius: var(--radius-panel);
+  background: var(--fill);
 }
 
 .repmax__table {
@@ -3786,16 +4042,20 @@ button.plan-row__link {
 }
 
 .repmax__table tr + tr {
-  border-top: var(--hairline) solid var(--line-1);
+  border-top: var(--hairline) solid var(--divider);
 }
 
 .repmax__table th,
 .repmax__table td {
   height: var(--tap-min);
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-3) 0 0;
   font-weight: var(--weight-regular);
   text-align: left;
   white-space: nowrap;
+}
+
+.repmax__table .repmax__reps {
+  padding-left: var(--space-2);
 }
 
 .repmax__reps .num {
@@ -3806,14 +4066,39 @@ button.plan-row__link {
   width: 100%;
 }
 
+.repmax__weight .num {
+  font-weight: var(--weight-semibold);
+}
+
 /* Under the table so it outranks the cells' text-align: left. */
 .repmax__table .repmax__pct {
+  padding-right: var(--space-2);
   color: var(--text-3);
   text-align: right;
 }
 
-.repmax__row--source {
-  background: var(--raised);
+/* The best set's reps: a darker row with its reps in ink, 800. It has no
+   hairlines, which would run into its round corners. */
+.repmax__row--source > * {
+  background: var(--track);
+}
+
+.repmax__row--source > :first-child {
+  border-radius: var(--radius-row) 0 0 var(--radius-row);
+}
+
+.repmax__row--source > :last-child {
+  border-radius: 0 var(--radius-row) var(--radius-row) 0;
+}
+
+.repmax__row--source .repmax__reps .num {
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+
+.repmax__table .repmax__row--source,
+.repmax__table .repmax__row--source + tr {
+  border-top-color: transparent;
 }
 
 /* ── Calculator (§7.16) ── */
@@ -3824,7 +4109,7 @@ button.plan-row__link {
 }
 
 .calc__result {
-  min-height: var(--fs-num-xl);
+  min-height: var(--lh-hero-s);
 }
 
 .calc__message {
@@ -3849,6 +4134,10 @@ button.plan-row__link {
    group (the .section gap between them), rows of name, sub line and a
    trailing play in --text-3 (.row__trail's colour).
    -------------------------------------------------------------------------- */
+.start-sheet {
+  padding-block: var(--space-3) var(--space-1);
+}
+
 .start-row__play {
   display: inline-flex;
 }
@@ -3861,6 +4150,7 @@ button.plan-row__link {
   display: flex;
   flex-direction: column;
   gap: var(--section-gap);
+  padding-bottom: var(--space-1);
 }
 
 .last-sheet > .section + .section {
@@ -3883,4 +4173,185 @@ button.plan-row__link {
 
 .last-sets__set {
   white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Zoomed in (≤ 300px): 200% zoom makes a 390px phone 195px wide, and a 360px
+   one 180px. Things that sit side by side stack, names wrap, and a set table
+   scrolls sideways in its card, so the page never does. Figures beside text
+   go: the text says the same. Media queries can't read tokens; tokens.css has
+   the same 300px, so change the two together.
+   -------------------------------------------------------------------------- */
+@media (max-width: 300px) {
+  .btn {
+    padding-block: var(--space-1);
+    white-space: normal;
+    text-align: center;
+  }
+
+  .btn--primary,
+  .btn--strong {
+    padding-bottom: calc(var(--space-1) + var(--key-edge-w));
+  }
+
+  .btn__label,
+  .dock__values {
+    overflow: visible;
+    white-space: normal;
+  }
+
+  .screen-head__row,
+  .sheet__head,
+  .segmented,
+  .pick,
+  .ex-head,
+  .rest__row,
+  .settings-data__actions,
+  .row:has(> .row__trail),
+  .plan-row {
+    flex-wrap: wrap;
+  }
+
+  /* The header: the keys, then the name and the time under them. */
+  .session-head__row {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+  }
+
+  .session-head__mid {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  /* The tile and the ⋯, then the name and the weight under them. */
+  .ex-head {
+    justify-content: space-between;
+  }
+
+  .ex-head__text {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .sets {
+    overflow-x: auto;
+  }
+
+  .set-row {
+    min-width: var(--sets-min-w);
+  }
+
+  .why,
+  .dock__context,
+  .rest__head,
+  .row__title,
+  .row__sub,
+  .today-card__name,
+  .today-card__sub,
+  .cardio-line__exercise,
+  .slot-target {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .cardio-line {
+    flex-wrap: wrap;
+  }
+
+  .workout-card > .today-card__head {
+    flex-wrap: wrap;
+  }
+
+  .slot-sub {
+    flex-wrap: wrap;
+    height: auto;
+  }
+
+  /* A row's name takes the line; its value or switch goes under it. */
+  .plan-row__link {
+    flex: 1 0 calc(100% - var(--tap-min) - var(--row-pad-y));
+  }
+
+  .row:has(> .row__trail) > .row__text {
+    flex: 1 0 calc(100% - var(--icon-lg) - var(--row-pad-y));
+  }
+
+  .plan-row__end,
+  .row__trail {
+    margin-left: auto;
+  }
+
+  .muscle-strip > .muscle-figure,
+  .exercise-info > .muscle-figure {
+    display: none;
+  }
+
+  /* The value, then − and + under it. */
+  .stepper {
+    flex-wrap: wrap;
+  }
+
+  .stepper__value,
+  .stepper__input {
+    order: -1;
+    flex: 1 0 100%;
+  }
+
+  .stepper__btn {
+    flex: 1;
+  }
+
+  .quick-chips {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(var(--control-h-lg), 1fr));
+  }
+
+  .pick__values {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .rest__count {
+    flex-basis: 100%;
+  }
+
+  .dock__primary > .icon {
+    display: none;
+  }
+
+  .part__value {
+    flex-wrap: wrap;
+    align-content: center;
+    padding: 0;
+  }
+
+  .sheet__title {
+    flex-basis: auto;
+  }
+
+  .sheet__actions {
+    margin-left: auto;
+  }
+
+  .sheet--save-log .sheet__foot {
+    flex-direction: column;
+  }
+
+  .muscle-figure--small {
+    grid-template-columns: repeat(2, minmax(0, var(--figure-w-sm)));
+  }
+
+  .switch-row {
+    gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+
+  .repmax__table {
+    font-size: var(--fs-caption);
+  }
+
+  .repmax__table th,
+  .repmax__table td {
+    padding-right: var(--space-1);
+  }
 }

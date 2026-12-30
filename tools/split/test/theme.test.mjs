@@ -18,14 +18,14 @@ test('themeAttributes: every accent passes through', () => {
   for (const accent of ACCENTS) assert.equal(themeAttributes({ accent }).accent, accent);
 });
 
-test('themeAttributes: unknown or missing values fall back to System and lime', () => {
+test('themeAttributes: unknown or missing values fall back to System and blue', () => {
   for (const settings of [{}, undefined, null, { theme: 'Dark', accent: 'green' }, { theme: 3, accent: null }]) {
-    assert.deepEqual(themeAttributes(settings), { theme: null, accent: 'lime' }, JSON.stringify(settings));
+    assert.deepEqual(themeAttributes(settings), { theme: null, accent: 'blue' }, JSON.stringify(settings));
   }
 });
 
 test('themeCache: the copy the pre-paint script reads', () => {
-  assert.deepEqual(themeCache({ theme: 'system', accent: 'sand' }), { theme: 'system', accent: 'sand' });
+  assert.deepEqual(themeCache({ theme: 'system', accent: 'ocean' }), { theme: 'system', accent: 'ocean' });
   assert.deepEqual(themeCache({ theme: 'dark', accent: 'blue' }), { theme: 'dark', accent: 'blue' });
-  assert.deepEqual(themeCache({ theme: 'nope' }), { theme: 'system', accent: 'lime' });
+  assert.deepEqual(themeCache({ theme: 'nope' }), { theme: 'system', accent: 'blue' });
 });

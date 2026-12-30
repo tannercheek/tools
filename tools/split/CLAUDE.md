@@ -1,12 +1,13 @@
 # CLAUDE.md — Split
 
-Rules for Claude Code working in `tools/split/`. Before doing anything, read **SPEC.md, PLAN.md, DESIGN.md and tokens.css**. DESIGN.md and tokens.css arrive from the design chat; steps 1.1–1.6 don't need them.
+Rules for Claude Code working in `tools/split/`. Before doing anything, read **SPEC.md, PLAN.md, DESIGN.md and tokens.css**, and `docs/Playful-design-system.md` for anything visual. DESIGN.md and tokens.css arrive from the design chat; steps 1.1–1.6 don't need them.
 
 ---
 
 ## Which doc wins
 
-- **SPEC.md decides what to build. DESIGN.md decides how it looks.** If they disagree about what exists, SPEC wins. Tell me about the conflict.
+- **SPEC.md decides what to build. `docs/Playful-design-system.md` decides how it looks:** colour, type, spacing, shape, icons and emoji. DESIGN.md still describes the components, layout and behaviour.
+- If SPEC and a design doc disagree about what exists, SPEC wins. If DESIGN.md and the playful doc disagree about the look, the playful doc wins. Where the app's layout differs from the playful doc or its reference images, the app's layout wins. Tell me about the conflict.
 - Text in SPEC and DESIGN tagged with a later phase applies once its PLAN step is done. Until then, keep the current behaviour.
 - If SPEC is silent or ambiguous, **stop and ask**. Don't invent features, settings, fields or screens.
 - If a step shows SPEC is wrong or missing something, propose the SPEC edit as a diff rather than working around it.
@@ -34,7 +35,7 @@ Rules for Claude Code working in `tools/split/`. Before doing anything, read **S
 
 - Vanilla HTML/CSS/JS with ES modules. **No frameworks, no bundler, no build step and no npm dependencies in the app.**
 - Node is only for the scripts in `scripts/` and for tests.
-- Icons: **Lucide**, as inline SVG (24×24, 2px stroke). Copy in only the icons you use.
+- Icons: **Lucide**, as inline SVG (24×24, stroke from `--icon-stroke`). Copy in only the icons you use.
 - Fonts: Geist from Google Fonts. Values use `--font-num` (also Geist since PLAN 13.1) with tabular figures. DESIGN.md says where.
 - Charts and the muscle map are hand-written SVG.
 - **Never use `confirm()`, `prompt()` or `alert()`.** Use the in-page confirmation sheet.
@@ -80,6 +81,8 @@ tools/split/
 │  ├─ build-library.mjs
 │  └─ build-body.mjs     (phase 4)
 ├─ test/                 ← <module>.test.mjs
+├─ docs/
+│  └─ Playful-design-system.md  ← how it looks (phase 17)
 └─ SPEC.md · CLAUDE.md · PLAN.md · DESIGN.md
 ```
 
@@ -91,7 +94,7 @@ Throwaway check pages start with `_` (e.g. `_body-check.html`) so the dashboard 
 - UI modules in `js/ui/` render from state and call the pure modules. **No business rules in UI code.** If you're about to write a progression, rounding or filtering rule in a UI file, it belongs in a pure module.
 - One app state object, loaded at startup. Every change goes through a store function that saves, then the current screen re-renders.
 - Hash routes: `#/today`, `#/plan`, `#/plan/<routineId>`, `#/plan/<routineId>/<workoutId>`, `#/session`, `#/history`, `#/history/<sessionId>`, `#/progress`, `#/progress/<exerciseId>`, `#/settings`. `#/today` is labelled Train and `#/progress` is labelled Stats (phase 5). Don't rename the routes.
-- Theme and accent are set as `data-theme` and `data-accent` on `<html>`. **Never hard-code colours, sizes, radii or durations.** Use tokens.css custom properties. The only exception is the tab bar's literal blur (DESIGN §7.9, phase 5). If a token is missing, say which one and use the nearest existing token in the meantime.
+- Theme and accent are set as `data-theme` and `data-accent` on `<html>`. **Never hard-code colours, sizes, radii or durations.** Use tokens.css custom properties. If a token is missing, say which one and use the nearest existing token in the meantime.
 - Accessible by default: real `<button>`s and `<label>`s, `aria-pressed`/`role="switch"` where the kit uses them, visible focus, and no state shown by colour alone.
 
 ## Data rules
