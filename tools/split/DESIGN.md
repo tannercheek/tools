@@ -136,7 +136,7 @@ Green worked, red didn't. Nothing else is green or red, and each one comes with 
 
 ### 3.3 The only places the accent appears
 
-1. **Selected keys** (§6): the current set row, segments, chips, effort values, picked rows, the lifted row while dragging.
+1. **Selected keys** (§6): the current set row, the segments of a control that sets a value (§7.4), chips, effort values, picked rows, the lifted row while dragging.
 2. **Now:** the current progress pill, the current exercise's tile, a running rest or hold (its number and bar), the "Next" tag on the one workout to do now, "In progress" on the session banner, today in the calendar.
 3. **The active tab** and **switch on**.
 4. **The latest point or bar** in a chart, and the point being scrubbed. The line and the other bars are ink or gray.
@@ -256,15 +256,15 @@ There's no elevation. Every surface is one of four kinds:
 
 | Kind | Look | Used for |
 |---|---|---|
-| **Key** | `--key-face`, `--line-w` `--key-border` outline, `--key-edge-w` `--key-border-edge` at the bottom | Every button, segment, chip, stepper button and row that can be pressed, and cards that are one button |
+| **Key** | `--key-face`, `--line-w` `--key-border` outline, `--key-edge-w` `--key-border-edge` at the bottom | Every button, chip, stepper button and row that can be pressed, segments that set a value (§7.4), and cards that are one button |
 | **Selected key** | `--key-selected-face`, `--key-selected-border`, `--key-selected-edge`, text `--key-selected-fg` | The chosen one of a group, picked rows, the current set row, a row being dragged |
 | **Filled key** | `--button-primary-bg` with a `--button-primary-edge` edge | The one black button |
-| **Flat** | `--fill` with no outline (information panels), or `--card-bg` with a `--card-border` outline and no edge (cards and tiles that hold controls) | Everything that can't be pressed as a whole |
+| **Flat** | `--fill` with no outline (information panels), or `--card-bg` with a `--card-border` outline and no edge (cards and tiles that hold controls) | Everything that can't be pressed as a whole, and the track of a sliding segmented control (§7.4) |
 
 - One rule in `style.css` makes keys and one makes selected keys. Add a new kind of key to those lists instead of drawing it again.
 - A card that holds a button is flat, because controls don't nest. The Library's and Plan's rows look like keys but aren't buttons: their button is stretched over the row, and the check circle, switch, grip or ⋯ sits on top of it.
 - Pressing a key: §9.
-- **Radii:** `--radius-card` (cards), `--radius-panel` (information panels, empty states), `--radius-sheet` (sheet top corners), `--radius-key` (44–48 px keys), `--radius-key-lg` (52–56 px keys and rows), `--radius-tile`, `--radius-row`, `--radius-input`, `--radius-tag` (A1/A2 badges), `--radius-check` (a chart's label). `--radius-pill` is only for switches, tags, progress, check circles, rep chips and swatches.
+- **Radii:** `--radius-card` (cards), `--radius-panel` (information panels, empty states), `--radius-sheet` (sheet top corners), `--radius-key` (44–48 px keys), `--radius-key-lg` (52–56 px keys and rows), `--radius-tile`, `--radius-row`, `--radius-input`, `--radius-tag` (A1/A2 badges), `--radius-check` (a chart's label). `--radius-pill` is only for switches, sliding segments (§7.4), tags, progress, check circles, rep chips and swatches.
 - **Lines** are `--line-w` (2 px). `--hairline` (1 px) is only for dividers inside an information panel and chart gridlines.
 
 ---
@@ -323,11 +323,21 @@ Markup snippets show structure. Styling always goes through tokens.
 
 ### 7.4 Segmented control
 
-- A row of keys, `--key-gap` apart, with no track behind them. Each is `--control-h-sm` tall and grows with its label, in `--fs-body-sm` 800.
-- The selected segment is a selected key. Its outline, edge and fill all change, so it never rests on colour alone.
-- Use `role="radiogroup"` with `role="radio"` and `aria-checked` on each segment.
-- Used for Muscles/Lifts (Muscles first `[5]`; `[11]` Muscles/Lifts/Cardio), Week/Month/All time (`[11]`: Week/Month/All, compact), units, effort column, theme, kind and chart range.
-- **Compact `[11]`:** for a control that sits in a label row, on calm screens only. The same keys, but sized to their labels, at least `--tap-min-calm` wide. Used for the Stats range (§7.17).
+It has two looks. **A control that switches what's shown below it slides. A control that sets a value is a row of keys.**
+
+- **Sliding:** a pill that moves along a track.
+  - Used for Muscles/Lifts/Cardio, the Stats range (Week/Month/All, compact), the chart range (3M/1Y/All), and Distance/Speed in the cardio value fields.
+  - The track is `--fill` with a `--line-w` `--line` outline and `--radius-pill`. Segments are equal, `--control-h-sm` tall inside it, unless a label needs more room.
+  - The pill is `--key-face` with a `--line-w` `--ink` outline, exactly as big as its segment. No thick edge and no accent.
+  - The chosen label is `--text`, the others `--text-2`, all `--fs-body-sm` 800. The pill is the non-colour cue.
+  - The pill slides over `--dur-base` `--ease-out`, from wherever it was, on a tap or an arrow key. That holds when the choice draws the whole screen again (Stats, the chart range). With reduced motion on, it jumps.
+  - Zoomed in (§5.6), it stays on one line, with its labels in `--fs-label`.
+- **Keys:** a row of keys, `--key-gap` apart, with no track behind them.
+  - Used for units, effort column, theme, keep history, effort target, set type, use on and kind.
+  - Each is `--control-h-sm` tall and grows with its label, in `--fs-body-sm` 800.
+  - The selected segment is a selected key. Its outline, edge and fill all change, so it never rests on colour alone.
+- Both use `role="radiogroup"` with `role="radio"` and `aria-checked` on each segment.
+- **Compact `[11]`:** for a control that sits in a label row, on calm screens only. The sliding look, but with segments sized to their labels, at least `--tap-min-calm` wide. Used for the Stats range (§7.17).
 
 ### 7.5 Effort picker (RIR / RPE)
 
@@ -979,6 +989,7 @@ See §7.10. It's used for Discard workout, Delete session, Delete routine/workou
 - **Purpose only.** Motion confirms a change or shows where a layer came from. Nothing loops, pulses or bounces.
 - **Press:** a key drops by its edge at once: the 4 px edge becomes 2 px and the face moves down by the difference (the black button loses its whole edge). The space it takes doesn't change, so nothing around it moves. Bare icons and quiet buttons fade to `--pressed-opacity`.
 - **Toggles, chips:** over `--dur-fast` `--ease-out`.
+- **Sliding segments:** the pill moves over `--dur-base` `--ease-out` (§7.4). Segments that are keys change at once.
 - **Sheets:** slide from `translateY(var(--move-sheet))` over `--dur-move` `--ease-sheet`; the scrim fades over `--dur-fade`.
 - **Expand and collapse:** fade over `--dur-base`. Don't animate `height`.
 - **Logging a set:** the check circle fills over `--dur-fast`. The next row becomes the current one instantly, then scrolls into view.
@@ -1104,6 +1115,7 @@ See §7.10. It's used for Discard workout, Delete session, Delete routine/workou
 - **Train's date sits under the title**, not over it, so "Train" lines up with History, Stats and Plan.
 - **Dark theme:** the playful doc is light only. The app keeps a provisional dark theme with the same surfaces and rules (§2.2).
 - **No locked accents.** All six are free: this is a personal app.
+- **Some segments slide.** A control that switches what's shown below it has a track and a sliding pill, not a selected key (§7.4), so it reads as changing the view rather than setting a value.
 - **Radii, sizes and colours inside charts, the calendar, the Value sheet and Plan** aren't in the playful doc. They follow its rules, with the values in `tokens.css`.
 - **Empty states are plain**, with no jokes: SPEC's copy stands.
 - **The app icon and favicon** are the playful doc's Split logo, on white (§11a). The doc has no home-screen icons for the apps yet, so the white ground is ours.

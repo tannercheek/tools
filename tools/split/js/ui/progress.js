@@ -97,6 +97,7 @@ function overview({ exerciseOf, units, sessions, rerender }) {
     options: SHOW_OPTIONS,
     value: chosen.show,
     visibleLabel: false,
+    slides: true,
     focusKey: 'progress-show',
     onChange: (value) => { chosen.show = value; rerender(); },
   });
@@ -137,6 +138,7 @@ function muscleView({ exerciseOf, sessions, rerender }) {
     trailing: (labelId) => segmented({
       options: RANGE_OPTIONS,
       value: chosen.range,
+      slides: true,
       size: 'sm',
       labelledBy: labelId,
       focusKey: 'progress-range',

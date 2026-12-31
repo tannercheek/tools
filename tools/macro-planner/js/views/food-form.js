@@ -14,7 +14,7 @@ import {
 import { CoreDocUnavailableError, DEFAULT_EMOJI, updateCoreDoc } from '../data.js';
 import { icon } from '../icons.js';
 import { CORE_DOC_ID } from '../store.js';
-import { iconButton, primaryButton, secondaryButton } from '../ui/buttons.js';
+import { destructiveButton, iconButton, primaryButton, secondaryButton } from '../ui/buttons.js';
 import { categoryField } from '../ui/category-field.js';
 import { emojiField } from '../ui/emoji-picker.js';
 import { numberField, textField } from '../ui/inputs.js';
@@ -95,10 +95,10 @@ export async function foodFormSheet({ store, mode, food }) {
     name: textField({ label: 'Name', value: food?.name }),
     servingQty: numberField({ label: 'Serving', value: asText(food?.serving.qty) }),
     servingUnit: textField({ label: 'Unit', value: food?.serving.unit }),
-    kcal: numberField({ label: 'Calories', unit: 'kcal', macro: 'kcal', value: asText(food?.kcal) }),
-    protein: numberField({ label: 'Protein', unit: 'g', macro: 'protein', value: asText(food?.protein) }),
-    fat: numberField({ label: 'Fat', unit: 'g', macro: 'fat', value: asText(food?.fat) }),
-    carbs: numberField({ label: 'Carbs', unit: 'g', macro: 'carbs', value: asText(food?.carbs) }),
+    kcal: numberField({ label: 'Calories', unit: 'kcal', value: asText(food?.kcal) }),
+    protein: numberField({ label: 'Protein', unit: 'g', value: asText(food?.protein) }),
+    fat: numberField({ label: 'Fat', unit: 'g', value: asText(food?.fat) }),
+    carbs: numberField({ label: 'Carbs', unit: 'g', value: asText(food?.carbs) }),
   };
   // Units are lower case ("g", "slice"), so the keyboard shouldn't capitalise them.
   inputs.servingUnit.input.setAttribute('autocapitalize', 'none');
@@ -170,7 +170,7 @@ export async function foodFormSheet({ store, mode, food }) {
   formError.className = 'field__error';
   formError.setAttribute('role', 'alert');
   formError.hidden = true;
-  formError.innerHTML = icon('circle-alert');
+  formError.innerHTML = icon('x');
   const formErrorText = document.createElement('span');
   formError.append(formErrorText);
 
@@ -200,6 +200,7 @@ export async function foodFormSheet({ store, mode, food }) {
         ? 'It leaves your foods list, but the meals that use it keep it.'
         : 'It will be removed from your foods. This can’t be undone.',
       confirmLabel: 'Delete food',
+      destructive: true,
     });
     if (confirmed) await commit((doc) => deleteCustomFood(doc, food.id), null);
   }
@@ -280,7 +281,7 @@ export async function foodFormSheet({ store, mode, food }) {
     formError,
     save,
   );
-  if (mode === 'edit') form.append(secondaryButton('Delete food', { block: true, onClick: confirmDelete }));
+  if (mode === 'edit') form.append(destructiveButton('Delete food', { block: true, onClick: confirmDelete }));
 
   const content = [form];
   if (note) {

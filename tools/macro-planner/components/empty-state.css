@@ -1,14 +1,14 @@
 /* Empty state for js/ui/empty-state.js (DESIGN §13). Every value comes from tokens.css. */
 
-/* No fill, like the other dashed placeholders (flex slot, empty slot). */
+/* A flat gray panel. */
 .empty-state {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--stack-gap);
   padding: var(--card-pad-lg);
-  border: var(--border-width) dashed var(--color-border-strong);
-  border-radius: var(--radius-md);
+  background: var(--fill);
+  border-radius: var(--radius-panel);
   text-align: center;
 }
 
@@ -19,22 +19,25 @@
   justify-content: center;
   width: var(--tile-size);
   height: var(--tile-size);
-  border: var(--border-width) dashed var(--color-border-strong);
-  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border-radius: var(--radius-food);
   color: var(--color-text-2);
 }
 
 .empty-state__heading {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--font-size-lg);
-  line-height: var(--line-lg);
+  font-size: var(--font-size-empty);
+  line-height: var(--line-empty);
   font-weight: var(--weight-heavy);
+  letter-spacing: var(--tracking-snug);
   /* A long query with no spaces still wraps at 360px. */
   overflow-wrap: anywhere;
 }
 
 .empty-state__message {
   margin: 0;
+  font-size: var(--font-size-md);
+  line-height: var(--line-md);
   color: var(--color-text-2);
 }

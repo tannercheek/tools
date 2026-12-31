@@ -24,7 +24,7 @@ function mealRow(meal, getFood) {
 
 function noMeals(onBuild) {
   return emptyState({
-    iconName: 'soup',
+    iconName: 'meals',
     heading: 'No saved meals yet',
     message: 'Build the meals you eat most, then plan your days with them.',
     action: { label: 'Build a meal', onClick: onBuild },
@@ -45,7 +45,7 @@ export function render(container, { store }) {
     const meal = await newMealSheet({ store });
     if (meal) location.hash = hashFor(mealRoute(meal.id));
   };
-  // Secondary, because the empty state holds the screen's one primary (DESIGN §9).
+  // A white key, like the empty state's button: this screen has no black one.
   const newMeal = secondaryButton('New meal', { block: true, onClick: build });
   const results = document.createElement('div');
   results.className = 'meals-list';

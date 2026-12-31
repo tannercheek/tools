@@ -1,7 +1,7 @@
 /* Totals card for js/ui/totals-card.js (DESIGN §8). Every value comes from tokens.css. */
 
 /* Holds the card under the header while its foods scroll, until the end of the list.
-   Its page-colour fill shows in the card's rounded corners, hiding the rows passing under. */
+   Its page-colour fill shows in the panel's rounded corners, hiding the rows passing under. */
 .totals-strip {
   position: sticky;
   top: var(--header-h);
@@ -9,17 +9,17 @@
 }
 
 /* Moving focus back up the foods stops below the sticky card as well as the header. The card is
-   its border, padding, the "Total" eyebrow and one numbers line, then the gap to the list. */
+   its padding, the "Total" eyebrow and one numbers line, then the gap to the list. */
 .totals-strip ~ .row-list :is(input, button) {
-  scroll-margin-top: calc(2 * var(--border-width) + 2 * var(--card-pad) + var(--line-xs) + var(--line-sm) + var(--stack-gap));
+  scroll-margin-top: calc(2 * var(--panel-pad-y) + var(--line-xs) + var(--line-sm) + var(--stack-gap));
 }
 
-/* One card, one question: what the meal adds up to (DESIGN §1). */
+/* One card, one question: what the meal adds up to (DESIGN §1). It only shows numbers, so it's a
+   flat gray panel. */
 .totals-card {
-  padding: var(--card-pad);
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
+  padding: var(--panel-pad-y) var(--panel-pad-x);
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius-card);
 }
 
 /* ---------- In a sheet, like the Ingredients sheet ---------- */
@@ -47,5 +47,5 @@
 
 /* The strip here is the reach, then the card, then the gap to the list. */
 .sheet__panel > .totals-strip ~ .row-list :is(input, button) {
-  scroll-margin-top: calc(2 * var(--border-width) + 2 * var(--card-pad) + var(--line-xs) + var(--line-sm) + 2 * var(--stack-gap));
+  scroll-margin-top: calc(2 * var(--panel-pad-y) + var(--line-xs) + var(--line-sm) + 2 * var(--stack-gap));
 }

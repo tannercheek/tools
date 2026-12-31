@@ -35,7 +35,7 @@ function warningLine(warning, bmrKcal) {
 // One target's field. A valid committed value is saved as an override through onCommit, and
 // under an override sit what Reset would give and the Reset button.
 function targetField({ key, label, unit, message }, { onInput, onCommit }) {
-  const field = numberField({ label, unit, macro: key });
+  const field = numberField({ label, unit });
   // The text last shown for the target, so what's typed only counts once it differs from it.
   let shown = '';
 

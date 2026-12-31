@@ -114,7 +114,7 @@ function averagesSection(daysDoc, today, targets) {
   if (loggedDays < MIN_COUNTED_DAYS) {
     // No action makes sense here, so no button (DESIGN §13).
     const element = emptyState({
-      iconName: 'chart-no-axes-column',
+      iconName: 'stats',
       heading: 'Your 7-day averages show up after a couple of days',
       message: 'Each day counts once it’s over, so today’s numbers stay on Today.',
     });

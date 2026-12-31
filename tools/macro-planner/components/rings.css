@@ -7,22 +7,18 @@
   gap: var(--stack-gap);
 }
 
-/* One idea per card (DESIGN §1): calories, then the three macros. */
-.rings__card {
-  padding: var(--card-pad);
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
+/* Calories, on a flat gray information panel. */
 .rings__card--hero {
-  padding: var(--card-pad-lg);
+  padding: var(--panel-pad-y) var(--panel-pad-x);
+  background: var(--fill);
+  border-radius: var(--radius-panel);
 }
 
+/* Protein, fat and carbs, a gray tile each. */
 .rings__card--macros {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--inline-gap);
+  gap: var(--row-gap);
 }
 
 /* With no targets: "Set your targets in Settings" (DESIGN §13). */
@@ -43,6 +39,9 @@
 
 /* Protein, fat and carbs: the label and what's left sit under the ring. */
 .ring--macro {
+  padding: var(--panel-pad-y) 0 var(--space-3);
+  background: var(--fill);
+  border-radius: var(--radius-card);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -127,14 +126,9 @@
   visibility: hidden;
 }
 
-.ring--kcal .ring__track { stroke: var(--macro-kcal-soft); }
-.ring--kcal .ring__arc { stroke: var(--macro-kcal); }
-.ring--protein .ring__track { stroke: var(--macro-protein-soft); }
-.ring--protein .ring__arc { stroke: var(--macro-protein); }
-.ring--fat .ring__track { stroke: var(--macro-fat-soft); }
-.ring--fat .ring__arc { stroke: var(--macro-fat); }
-.ring--carbs .ring__track { stroke: var(--macro-carbs-soft); }
-.ring--carbs .ring__arc { stroke: var(--macro-carbs); }
+.ring__track { stroke: var(--ring-track); }
+.ring__arc { stroke: var(--ring-macro); }
+.ring--kcal .ring__arc { stroke: var(--ring-kcal); }
 
 /* ---------- Centre: the total over the target ---------- */
 
@@ -147,7 +141,7 @@
 
 .ring__total {
   font-family: var(--font-display);
-  font-weight: var(--weight-black);
+  font-weight: var(--weight-heavy);
   letter-spacing: var(--tracking-snug);
 }
 
@@ -157,8 +151,8 @@
 }
 
 .ring--macro .ring__total {
-  font-size: var(--font-size-2xl);
-  line-height: var(--line-2xl);
+  font-size: var(--font-size-ring);
+  line-height: var(--line-ring);
 }
 
 .ring__target {
@@ -169,14 +163,14 @@
 .ring--hero .ring__target {
   font-size: var(--font-size-xs);
   line-height: var(--line-xs);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 /* "/190g" */
 .ring--macro .ring__target {
   font-size: var(--font-size-2xs);
   line-height: var(--line-2xs);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-semibold);
 }
 
 /* ---------- Label and what's left ---------- */
@@ -187,13 +181,11 @@
   min-width: 0;
 }
 
-/* "CALORIES", as an eyebrow over the hero number. */
+/* "Calories", over the hero number. */
 .ring--hero .ring__label {
-  font-size: var(--font-size-xs);
-  line-height: var(--line-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-eyebrow);
-  text-transform: uppercase;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-sm);
+  font-weight: var(--weight-semibold);
   color: var(--color-text-2);
 }
 
@@ -209,7 +201,7 @@
 .ring__left {
   font-size: var(--font-size-sm);
   line-height: var(--line-sm);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   color: var(--color-text-2);
   font-variant-numeric: var(--numeric);
 }
@@ -218,14 +210,16 @@
 .ring--hero .ring__left {
   display: flex;
   flex-direction: column;
+  font-size: var(--font-size-md);
+  line-height: var(--line-md);
 }
 
 .ring--hero .ring__left-amount {
   font-family: var(--font-display);
   font-size: var(--font-size-5xl);
   line-height: var(--line-5xl);
-  font-weight: var(--weight-black);
-  letter-spacing: var(--tracking-tight);
+  font-weight: var(--weight-heavy);
+  letter-spacing: var(--tracking-hero);
   color: var(--color-text);
 }
 
@@ -248,7 +242,7 @@
 .ring--mini .ring__label {
   font-size: var(--font-size-sm);
   line-height: var(--line-sm);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   color: var(--color-text-2);
 }
 
@@ -264,5 +258,5 @@
 .ring--mini .ring__target {
   font-size: var(--font-size-xs);
   line-height: var(--line-xs);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }

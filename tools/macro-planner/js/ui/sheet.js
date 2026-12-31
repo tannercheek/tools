@@ -2,7 +2,7 @@
 // A modal <dialog> makes the page behind it inert; we add the slide-in, scrim tap,
 // a Tab loop that never leaves the sheet, and focus return on close.
 
-import { primaryButton, secondaryButton } from './buttons.js';
+import { destructiveButton, primaryButton, secondaryButton } from './buttons.js';
 import { FOCUSABLE, focusWrapIndex, revealScrollDelta } from './focus.js';
 import { uniqueId } from './ids.js';
 
@@ -154,7 +154,9 @@ export function openSheet({ title, content, initialFocus, role = 'dialog', descr
 }
 
 // Resolves true only when the explicit-verb button is pressed; Cancel, scrim and Escape give false.
-export async function confirmSheet({ title, message, confirmLabel, cancelLabel = 'Cancel' }) {
+// destructive: it deletes or removes something, so its button is a white key with a red label.
+// Otherwise, like replacing a weigh-in, it's the sheet's black button.
+export async function confirmSheet({ title, message, confirmLabel, cancelLabel = 'Cancel', destructive = false }) {
   let confirmed = false;
   let sheet;
 
@@ -164,7 +166,8 @@ export async function confirmSheet({ title, message, confirmLabel, cancelLabel =
   text.id = messageId;
   text.textContent = message;
 
-  const confirm = primaryButton(confirmLabel, {
+  const confirmButton = destructive ? destructiveButton : primaryButton;
+  const confirm = confirmButton(confirmLabel, {
     block: true,
     onClick: () => {
       confirmed = true;

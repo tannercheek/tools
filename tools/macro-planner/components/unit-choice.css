@@ -20,13 +20,13 @@
   height: var(--tap-min);
   padding: 0 var(--space-2);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: calc(var(--radius-key) - var(--border-width)); /* sits just inside the box's */
   background: transparent;
   color: var(--color-text-2);
   font-family: var(--font-body);
   font-size: var(--font-size-md);
   line-height: var(--line-md);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -44,6 +44,7 @@
   flex: none;
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
+  stroke-width: var(--icon-stroke-strong);
 }
 
 .unit-btn:active {
@@ -71,4 +72,7 @@
 .unit-option .icon {
   grid-column: 3;
   justify-self: end;
+  width: var(--icon-size-key);
+  height: var(--icon-size-key);
+  stroke-width: var(--icon-stroke-strong);
 }

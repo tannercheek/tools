@@ -1,4 +1,5 @@
-/* Buttons for js/ui/buttons.js (DESIGN §5, §9). Every value comes from tokens.css. */
+/* Buttons for js/ui/buttons.js (DESIGN §5, §9). Every value comes from tokens.css.
+   A thick bottom edge means "press me": only things you tap have one. */
 
 /* ---------- Focus (DESIGN §5) ---------- */
 
@@ -29,74 +30,124 @@
     background-color var(--dur-press) var(--ease-out);
 }
 
-.icon-btn:not(:disabled):active {
+.icon-btn .icon {
+  width: var(--icon-size-key);
+  height: var(--icon-size-key);
+  stroke-width: var(--icon-stroke-strong);
+}
+
+.icon-btn:not(:disabled, .icon-btn--key):active {
   background: var(--color-surface-sunken);
   transform: scale(var(--icon-press-scale));
 }
 
-/* Disabled (DESIGN §9): a quieter icon and no press, like a move button at the end of a list. */
+/* As a key: Settings in the header. The rest are bare, in a row or a header. */
+.icon-btn--key {
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-bottom: var(--key-edge-w) solid var(--edge);
+  border-radius: var(--radius-key);
+}
+
+.icon-btn--key .icon {
+  stroke-width: var(--icon-stroke);
+}
+
+/* Disabled: a quieter icon and no press, like a move button at the end of a list. */
 .icon-btn:disabled {
-  color: var(--color-text-3);
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 
-/* ---------- Buttons (DESIGN §9) ---------- */
+/* ---------- Buttons ---------- */
 
+/* Pressed, a key loses its edge and moves down by the edge's height: it gets shorter by that much
+   and a margin above takes up the difference, so nothing around it moves. */
 .btn {
+  --btn-height: var(--control-h-sm);
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   min-width: var(--tap-min);
-  padding: 0 var(--space-5);
-  border: var(--border-width) solid;
-  border-radius: var(--radius-md);
+  height: var(--btn-height);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-key);
   font-family: var(--font-display);
   font-size: var(--font-size-md);
   line-height: var(--line-md);
+  font-weight: var(--weight-heavy);
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition:
-    transform var(--dur-press) var(--ease-out),
-    box-shadow var(--dur-press) var(--ease-out);
 }
 
+/* The black button, one per screen: a filled key, its edge drawn inside. */
 .btn--primary {
-  height: var(--control-h);
+  --btn-height: var(--btn-h);
+  padding: 0 var(--space-5) var(--key-edge-w);
   background: var(--color-btn-face);
-  border-color: var(--color-btn-face);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 calc(-1 * var(--key-edge-w)) 0 var(--color-btn-edge);
   color: var(--color-on-ink);
-  font-weight: var(--weight-black);
-  box-shadow: var(--edge-primary);
+  font-size: var(--font-size-btn);
+  line-height: var(--line-btn);
 }
 
+/* Every other button: a white key. */
 .btn--secondary {
-  height: var(--control-h-sm);
-  padding-inline: var(--space-4);
-  background: var(--color-surface);
-  border-color: var(--color-border-strong);
+  --key-face: var(--color-surface);
+  --key-line: var(--color-border-strong);
+  --key-line-bottom: var(--edge);
+  background: var(--key-face);
+  border: var(--border-width) solid var(--key-line);
+  border-bottom: var(--key-edge-w) solid var(--key-line-bottom);
   color: var(--color-text);
-  font-weight: var(--weight-heavy);
-  box-shadow: var(--edge-secondary);
+}
+
+/* The current choice in a list of them, like the Unit sheet's: a selected key. */
+.btn--secondary[aria-current="true"] {
+  --key-face: var(--accent-soft);
+  --key-line: var(--accent);
+  --key-line-bottom: var(--accent-dark);
+  color: var(--accent-text);
+}
+
+/* Deletes or removes something: a white key whose words are red. */
+.btn--destructive {
+  color: var(--red-dark);
 }
 
 .btn--primary:not(:disabled):active {
-  transform: translateY(var(--press-depth));
-  box-shadow: var(--edge-none);
+  height: calc(var(--btn-height) - var(--key-edge-w));
+  margin-top: var(--key-edge-w);
+  padding-bottom: 0;
+  box-shadow: none;
 }
 
-.btn--secondary:not(:disabled):active {
-  transform: translateY(var(--press-depth-sm));
-  box-shadow: var(--edge-none);
+.btn--secondary:not(:disabled):active,
+.icon-btn--key:active {
+  height: calc(var(--btn-height, var(--tap-min)) - var(--key-drop));
+  margin-top: var(--key-drop);
+  border-bottom: var(--border-width) solid var(--key-line, var(--color-border-strong));
 }
 
+/* Disabled: 40% and no edge, like a pressed key, so it reads as not pressable. */
 .btn:disabled {
-  background: var(--color-surface);
-  border-color: var(--color-border);
-  color: var(--color-text-3);
-  box-shadow: var(--edge-none);
+  opacity: var(--disabled-opacity);
+  box-shadow: none;
   cursor: default;
+}
+
+.btn--primary:disabled {
+  padding-bottom: 0;
+}
+
+/* The padding stands in for the edge, so the label stays level with the keys beside it. */
+.btn--secondary:disabled {
+  padding-bottom: var(--key-drop);
+  border-bottom: var(--border-width) solid var(--color-border-strong);
 }
 
 .btn--block {
@@ -104,17 +155,22 @@
   width: 100%;
 }
 
-/* ---------- Compact button (DESIGN §9) ---------- */
+/* ---------- Compact button ---------- */
 
-/* A secondary button with an icon over an xs label, like a tab bar item (DESIGN §11). The label
-   keeps to one line and truncates if it ever runs out of room (DESIGN §4). */
+/* A white key with an icon over a caption label. The label keeps to one line and truncates if it
+   ever runs out of room. */
 .btn--compact {
+  --btn-height: var(--control-h-compact);
   flex-direction: column;
-  gap: var(--space-1);
-  height: var(--control-h-compact);
+  gap: var(--space-05);
   padding-inline: var(--space-1);
   font-size: var(--font-size-xs);
   line-height: var(--line-xs);
+}
+
+.btn--compact .icon {
+  width: var(--icon-size-key);
+  height: var(--icon-size-key);
 }
 
 .btn__label {
@@ -133,5 +189,10 @@
   min-height: var(--tap-min);
   border-radius: var(--radius-md);
   color: var(--color-text);
+  font-size: var(--font-size-md);
+  line-height: var(--line-md);
+  font-weight: var(--weight-heavy);
   text-decoration: underline;
+  text-decoration-thickness: var(--border-width);
+  text-underline-offset: var(--space-1);
 }

@@ -19,12 +19,12 @@ A deliberately small calorie and macro tracker that doubles as a meal planner. B
 
 ## 2. Stack and structure
 
-Vanilla HTML, CSS and JS with ES modules. No framework, no build step, no dependencies. Charts and rings are hand-written SVG. The look is defined by `DESIGN.md` and `tokens.css`, which are final.
+Vanilla HTML, CSS and JS with ES modules. No framework, no build step, no dependencies. Charts and rings are hand-written SVG. The look is defined by `docs/Playful-design-system.md` and `tokens.css`, and `DESIGN.md` describes this app's components in it.
 
 ```
 tools/macro-planner/
 ├─ index.html            # dashboard meta tags live here
-├─ tokens.css            # design tokens (final; see DESIGN.md)
+├─ tokens.css            # design tokens (see DESIGN.md)
 ├─ components/           # shared component styles, one per js/ui/ module, tokens only
 ├─ style.css             # base, shell and view styles, tokens only
 ├─ app.js                # boot, storage, routing between views
@@ -36,7 +36,7 @@ tools/macro-planner/
 │  ├─ store.js           # storage adapter interface + both implementations
 │  ├─ data.js            # doc shapes and defaults, day and weigh-in helpers
 │  ├─ rings.js           # SVG ring component
-│  ├─ icons.js           # inline Lucide UI icons
+│  ├─ icons.js           # inline UI icons
 │  ├─ LICENSE-lucide.txt
 │  ├─ ui/                # shared components: buttons, rows, inputs, controls, sheets
 │  └─ views/             # today, plan, foods, meals, stats, settings
@@ -325,8 +325,10 @@ The same goes for slots: an entry also stores its slot's name (`slotName`) when 
 - Profile and targets (3.1), including the macro split, overrides and "reset to calculated".
 - Units: metric / imperial.
 - Meal slots: count, names, order.
+- Theme: System (the default), Light or Dark. System follows the phone's own setting, and changes with it while the app is open. Light and Dark stay as picked. It syncs, so a pick shows on every device.
+- Accent color: Blue (the default), Violet, Pink, Ocean, Orange or Black. Picking one recolors the whole app at once, the logo in its header included. The home screen icon stays blue.
 - Export all data as JSON. Import JSON (replaces all data, after a confirm sheet).
-- Reset everything (after a confirm sheet).
+- Reset everything (after a confirm sheet). The theme goes back to System and the accent to Blue with the rest.
 
 ---
 
@@ -359,6 +361,10 @@ Three fixed docs. Each one is saved whole, so days and weigh-ins are kept out of
 | `macro-planner-days` | days by date: `{ "2026-10-15": { changes: {}, entries: [], offPlan: false, locked: false } }` (§3.5) |
 | `macro-planner-weight` | weigh-ins, oldest first: `{ weighIns: [{ date, kg }] }` |
 
+`settings` in the core doc is `{ units, theme, accent }`. `theme` is `"system"`, `"light"` or `"dark"`. A doc without one, or with one the app doesn't know, follows the system. `accent` is `"blue"`, `"violet"`, `"pink"`, `"ocean"`, `"orange"` or `"black"`. A doc without one, or with one the app doesn't know, shows as blue. So older docs and backups still load and import with no migration.
+
+The core doc only loads after the passphrase, so each device also keeps a copy of the theme in its own localStorage (`macro-planner-theme`), read before the page first shows. It's only there to avoid a flash of the wrong theme: the core doc wins once it loads, and the copy isn't exported.
+
 All three stay far below Firestore's 1 MB cap: about 20 KB of days with ingredient changes, and about 10 KB of weigh-ins a year.
 
 ### 4.3 Rolling window
@@ -371,18 +377,18 @@ All three stay far below Firestore's 1 MB cap: about 20 KB of days with ingredie
 
 ## 5. UI
 
-All visual rules (colour, type, spacing, components, motion, accessibility) are in `DESIGN.md`, and every value is in `tokens.css`. This section only covers behaviour.
+All visual rules are in `docs/Playful-design-system.md` (colour, type, spacing, edges) and `DESIGN.md` (this app's components, layout, motion, accessibility), and every value is in `tokens.css`. This section only covers behaviour.
 
 - **Mobile-first, single column.** Bottom tab bar: Today · Plan · Meals · Stats. The Meals tab has two segments at the top, Meals (saved meals, §3.3) and Foods (the foods list, §3.2), and opens on Meals. Settings from a header icon, opening as a pushed screen with a back button (DESIGN §11).
 - Large tap targets. A day that goes to plan needs no taps; a swap, skip or portion on a slot planning one item is two (open the slot, choose), and three with several (open the slot, the item, choose).
 - No onboarding wizard. First launch opens Settings → Profile with every field empty: number fields show a placeholder naming the field ("Height", "Weight"), the birthday starts empty, and choices start with nothing selected.
-- Light and dark themes via `prefers-color-scheme`, handled in `tokens.css`.
-- Calm, legible, numeric. Colour appears only in macro data (rings, macro dots, charts); the rest of the UI is monochrome (DESIGN §1).
+- Light and dark themes, handled in `tokens.css`: `prefers-color-scheme` on System, or the one picked in Settings (§3.8).
+- Calm, legible, numeric. Black, white and gray, with one accent for what's now or selected, and green and red only for results (DESIGN §2).
 - **No browser dialogs.** Confirmations use the shared confirm sheet. Text and number entry use inputs in the view or in a bottom sheet. Never `confirm()`, `prompt()` or `alert()`.
 
 ### 5.1 Icons and emoji
 
-- **UI icons** are [Lucide](https://lucide.dev) (ISC/MIT), copied as inline SVG into `js/icons.js` (only the icons used), styled per DESIGN §12. Lucide's license is committed beside them as `js/LICENSE-lucide.txt`.
+- **UI icons** are the design system's own where it has one, otherwise [Lucide](https://lucide.dev) (ISC/MIT), copied as inline SVG into `js/icons.js` (only the icons used), styled per DESIGN §12. Lucide's license is committed beside them as `js/LICENSE-lucide.txt`.
 - **Emoji only identify foods and meals** (DESIGN §12). Data stores the character, never an image path.
 - **Rendering:** emoji render as native OS emoji, as text in the emoji tile. Bundled Fluent Emoji SVGs are postponed to v2 (§8). Because data stores only the character, switching later needs no data change.
 - **Emoji picker:** a bottom sheet (DESIGN §10) with a small curated grid of ~40 food emoji from `data/emoji-picker.json`, stored as `[{ "char": "🍚", "name": "cooked rice" }]`. The grid includes every category default and 🍽️. Each tile's `aria-label` is its `name` (the emoji's CLDR short name).
@@ -432,7 +438,7 @@ Storage and math keep raw values. Only what's shown is rounded, to what's useful
 - Meal history, and stats beyond the last 7 days
 - Weigh-in reminders, body-fat or measurement tracking
 - Automatically adjusting targets from the actual weight rate
-- Daily calorie bars and stacked macro bars. DESIGN §7 says how they'd look, but v1 doesn't include them.
+- Daily calorie bars and stacked macro bars. They have no design either (DESIGN §7).
 
 ---
 
@@ -480,8 +486,10 @@ Storage and math keep raw values. Only what's shown is rounded, to what's useful
 | Day storage | One rolling `macro-planner-days` doc, pruned to the last 7 days on save | Nothing reads older days, so no month docs, retention setting or purge |
 | Repeating a day | "Recent" entries, not copy yesterday | What repeats is single items (leftovers, a usual order), not whole days; copying a day would overwrite today and needs a confirm sheet |
 | No-plan days | Off plan: every slot becomes flex, stored per day | Reuses the flex slot; vacations need no new logging model |
-| Visual design | `DESIGN.md` + `tokens.css`, applied from step 0.1 | No restyle pass at the end |
-| UI icons | Lucide, inlined SVG | Matches DESIGN §12's stroke style; no icon font or CDN |
+| Visual design | `docs/Playful-design-system.md` + `tokens.css`, with `DESIGN.md` for this app's components | One look across the Average Labs apps. It replaced the app's first look in Phase 15 |
+| Theme | System, Light or Dark, saved with the settings, System by default | The app can be dark on a light phone, or the other way round. It syncs like the accent; a device that should differ can only do so on System |
+| Accent colors | The design system's six, saved with the settings, with no "Paid" locks | It syncs and exports like any other setting. This is a personal app, so there's nobody to charge |
+| UI icons | The design system's own and Lucide, inlined SVG | One stroke style (DESIGN §12); no icon font or CDN |
 | Food emoji | Character in data, rendered natively; small curated picker | Fluent SVGs were polish, not part of the loop; postponed to v2 with no data change needed |
 | Food list size | ~50 to start, grown to ~320 in step 13.1 | You'll find out which foods are missing faster by using it than by guessing 300–500 up front; growth stopped near 320 because the Foods list and food picker render every food unfiltered, and much more would slow that down on a phone |
 | Foods placement | A Foods segment inside the Meals tab, not a tab of its own | Foods matter mostly as meal ingredients, so they sit beside meals and the bar keeps four tabs. Food search also appears where it's used: the meal editor and the add sheet |

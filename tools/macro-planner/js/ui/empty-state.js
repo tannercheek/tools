@@ -1,8 +1,8 @@
-// Empty state (DESIGN §13): one dashed card with an icon tile, a heading,
-// one sentence and at most one primary button. No emoji or illustrations.
+// Empty state (DESIGN §13): one flat gray panel with an icon tile, a heading,
+// one sentence and at most one button, a white key. No emoji or illustrations.
 
 import { icon } from '../icons.js';
-import { primaryButton } from './buttons.js';
+import { secondaryButton } from './buttons.js';
 
 // action: { label, onClick }, or omitted where no action makes sense.
 export function emptyState({ iconName, heading, message, action }) {
@@ -22,6 +22,6 @@ export function emptyState({ iconName, heading, message, action }) {
   text.textContent = message;
 
   card.append(tile, title, text);
-  if (action) card.append(primaryButton(action.label, { onClick: action.onClick }));
+  if (action) card.append(secondaryButton(action.label, { onClick: action.onClick }));
   return card;
 }

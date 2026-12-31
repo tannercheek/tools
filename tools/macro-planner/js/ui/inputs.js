@@ -13,10 +13,9 @@ function setDescribedBy(input, ids) {
 // Shared shell for every field type. prefixIcon and trailing sit inside the box,
 // before the input and after everything else. suffix: the unit as text, or { control, text } for
 // a control in its place, like a unit button (unit-choice.js), whose text element names the unit
-// in the input's description. macro ('kcal', 'protein', 'fat' or 'carbs')
-// puts that macro's dot before the label (DESIGN §10). Leave label out only when a visible
-// <label> elsewhere names the input, like an ingredient row's title (row.js).
-function field({ label, input, suffix, prefixIcon, trailing, macro }) {
+// in the input's description. Leave label out only when a visible <label> elsewhere names the
+// input, like an ingredient row's title (row.js).
+function field({ label, input, suffix, prefixIcon, trailing }) {
   const id = uniqueId('field');
   input.id = id;
   input.classList.add('input');
@@ -29,10 +28,6 @@ function field({ label, input, suffix, prefixIcon, trailing, macro }) {
     labelEl.className = 'field__label';
     labelEl.htmlFor = id;
     labelEl.textContent = label;
-    if (macro) {
-      labelEl.classList.add('field__label--macro');
-      labelEl.insertAdjacentHTML('afterbegin', `<span class="macro-dot macro-dot--${macro}" aria-hidden="true"></span>`);
-    }
     element.append(labelEl);
   }
 
@@ -61,7 +56,7 @@ function field({ label, input, suffix, prefixIcon, trailing, macro }) {
   error.className = 'field__error';
   error.id = errorId;
   error.hidden = true;
-  error.innerHTML = icon('circle-alert');
+  error.innerHTML = icon('x');
   const errorText = document.createElement('span');
   error.append(errorText);
 
@@ -93,14 +88,14 @@ export function textField({ label, value = '', placeholder = '' } = {}) {
 
 // type="text" with a decimal keypad: avoids number-input spinners and locale quirks. unit: a
 // suffix, as field takes it.
-export function numberField({ label, unit, value = '', placeholder = '', macro } = {}) {
+export function numberField({ label, unit, value = '', placeholder = '' } = {}) {
   const input = document.createElement('input');
   input.type = 'text';
   input.inputMode = 'decimal';
   input.autocomplete = 'off';
   input.value = value;
   if (placeholder) input.placeholder = placeholder;
-  const result = field({ label, input, suffix: unit, macro });
+  const result = field({ label, input, suffix: unit });
   input.classList.add('input--numeric');
   return result;
 }
@@ -179,7 +174,7 @@ export function formError() {
   element.className = 'field__error';
   element.setAttribute('role', 'alert');
   element.hidden = true;
-  element.innerHTML = icon('circle-alert');
+  element.innerHTML = icon('x');
   const text = document.createElement('span');
   element.append(text);
   return {

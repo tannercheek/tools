@@ -29,7 +29,7 @@ function textLine(className, text) {
   return line;
 }
 
-// kcal, then P / F / C, each letter after a dot in its macro colour. Rounded for display only.
+// kcal, then P / F / C. Rounded for display only.
 // Also used outside rows, so a meal's totals read the same everywhere.
 export function numbersLine({ kcal, protein, fat, carbs }) {
   const line = document.createElement('span');
@@ -42,8 +42,7 @@ export function numbersLine({ kcal, protein, fat, carbs }) {
   for (const { key, letter } of MACROS) {
     const macro = document.createElement('span');
     macro.className = 'row__macro';
-    macro.innerHTML = `<span class="macro-dot macro-dot--${key}" aria-hidden="true"></span>`;
-    macro.append(`${letter} ${integer.format(values[key])}`);
+    macro.textContent = `${letter} ${integer.format(values[key])}`;
     line.append(macro);
   }
   return line;
@@ -60,7 +59,7 @@ export function rowActionIcon(iconName, action) {
   return hint;
 }
 
-// A placeholder row's tile: dashed, holding a UI outline icon rather than an emoji.
+// A placeholder row's tile, holding a line icon rather than an emoji.
 function iconTile(iconName) {
   const tile = document.createElement('span');
   tile.className = 'emoji-tile emoji-tile--placeholder';

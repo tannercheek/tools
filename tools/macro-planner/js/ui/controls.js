@@ -7,19 +7,24 @@ import { uniqueId } from './ids.js';
 
 // options: [{ value, label }]. Native radios give arrow-key movement within the group.
 // value: the selected option's value, or null for nothing selected yet, like a profile field
-// not filled in: then there's no pill (DESIGN §9). showLabel puts the label above the control,
-// like a form field's; otherwise only screen readers get it.
-export function segmentedControl({ label, options, value = null, showLabel = false, onChange }) {
+// not filled in: then no option looks selected (DESIGN §9). showLabel puts the label above the
+// control, like a form field's; otherwise only screen readers get it.
+// slides: which of the two looks it has. A control that switches what's shown below it slides: a
+// track with a pill that moves to the chosen label. One that sets a value is a row of keys.
+export function segmentedControl({ label, options, value = null, showLabel = false, slides = false, onChange }) {
   const name = uniqueId('segmented');
   const group = document.createElement('div');
-  group.className = 'segmented';
+  group.className = `segmented segmented--${slides ? 'slides' : 'keys'}`;
   group.setAttribute('role', 'radiogroup');
   group.style.setProperty('--segment-count', options.length);
 
-  const pill = document.createElement('span');
-  pill.className = 'segmented__pill';
-  pill.setAttribute('aria-hidden', 'true');
-  group.append(pill);
+  // First in the group, so the labels paint above it.
+  const pill = slides ? document.createElement('span') : null;
+  if (pill) {
+    pill.className = 'segmented__pill';
+    pill.setAttribute('aria-hidden', 'true');
+    group.append(pill);
+  }
 
   const inputs = options.map((option) => {
     const id = uniqueId('segment');
@@ -37,10 +42,10 @@ export function segmentedControl({ label, options, value = null, showLabel = fal
     return input;
   });
 
-  // The pill shows up at the first pick rather than sliding in from somewhere.
   function select(next) {
     const index = options.findIndex((option) => option.value === next);
     inputs.forEach((input, i) => (input.checked = i === index));
+    if (!pill) return;
     pill.hidden = index === -1;
     if (index !== -1) group.style.setProperty('--segment-index', index);
   }
@@ -77,10 +82,10 @@ export function segmentedControl({ label, options, value = null, showLabel = fal
 }
 
 // A segmented control over panes, one showing at a time, like the add and swap sheets' (DESIGN
-// §8). panes: { [option value]: () => element }. Each pane is built when first shown and kept, so
-// switching back finds it as it was left. value: the option to open on. onChange: called with
-// the option shown, on opening too. Returns the control and the area its panes show in, as
-// { control, pane }, for the caller to lay out.
+// §8), so it slides. panes: { [option value]: () => element }. Each pane is built when first shown
+// and kept, so switching back finds it as it was left. value: the option to open on. onChange:
+// called with the option shown, on opening too. Returns the control and the area its panes show
+// in, as { control, pane }, for the caller to lay out.
 export function segmentedPanes({ label, options, value, panes, onChange }) {
   const built = new Map();
   const pane = document.createElement('div');
@@ -89,7 +94,7 @@ export function segmentedPanes({ label, options, value, panes, onChange }) {
     pane.replaceChildren(built.get(next));
     onChange?.(next);
   }
-  const control = segmentedControl({ label, options, value, onChange: show });
+  const control = segmentedControl({ label, options, value, slides: true, onChange: show });
   show(value);
   return { control: control.element, pane };
 }
@@ -184,6 +189,11 @@ export function tagFilterRow({ tags, label = 'Filter by tag', onChange }) {
   strip.setAttribute('role', 'group');
   strip.setAttribute('aria-label', label);
   strip.append(...pills);
+  // Browsers leave a pill that's only partly showing where it is as Tab reaches it. Not on a tap,
+  // which would move the pill from under the finger.
+  strip.addEventListener('focusin', ({ target }) => {
+    if (target.matches(':focus-visible')) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
 
   return {
     element: strip,

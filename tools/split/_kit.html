@@ -122,10 +122,10 @@
             iconButton({ icon: 'ellipsis', label: 'More', variant: 'filled' })))),
 
       section('Segmented and switches',
-        segmented({ label: 'View', visibleLabel: false, value: 'muscles',
+        segmented({ label: 'View', visibleLabel: false, slides: true, value: 'muscles',
           options: [{ value: 'muscles', label: 'Muscles' }, { value: 'lifts', label: 'Lifts' }, { value: 'cardio', label: 'Cardio' }] }),
         h('div', { class: 'section-label' }, h('span', { class: 'label', id: 'kit-range' }, 'Sets per week'),
-          segmented({ size: 'sm', labelledBy: 'kit-range', value: 'week',
+          segmented({ slides: true, size: 'sm', labelledBy: 'kit-range', value: 'week',
             options: [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'all', label: 'All' }] })),
         switchRow({ label: 'Keep screen awake', checked: true }),
         segmented({ label: 'Kind', value: 'weighted',

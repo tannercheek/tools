@@ -5,7 +5,7 @@
 import { BackupError, ExportUnavailableError, backupFileName, exportDocs, importDocs, readBackup, resetDocs } from '../backup.js';
 import { loadBundledFoods } from '../bundled-foods.js';
 import { localDate } from '../data.js';
-import { secondaryButton } from '../ui/buttons.js';
+import { destructiveButton, secondaryButton } from '../ui/buttons.js';
 import { formError } from '../ui/inputs.js';
 import { confirmSheet } from '../ui/sheet.js';
 
@@ -109,7 +109,7 @@ export function dataSection({ store, done, onReplaced }) {
     onReplaced({ action: 'import', message: `Imported ${file.name}.` });
   }
 
-  const resetButton = secondaryButton('Reset everything', {
+  const resetButton = destructiveButton('Reset everything', {
     block: true,
     onClick: () =>
       run(async () => {
@@ -118,6 +118,7 @@ export function dataSection({ store, done, onReplaced }) {
           message:
             'Your profile, foods, meals, plan, days and weigh-ins are deleted here and on every device that syncs. This can’t be undone, so export first to keep a copy.',
           confirmLabel: 'Reset everything',
+          destructive: true,
         });
         if (!confirmed) return;
         try {

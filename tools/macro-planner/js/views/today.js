@@ -319,6 +319,7 @@ export function render(container, { store, dateSwitcher, lockIn }) {
       title: `Remove ${entry.label}?`,
       message: 'It won’t count toward this day any more.',
       confirmLabel: 'Remove entry',
+      destructive: true,
     });
     if (confirmed) change((d) => removeEntry(d, entry.id));
   }

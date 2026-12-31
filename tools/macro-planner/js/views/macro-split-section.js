@@ -31,7 +31,7 @@ const MACROS = [
 // onPercent(percent) saves a split that adds up to 100; onBodyweight() switches back. Returns the
 // section's elements.
 export function macroSplitSection({ doc, currentTargets, onPercent, onBodyweight }) {
-  const fields = MACROS.map(({ key, label }) => ({ key, ...numberField({ label, unit: '%', macro: key }) }));
+  const fields = MACROS.map(({ key, label }) => ({ key, ...numberField({ label, unit: '%' }) }));
   const grid = document.createElement('div');
   grid.className = 'settings__split';
   grid.append(...fields.map((field) => field.element));
@@ -40,7 +40,7 @@ export function macroSplitSection({ doc, currentTargets, onPercent, onBodyweight
   const total = document.createElement('p');
   total.className = 'settings__split-total';
   total.id = uniqueId('split-total');
-  total.innerHTML = icon('circle-alert');
+  total.innerHTML = icon('x');
   const totalText = document.createElement('span');
   total.append(totalText);
   for (const { input } of fields) {

@@ -109,6 +109,7 @@ export function slotsSection({ store, doc: loaded }) {
       title: `Remove “${name}”?`,
       message: 'It comes out of your daily plan, with whatever is planned in it. Past days aren’t changed.',
       confirmLabel: 'Remove slot',
+      destructive: true,
     });
     if (!confirmed) return;
     edit((d) => removeSlot(d, slotId));

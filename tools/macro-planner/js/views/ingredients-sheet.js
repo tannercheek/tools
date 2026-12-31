@@ -15,7 +15,7 @@ import {
   swapIngredient,
 } from '../ingredients.js';
 import { foodUnits } from '../portions.js';
-import { iconButton, secondaryButton } from '../ui/buttons.js';
+import { destructiveButton, iconButton, secondaryButton } from '../ui/buttons.js';
 import { ingredientRow, rowList } from '../ui/row.js';
 import { openSheet } from '../ui/sheet.js';
 import { totalsCard } from '../ui/totals-card.js';
@@ -35,7 +35,7 @@ export async function swapIngredientSheet({ item, canRemove, foods, store }) {
     sheet.close();
   };
 
-  const remove = secondaryButton('Remove from meal', {
+  const remove = destructiveButton('Remove from meal', {
     block: true,
     disabled: !canRemove,
     onClick: () => choose({ remove: true }),

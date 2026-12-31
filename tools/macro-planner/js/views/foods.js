@@ -58,7 +58,7 @@ function loadFailed() {
 // store: the app's store; custom foods live in the core doc.
 export function render(container, { store }) {
   const addNew = () => openForm('add');
-  // Secondary, because the empty states hold the screen's one primary (DESIGN §9).
+  // A white key, like the empty states' button: this screen has no black one.
   // Rows have no add button of their own: here, adding a food means this (DESIGN §8).
   const addFood = secondaryButton('Add custom food', { block: true, onClick: addNew });
   const search = searchField({ label: 'Search foods' });

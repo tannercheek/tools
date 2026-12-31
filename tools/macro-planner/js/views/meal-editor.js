@@ -26,7 +26,7 @@ import {
   updateMeal,
 } from '../saved-meals.js';
 import { CORE_DOC_ID } from '../store.js';
-import { iconButton, secondaryButton } from '../ui/buttons.js';
+import { destructiveButton, iconButton, secondaryButton } from '../ui/buttons.js';
 import { newTagPill, tagGroup, tagPill } from '../ui/controls.js';
 import { emojiField } from '../ui/emoji-picker.js';
 import { formError, textField } from '../ui/inputs.js';
@@ -270,7 +270,7 @@ export function render(container, { route, replaceRoute, goBack, store }) {
         'meal-screen__group',
         error.element,
         secondaryButton('Duplicate meal', { block: true, onClick: duplicate }),
-        secondaryButton('Delete meal', { block: true, onClick: confirmDelete }),
+        destructiveButton('Delete meal', { block: true, onClick: confirmDelete }),
       ),
     );
     return top.input;
@@ -298,6 +298,7 @@ export function render(container, { route, replaceRoute, goBack, store }) {
         ? 'It’s in your plan, so those slots become flex. Past days aren’t changed.'
         : 'It will be removed from your saved meals. Past days aren’t changed.',
       confirmLabel: 'Delete meal',
+      destructive: true,
     });
     if (confirmed && (await save((doc) => deleteMeal(doc, meal.id)))) goBack();
   }

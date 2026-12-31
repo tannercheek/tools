@@ -133,6 +133,7 @@ export function weighInsSection({ weightLog, weighIns: loaded, units, profile, o
       title: `Delete ${weightLabel(weighIn.kg, units)} from ${formatDate(shortDates, weighIn.date, today)}?`,
       message: deleteMessage(weighIn),
       confirmLabel: 'Delete weigh-in',
+      destructive: true,
     });
     if (!confirmed) return;
     error.show(null);

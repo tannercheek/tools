@@ -39,26 +39,48 @@
   display: flex;
   align-items: center;
   gap: var(--inline-gap);
-  min-height: var(--tap-min);
-  padding: var(--row-pad);
+  min-height: var(--row-h);
+  padding: var(--row-pad) var(--row-pad-end) var(--row-pad) var(--row-pad);
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
 
-/* A row that is one button or link: same look, with a sunken fill while pressed. */
+/* A row that is one button or link is a white key. The edge comes out of the bottom padding, so
+   it's as tall as a flat row. */
 .row--button {
+  --key-face: var(--color-surface);
+  --key-line: var(--color-border);
+  --key-line-bottom: var(--edge);
   width: 100%;
+  padding-bottom: calc(var(--row-pad) - var(--key-drop));
+  background: var(--key-face);
+  border-color: var(--key-line);
+  border-bottom: var(--key-edge-w) solid var(--key-line-bottom);
   color: inherit;
   font: inherit;
   text-align: start;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-.row--button:active {
-  background: var(--color-surface-sunken);
+/* Pressed: the edge goes and the row moves down by its height, with nothing around it moving. */
+.row--button:not(.row--placeholder):active {
+  min-height: calc(var(--row-h) - var(--key-drop));
+  margin-top: var(--key-drop);
+  border-bottom: var(--border-width) solid var(--key-line);
+}
+
+/* The one picked now, like the slot's meal in the Swap sheet: a selected key. Its check goes with
+   it; the words keep their own colours. */
+.row--button[aria-current="true"] {
+  --key-face: var(--accent-soft);
+  --key-line: var(--accent);
+  --key-line-bottom: var(--accent-dark);
+}
+
+.row--button[aria-current="true"] .row__action-icon {
+  color: var(--accent-text);
 }
 
 .row--button:focus-visible {
@@ -66,12 +88,17 @@
   outline-offset: var(--focus-offset);
 }
 
-/* Placeholder row, like Plan's empty slot (DESIGN §8): no fill and a dashed outline. Its dashed
-   tile follows .emoji-tile below. */
+/* Placeholder row, like a flex slot: no fill and a dashed outline. */
 .row--placeholder {
+  padding-bottom: var(--row-pad);
   background: transparent;
-  border-style: dashed;
-  border-color: var(--color-border-strong);
+  border: var(--border-width) dashed var(--color-border-dashed);
+}
+
+/* A whole placeholder row that's a button, like Plan's flex slot, has no edge to lose, so
+   pressing it fills it and it stays put. */
+.row--placeholder.row--button:active {
+  background: var(--color-surface-sunken);
 }
 
 /* Skipped slot (DESIGN §8): the meal stays, its title and numbers quieter. No strike-through, no colour. */
@@ -87,19 +114,21 @@
   align-self: flex-start;
 }
 
-/* Notice row, like Today's off-plan line (DESIGN §8): sunken, no tile. The sentence wraps
-   rather than truncating, so the date always shows. */
+/* Notice row, like Today's off-plan line: a flat gray panel, no tile. The sentence wraps rather
+   than truncating, so the date always shows. */
 .row--notice {
+  padding-inline-start: var(--space-4);
   background: var(--color-surface-sunken);
+  border-color: transparent;
+  border-radius: var(--radius-card);
 }
 
 .row__notice {
   flex: 1;
   min-width: 0;
-  font-family: var(--font-body);
-  font-size: var(--font-size-base);
-  line-height: var(--line-base);
-  font-weight: var(--weight-bold);
+  font-size: var(--font-size-md);
+  line-height: var(--line-md);
+  font-weight: var(--weight-semibold);
 }
 
 /* Quiet like the header's sync icon, and a size down: a hint, not a button of its own. */
@@ -110,8 +139,9 @@
 }
 
 .row__action-icon .icon {
-  width: var(--icon-size-sm);
-  height: var(--icon-size-sm);
+  width: var(--icon-size-key);
+  height: var(--icon-size-key);
+  stroke-width: var(--icon-stroke-strong);
 }
 
 /* A row whose content opens something while trailing keeps its own button (js/ui/row.js's
@@ -126,6 +156,7 @@
   padding: 0;
   background: transparent;
   border: 0;
+  border-radius: var(--radius-food); /* the tile's, whose corners it shares */
   color: inherit;
   font: inherit;
   text-align: start;
@@ -180,6 +211,12 @@
   width: var(--qty-input-w);
 }
 
+/* The swap button's icon sits well inside its 44px, so the button moves in and the quantity field
+   gets the room, for units like "container" at 360px. */
+.row--ingredient > .icon-btn {
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+
 /* The box is as wide as the number and its unit, but never wider than the row's body, so a long
    unit on a unit button truncates rather than running under the trailing control. */
 .row--ingredient .input-box {
@@ -194,8 +231,8 @@
   width: var(--tile-size);
   height: var(--tile-size);
   background: var(--color-surface-sunken);
-  border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-food);
+  font-family: var(--font-emoji);
   font-size: var(--emoji-size);
   line-height: var(--emoji-size);
 }
@@ -211,11 +248,15 @@
   }
 }
 
-/* A placeholder row's tile: dashed, no fill, holding an outline icon instead of an emoji. */
+/* A placeholder row's tile, holding a line icon instead of an emoji. */
 .emoji-tile--placeholder {
-  background: transparent;
-  border-style: dashed;
   color: var(--color-text-2);
+}
+
+.emoji-tile--placeholder .icon {
+  width: var(--icon-size-tile);
+  height: var(--icon-size-tile);
+  stroke-width: var(--icon-stroke-strong);
 }
 
 .row__text {
@@ -235,11 +276,9 @@
 }
 
 .row__eyebrow {
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   line-height: var(--line-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-eyebrow);
-  text-transform: uppercase;
+  font-weight: var(--weight-semibold);
   color: var(--color-text-2);
 }
 
@@ -258,7 +297,7 @@
   margin: 0;
   font-size: var(--font-size-sm);
   line-height: var(--line-sm);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   color: var(--color-text-2);
   font-variant-numeric: var(--numeric);
 }
@@ -274,18 +313,6 @@
   gap: var(--space-1);
   white-space: nowrap;
 }
-
-.macro-dot {
-  flex: none;
-  width: var(--dot-size);
-  height: var(--dot-size);
-  border-radius: var(--radius-pill);
-}
-
-.macro-dot--kcal { background: var(--macro-kcal); }
-.macro-dot--protein { background: var(--macro-protein); }
-.macro-dot--fat { background: var(--macro-fat); }
-.macro-dot--carbs { background: var(--macro-carbs); }
 
 /* Plain lines under a row's numbers (DESIGN §8): the things a slot holds, as emoji, label and
    kcal, or an edited meal's ingredients, with an amount in place of kcal. A long label truncates,
@@ -307,7 +334,7 @@
   min-width: 0;
   font-size: var(--font-size-sm);
   line-height: var(--line-sm);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   color: var(--color-text-2);
   font-variant-numeric: var(--numeric);
 }
@@ -338,6 +365,10 @@
 .row__extra-kcal,
 .row__extra-amount {
   flex: none;
+}
+
+.row__extra-emoji {
+  font-family: var(--font-emoji);
 }
 
 .row__extra-label {

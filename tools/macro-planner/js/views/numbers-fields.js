@@ -15,10 +15,10 @@ function asText(value) {
 // returns null.
 export function numbersFields(values = {}) {
   const fields = {
-    kcal: numberField({ label: 'Calories', unit: 'kcal', macro: 'kcal', value: asText(values.kcal) }),
-    protein: numberField({ label: 'Protein', unit: 'g', macro: 'protein', value: asText(values.protein) }),
-    fat: numberField({ label: 'Fat', unit: 'g', macro: 'fat', value: asText(values.fat) }),
-    carbs: numberField({ label: 'Carbs', unit: 'g', macro: 'carbs', value: asText(values.carbs) }),
+    kcal: numberField({ label: 'Calories', unit: 'kcal', value: asText(values.kcal) }),
+    protein: numberField({ label: 'Protein', unit: 'g', value: asText(values.protein) }),
+    fat: numberField({ label: 'Fat', unit: 'g', value: asText(values.fat) }),
+    carbs: numberField({ label: 'Carbs', unit: 'g', value: asText(values.carbs) }),
   };
   // Errors show on submit and clear as soon as the field changes.
   for (const field of Object.values(fields)) field.input.addEventListener('input', () => field.setError(null));

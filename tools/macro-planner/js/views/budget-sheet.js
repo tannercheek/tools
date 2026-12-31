@@ -1,7 +1,7 @@
 // Pinning a budget on a flex slot, from Plan (SPEC §3.4): four numbers the slot counts as while
 // it's open, in the rings and at lock-in, in place of the day's remaining.
 
-import { primaryButton, secondaryButton } from '../ui/buttons.js';
+import { destructiveButton, primaryButton } from '../ui/buttons.js';
 import { openSheet } from '../ui/sheet.js';
 import { numbersFields } from './numbers-fields.js';
 
@@ -33,7 +33,7 @@ export async function budgetSheet({ slot, budget }) {
   form.append(numbers.element, pin);
   // Without a budget, the slot shows the day's remaining again. Easy to pin back, so no confirm.
   if (budget) {
-    const remove = secondaryButton('Remove budget', {
+    const remove = destructiveButton('Remove budget', {
       block: true,
       onClick: () => {
         result = { budget: null };

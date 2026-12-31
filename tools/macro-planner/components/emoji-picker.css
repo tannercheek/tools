@@ -13,15 +13,6 @@
   cursor: pointer;
 }
 
-.emoji-button .emoji-tile {
-  transition: transform var(--dur-press) var(--ease-out);
-}
-
-/* Same press as an icon button (DESIGN §9). */
-.emoji-button:active .emoji-tile {
-  transform: scale(var(--icon-press-scale));
-}
-
 /* The ring goes on the tile, not any wider hit area around it (DESIGN §5). */
 .emoji-button:focus-visible {
   outline: none;
@@ -34,32 +25,50 @@
 
 /* ---------- Picker grid ---------- */
 
-/* Cells are at least --tap-min and share the spare width, so tiles spread evenly at any width. */
+/* Cells are at least --tap-min and share the spare width, so keys spread evenly at any width. */
 .emoji-picker {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--tap-min), 1fr));
-  gap: var(--space-1);
+  gap: var(--key-gap);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* The whole square cell is the hit target (DESIGN §15); the smaller tile is drawn inside it. */
+/* The whole square cell is the hit target (DESIGN §15), and its key fills it. */
 .emoji-picker__option {
+  align-items: stretch;
   width: 100%;
   aspect-ratio: 1;
 }
 
-/* The dense-picker size of the shared emoji tile (row.css). */
+/* Each emoji is a white key, a size down from the shared tile's (row.css). */
 .emoji-picker .emoji-tile {
-  width: var(--tile-size-sm);
-  height: var(--tile-size-sm);
+  --key-face: var(--color-surface);
+  --key-line: var(--color-border-strong);
+  --key-line-bottom: var(--edge);
+  flex: 1;
+  width: auto;
+  height: auto;
+  background: var(--key-face);
+  border: var(--border-width) solid var(--key-line);
+  border-bottom: var(--key-edge-w) solid var(--key-line-bottom);
+  border-radius: var(--radius-key);
   font-size: var(--emoji-size-sm);
   line-height: var(--emoji-size-sm);
 }
 
+/* The current one is a selected key. */
 .emoji-picker__option[aria-current="true"] .emoji-tile {
-  border-color: var(--color-ink);
+  --key-face: var(--accent-soft);
+  --key-line: var(--accent);
+  --key-line-bottom: var(--accent-dark);
+}
+
+/* Pressed, as in buttons.css: the edge goes and the key moves down inside its cell. */
+.emoji-picker__option:active .emoji-tile {
+  margin-top: var(--key-drop);
+  border-bottom: var(--border-width) solid var(--key-line);
 }
 
 /* ---------- Emoji field ---------- */
@@ -67,4 +76,19 @@
 /* The button is just the full-size tile, so it doesn't stretch to the label's width. */
 .emoji-field__button {
   align-self: flex-start;
+}
+
+/* Unlike a row's flat tile, this one is pressed, so it's a filled key, its edge drawn inside. It's
+   as tall as the name field beside it. */
+.emoji-field__button .emoji-tile {
+  padding-bottom: var(--key-edge-w);
+  border-radius: var(--radius-key);
+  box-shadow: inset 0 calc(-1 * var(--key-edge-w)) 0 var(--edge);
+}
+
+.emoji-field__button:active .emoji-tile {
+  height: calc(var(--tile-size) - var(--key-edge-w));
+  margin-top: var(--key-edge-w);
+  padding-bottom: 0;
+  box-shadow: none;
 }

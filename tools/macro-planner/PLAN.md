@@ -8,17 +8,17 @@ All work happens on `main`. Hand Claude Code this, changing the step id:
 
 ```
 Read CLAUDE.md, SPEC.md, PLAN.md and DESIGN.md in tools/tools/macro-planner/.
-Do step 1.1 only. Follow CLAUDE.md's working style: say what you'll change,
+Do step {next unchecked step} only. Follow CLAUDE.md's working style: say what you'll change,
 do it, run the tests, then show me this step's changes and a "how to check
 it" list. Don't run git commands that change the repo, and don't start the
 next step.
 ```
 
-Claude finishes the step, ticks its box here (`- [ ]` → `- [x]`) and shows you its changes, ending with a suggested commit message (`Macro Planner: <step id> — <step title>`). You review them, then commit and push the step yourself. Phases 0–13 are done; new work goes in Phase 14, which stays open.
+Claude finishes the step, ticks its box here (`- [ ]` → `- [x]`) and shows you its changes, ending with a suggested commit message (`Macro Planner: <step id> — <step title>`). You review them, then commit and push the step yourself. Phases 0–13 are done; new work goes in Phase 14, which stays open. The re-skin has its own phase, 15.
 
 **Model and effort:** each open step ends with a suggested model and effort (`_Model:_`), matched to how much it touches and how much care it needs. Set both before handing the step over.
 
-**Design:** `DESIGN.md` and `tokens.css` are final and apply from step 0.1. Every UI step builds to them with the base components from step 0.3, so there's no restyle pass at the end.
+**Design:** `docs/Playful-design-system.md` and `tokens.css` decide the look, and `DESIGN.md` describes this app's components, layout and behavior in it. Every UI step builds to them with the shared components in `js/ui/`. Phase 15 brought the app to this look, so finished steps before it can describe the old one. Don't build from those.
 
 **Targets:** the profile starts empty (SPEC §5), so there are no targets until it's filled in. Step 5.0 builds the profile form before the rest of Phase 5, so rings, flex remaining and Plan totals can be checked against your real profile.
 
@@ -945,3 +945,214 @@ One open-ended phase: steps are added here as they come up, in the order they sh
   - it works at 360px and 390px in light and dark
 
   _Model:_ Sonnet 5, low effort. One line, using 14.28's streak.
+
+---
+
+## Phase 15 — Playful re-skin
+
+Macro Planner moves to the playful style in `docs/Playful-design-system.md` (version 2), the same one Split uses. Asked for on 2026-12-29. Do the steps in order, one per session.
+
+**For every step in this phase:**
+
+- **Also read `docs/Playful-design-system.md`.** It decides the look wherever it disagrees with DESIGN.md or CLAUDE.md's "both are final", until 15.10 updates those. DESIGN.md still describes the components and how they behave. SPEC still decides what exists. This is settled, so there's no need to stop and ask about it.
+- **Restyle only**, except 15.8 and 15.8b. Keep each screen's structure, order, controls, copy and behavior. Change color, type, spacing, shape, icons and emoji. Where the app's layout differs from the doc or its reference image, the app's layout wins. No "Meals" heading, "eaten" check or other new feature from the reference.
+- **Every surface is one of four:** key, selected key, filled key or flat. Only something you press gets the thick edge. If a card holds its own button, the card is flat. Panels that only show numbers are flat `--fill`.
+- **At most one black button per screen or sheet.** Accent only for now and selected. Green and red only for results, with an icon or a word.
+- **Reuse 15.1's pieces:** `tokens.css`, the keys in `components/buttons.css` and the rows in `components/row.css`. Use tokens only. A missing one goes in `tokens.css`, which these steps may edit.
+- **Dark stays provisional:** the doc is light only, so keep dark working with the same rules and the dark values already in `tokens.css`.
+- **Screenshots use sample data with `shared/persist.js` blocked,** so synced data is never touched. `scripts/today-screenshots.mjs` shows how, but only covers Today; use a scratch script for other screens, and run light, dark and each width side by side to save time.
+- **Every step is done when,** besides its own list: the tests pass; it looks right at 360px and 390px in light and dark; nothing scrolls the page sideways; targets are at least 44px; pressing a key doesn't move what's around it; and I've been shown a 390px screenshot.
+
+- [x] **15.1 Tokens, shared pieces and Today**
+      The base every later step builds on. Approved from its 390px screenshot.
+  - `tokens.css`: the doc's colors, the three accent values for all six accents, type, spacing, radii and icon strokes. The app's own names (`--color-*`, `--radius-*`) point at them. Geist replaces Nunito.
+  - Shared: black button, white key, compact and icon keys, rows, emoji tiles, Today's rings, empty state, header, tab bar and the new logo. The empty state's button is a white key.
+  - Icons: the doc's own for the tabs, Settings (sliders) and flex slots (waves).
+  - The other screens already get these pieces, so they look half-converted until their step.
+
+- [x] **15.2 Controls, fields and the sheet shell**
+      Every later step uses these, so they come first. The doc doesn't cover most of them; build them from the four surfaces, as Split did.
+  - **Segmented control:** white keys side by side, the chosen one a selected key. The sliding pill goes. It's still native radios, so arrow keys and an empty choice still work.
+  - **Tag and category pills:** white keys, the chosen one a selected key. New tag stays dashed, in `--mute`. The filter row still scrolls sideways in its own strip, with no key's edge clipped.
+  - **Switch:** `--accent` when on, `--track` when off.
+  - **Fields:** flat, 2px outline, radius 14, ink outline on focus. An error is a `--red` outline, with an icon and a `--red-dark` message at 600. The same for select, date, search, unit and category fields.
+  - **Macro dots:** remove what's left of them: the dot and `macro` option in `js/ui/inputs.js`, the option where it's passed, and `.macro-dot` in `row.css` (marked TODO).
+  - **Sheet shell:** radius 22 on top, title 20 / 800. Scrolled content doesn't touch the title.
+  - **Confirm sheet:** Delete, Remove and Reset everything become a white key with a `--red-dark` label. Replace weigh-in and Replace all data stay black. Cancel is a white key, and focus still starts on it.
+
+  _Done when:_
+  - every control looks right in each state: chosen, nothing chosen, focused, disabled, error
+  - a confirm sheet for deleting has no black button, and Enter on opening still cancels
+  - Escape, a tap on the scrim, Tab staying in the sheet, and focus going back on close all still work
+
+  _Model:_ Opus 5.6, medium effort. Many shared controls, and the doc has no spec for them.
+
+- [x] **15.3 Today's sheets**
+      Everything Today opens, using 15.2.
+  - Slot actions, the planned item and added entry sheets, the filled flex and Other sheets, Portion with Custom, Ingredients, Swap, Log (`add-entry-sheet.js`) with its Meal, Food and Quick segments, Add to which slot?, Off plan, Log weigh-in, and the Unit and Category sheets.
+  - Swap, Skip and Edit stay three equal keys on one line. Rows that open something are keys. Ingredient rows are flat, since they hold their own controls.
+  - The totals card in Ingredients becomes a flat `--fill` panel. It still sticks while the foods scroll, with nothing showing through its corners.
+  - Remove from slot and Remove for today get the `--red-dark` label.
+
+  _Done when:_
+  - each sheet above looks right, with at most one black button
+  - in Ingredients, tabbing back up the list still stops below the stuck totals
+  - an amount like 262.5 and a long unit fit at 360px
+
+  _Model:_ Opus 5.6, medium effort. The most sheets of any step, and the sticky totals need care.
+
+- [x] **15.3b Sliding segments, here and in Split**
+      I like the old segmented control where it switches what's on screen, like Meals / Foods. It comes back for those, here and in Split. Asked for on 2026-12-30.
+  - **The rule:** a control that switches what's shown below it slides. A control that sets a value stays a row of keys, as 15.2 made it. This is settled, and wins over the design doc's "the chosen option is a selected key".
+  - **The look:** the one from before 15.2, unchanged: a `--fill` track with a `--line` outline and pill shape, and a white pill with an ink outline that slides to the chosen label. The chosen label is ink, the rest gray. No thick edge and no accent. It's in git at `870440d`, in `components/controls.css` and `js/ui/controls.js`.
+
+  **Macro Planner**
+  - **Slides:** Meals / Foods, Log (Recent · Meal · Food · Quick), Swap (Meal · Food · Quick) and Plan's slot sheet (Meal · Food).
+  - **Stays keys:** Portion, Units, Sex, Goal, Rate per week and Macro split.
+  - One shared component with two looks, not a copy. `segmentedPanes` always slides, and Meals / Foods asks for it.
+  - Still native radios, so arrow keys work as they do now. DESIGN.md gets both looks in 15.10, not here.
+
+  **Split** (this step may edit `tools/split/`)
+  - First read Split's `CLAUDE.md`, `SPEC.md`, `DESIGN.md` and `tokens.css`. Its rules apply to its files. Look only: no behavior, copy or stored data changes.
+  - **Slides:** Stats' Muscles / Lifts / Cardio, Stats' compact Week / Month / All, the 3M / 1Y / All chart range, and Distance / Speed in the cardio value sheet.
+  - **Stays keys:** Units, Effort column, Theme, Keep history, Effort target, Set type, Use on and Kind.
+  - `segmented()` in `js/ui/components.js` gets the second look, matching Macro Planner's with Split's own tokens. A missing token goes in Split's `tokens.css`.
+  - **Watch for:** Stats and the chart range draw the whole screen again on each pick, so the new pill would just appear in its new place. It has to slide from the old one, and focus still has to come back to the chosen segment.
+  - **Watch for:** the compact control sizes each segment to its label, but the pill needs to match the segment it's on. It still has to fit its label row at 360px, and wrap as a whole at 200% text.
+  - Split's DESIGN §7.4 gets the rule and both looks, and any other line there that calls every segment a selected key is fixed to match (this step may edit it).
+
+  _Done when:_
+  - every control in the four lists above has the right look, in light and dark, at 360px and 390px
+  - the pill slides on a tap and on an arrow key in both apps, and jumps with reduced motion on
+  - no label is cut off at 360px, with Recent · Meal · Food · Quick the tightest
+  - focus shows on the chosen segment, and targets are at least 44px
+  - both apps' tests pass
+  - the finish notes list each app's changes apart, with a commit message for each
+
+  _Model:_ Opus 5.6, medium effort. Two apps with different code for the same control, and Split's redraw needs care.
+
+- [x] **15.4 Plan**
+  - Plan total becomes a flat `--fill` panel. Its mini rings already use the accent for calories and ink for the macros.
+  - Slots are spaced as on Today, so each name reads with its own card.
+  - A flex slot keeps its dashed outline and plus icon, with no thick edge, though the whole row is a button. Pressing it fills it with `--fill`. This fixes a leftover from 15.1, where pressing one gives its dashed outline a solid bottom line.
+  - Its sheets: the slot sheet, with its planned item rows and their remove buttons, Portion, and Budget.
+
+  _Done when:_
+  - planned, several-item, budget and empty slots look right, with and without targets
+  - a pressed flex slot stays dashed all the way round
+
+  _Model:_ Sonnet 5.6, medium effort. One screen, mostly built from finished pieces.
+
+- [x] **15.5 Meals, Foods and the meal editor**
+  - **Meals and Foods:** the segments, filter row, search, the Custom foods only switch and the empty states, all with 15.2's controls. Rows are already keys.
+  - **Meal editor:** the totals become a flat `--fill` panel that still sticks. Ingredient rows are flat. The emoji tile is a button here, so it gets the thick edge. Delete gets the `--red-dark` label.
+  - **Sheets and forms:** New meal, New tag, Add food, the custom food form with its other units, and the emoji picker, whose current emoji is a selected key.
+
+  _Done when:_
+  - each list looks right full, filtered, with no results, and empty
+  - a long food name wraps in the editor, and the quantity field and unit fit at 360px
+
+  _Model:_ Sonnet 5.6, high effort. Three screens and several forms, but no new kinds of piece.
+
+- [x] **15.6 Stats**
+  - The daily averages, days on target and weight trend become flat `--fill` panels.
+  - **Days on target:** a hit is a `--green` circle with a white check. A miss stays a plain outlined circle, not red, since the doc says eating over the target isn't a failure. An uncounted day stays dashed. The shapes still tell the three apart without color.
+  - **Trend:** ink line on `--track` gridlines, the goal pace dashed in `--mute`, and the accent only for the latest point.
+  - Log weigh-in is the screen's one black button. Weigh-in rows are flat, since they hold a delete button.
+
+  _Done when:_
+  - it looks right with a full week, with fewer than two counted days, with one weigh-in, and with no targets
+  - the outlined and dashed markers, gridlines and labels are easy to see on the gray panel, in light and dark
+
+  _Model:_ Sonnet 5.6, medium effort. Three panels, all with a rule above.
+
+- [x] **15.7 Settings**
+  - Profile, Targets with the macro split and overrides, Meal slots with move and remove, and Export, Import and Reset, all with 15.2's controls. Also the New slot sheet.
+  - Reset everything gets the `--red-dark` label. Export and Import are white keys.
+  - A warning isn't an error, so it stays ink with its icon.
+
+  _Done when:_
+  - it looks right on a first run with an empty profile, in metric and imperial, by bodyweight and by percent, with an override, and with a split that isn't 100%
+  - three percent fields fit side by side at 360px
+
+  _Model:_ Sonnet 5.6, medium effort. One long form made of finished controls.
+
+- [x] **15.8 Accent picker**
+      A new feature, and with 15.8b one of the two steps here that change what's stored. 15.1's tokens already have the colors.
+  - **SPEC first** (this step may edit it): §3.8 gets the accent, one of Blue, Violet, Pink, Ocean, Orange or Black, default Blue. §4.2 gets `settings.accent`. §9 gets a row: the design system's six accents, with no "Paid" locks, since this is my personal app.
+  - **Storage:** `settings.accent` in the core doc. Missing or unknown means blue, so older docs and backups still load and import. Export and import carry it, and Reset everything goes back to blue. The logic is pure, with tests.
+  - **Applying it:** `data-accent` on the root element, left off for blue. It's set before the app first shows, so there's no flash of blue, and again after a pick, an import or a reset.
+  - **The picker,** in Settings, as the doc's "Accent picker" describes, without locks: a flat card with "Accent color", one line under it, then six 44px circles, each in its own accent with its dark edge and its name under it. The chosen one has a white check and a ring. Propose the line's wording before building.
+  - It's a radio group, so arrow keys move through it and each color is read by name.
+
+  _Done when:_
+  - tests cover each accent, a missing one, an unknown one, and export then import
+  - picking one recolors the app at once, logo included, and it's still there after a reload
+  - it syncs with the rest of the settings
+  - the six circles and their names fit at 360px, in light and dark
+
+  _Model:_ Opus 5.6, medium effort. Small, but it touches live stored data.
+
+- [x] **15.8b Light, dark or system**
+      A Theme setting, since the app only follows the phone's setting today. Asked for on 2026-12-30. Split already has one, so this matches it.
+  - **SPEC first** (this step may edit it): §3.8 gets the theme, one of System, Light or Dark, default System. §4.2 gets `settings.theme`. §5's line on `prefers-color-scheme` says that's what System does. §9 gets a row.
+  - **Storage:** `settings.theme` in the core doc, `"system"`, `"light"` or `"dark"`, working as `settings.accent` does: missing or unknown means system, it syncs, export and import carry it, and Reset everything goes back to system. The logic is pure, with tests.
+  - **The control,** in Settings, just above the accent picker: a segmented control labeled "Theme" with System · Light · Dark. It sets a value, so it's a row of keys, not the sliding one (15.3b).
+  - **`tokens.css`:** `data-theme="light"` or `"dark"` on the root element, left off for System. The dark values apply when the phone is dark and Light isn't picked, or when Dark is picked. `color-scheme` follows the pick too, so native parts like the date picker match. Split's `tokens.css` shows how.
+  - **No flash of the wrong theme:** the core doc only loads after the passphrase gate, so a small script in `index.html`'s `<head>` sets `data-theme` first, from a copy kept in this device's localStorage. The copy is only for that. The core doc wins once it loads, and the copy is updated on load, a pick, an import and a reset. Views still don't touch localStorage themselves.
+  - **The browser bar:** the two `theme-color` tags only follow the phone, so a picked Light or Dark has to set both to its color, and System puts them back.
+
+  _Done when:_
+  - tests cover each theme, a missing one, an unknown one, and export then import
+  - with the phone in light and in dark, each of the three looks right at once, and after a reload with no flash, passphrase screen included
+  - on System, changing the phone's setting while the app is open changes the app
+  - all six accents have their dark colors when Dark is picked on a light phone, and their light ones the other way round
+  - the two places in `tokens.css` that hold the dark values match
+
+  _Model:_ Opus 5.6, medium effort. Small, but it touches live stored data and what shows before the app loads.
+
+- [x] **15.9 New favicon and home screen icon**
+      The new mark, two charcoal blocks and a blue one, on white. My files are in `design/logos/new/`, with the head tags and manifest that came with them for reference.
+  - **Move into `icons/`,** over the files of the same name: `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` and `icon-maskable-512.png`. Then remove `design/logos/new/`.
+  - **`index.html`:** the favicon links become the SVG and the 32px PNG. The apple-touch-icon link now points at `apple-touch-icon.png`, with its 180x180 size, not the old `-dark` one.
+  - **Paths stay relative.** The supplied head tags and manifest use `/favicon.svg` and `"start_url": "/"`, which would point at the site's root, not `tools/macro-planner/`. Keep the current manifest's `./` start and scope.
+  - **Keep both `theme-color` tags** (white in light, black in dark), not the single white one supplied, so dark mode keeps its dark bar and 15.8b's Theme setting still works.
+  - **`manifest.webmanifest`:** the background and theme colors become white. The name under the icon changes from "Macros" to "Macro Planner", as supplied, in `short_name` and `apple-mobile-web-app-title`.
+  - **Remove what they replace:** `favicon-16.png`, `favicon-48.png`, `apple-touch-icon-dark.png`, `logo-mark.svg` and `logo-mark-color.svg` in `icons/`. First check nothing links to them. List the old masters in `design/logos/` and ask before removing those.
+  - The icons are always blue. Only the logo in the header follows the accent.
+  - `og-image.png`, the link preview, still has the old mark and no new file came with these. Leave it and list it as open.
+
+  _Done when:_
+  - the browser tab shows the new icon, and every icon in `index.html` and the manifest loads with no 404 when served from the repo root
+  - on my iPhone, Add to Home Screen in Safari shows the new icon, the name isn't cut off, and the app opens on Today, not the dashboard
+  - the "how to check it" list says that an icon already on the home screen keeps its old picture until it's removed and added again, that removing it clears what's stored on that device, so the header should say Synced first, and that the passphrase will be asked for again
+
+  _Model:_ Sonnet 5.6, low effort. Moving files and changing a few tags.
+
+- [x] **15.10 Update the docs**
+      Docs only, no code. DESIGN.md and CLAUDE.md still describe the old look as final, which would undo this phase later.
+  - **CLAUDE.md:** `docs/Playful-design-system.md` decides the look, with `tokens.css`; DESIGN.md describes this app's components, layout and behavior. Fix the lines on fonts and icons too.
+  - **DESIGN.md:** bring every section in line with the app as built, from its principles, color and type to its don'ts. Point to the design system rather than copying it. Write down what it doesn't cover: provisional dark and the Theme setting, segments, pills, switch, fields, sheets, text links, mini rings, the trend chart, and days on target. §17 describes the new mark and icon files.
+  - **PLAN.md:** the "Design" paragraph at the top.
+  - Comments in the code that cite a DESIGN section still point to the right one.
+
+  _Done when:_
+  - searching the docs for Nunito, warm paper, macro colors, macro dots and `--edge-primary` finds nothing that's still presented as current
+  - every token DESIGN.md names exists in `tokens.css`
+  - a new session reading CLAUDE.md would build in the playful style without being told
+
+  _Model:_ Opus 5.6, medium effort. A long document that has to match the code exactly.
+
+- [x] **15.11 Checklist and clean-up**
+      Go through "Checklist for converting an app" in the design doc over the whole app, item by item, and report each one.
+  - Look at every screen in all six accents, in light and dark.
+  - Check text contrast, 44px targets, icon labels, focus rings, 200% text and reduced motion.
+  - "Let the user change workout emoji" doesn't apply: that's Split. A meal's and a custom food's emoji can already be changed.
+  - Compare Today with its reference and its approved look. The rest have no reference.
+  - Remove leftovers: unused tokens, classes and icons, and colors outside `tokens.css`. The two `theme-color` tags in `index.html` have to stay as hex.
+  - If anything here changes how a component looks, update DESIGN.md to match.
+  - List what I should check on my iPhone.
+
+  _Done when:_ every checklist item passes, or is listed with the reason it doesn't.
+
+  _Model:_ Opus 5.6, high effort. A whole-app check, where the value is in what it catches.

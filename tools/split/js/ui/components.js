@@ -321,8 +321,8 @@ export function effortPicker({
 
 // ── Segmented control (§7.4) ────────────────────────────────────────
 
-// A radio group of keys, the chosen one a selected key. Arrow keys move and select, as in a
-// native radio group; only the selected segment is in the tab order.
+// A radio group. Arrow keys move and select, as in a native one; only the
+// selected segment is in the tab order.
 //   label:   the group's name for screen readers (shown above when visible)
 //   options: [{ value, label, name? }]; name is the segment's accessible
 //            name when it says more than the label ("Month, 30-day
@@ -330,6 +330,10 @@ export function effortPicker({
 //   value:   the selected value
 //   focusKey: a prefix for the segments' focus keys, so focus survives a
 //            re-render caused by onChange (Settings)
+//   slides:  which of the two looks it has. A control that switches what's
+//            shown below it slides: a track with a pill that moves to the
+//            chosen segment. One that sets a value is a row of keys, the
+//            chosen one a selected key.
 //   size:    'sm' for the compact control that sits in a label row, on
 //            calm screens only (§7.4 [11])
 //   labelledBy: the id of a label already on screen (a section label).
@@ -338,13 +342,14 @@ export function effortPicker({
 // Returns the wrapper (with labelledBy, the group itself);
 // .getValue() reads the current value.
 export function segmented({
-  label, options = [], value, visibleLabel = true, onChange, focusKey, size, labelledBy,
+  label, options = [], value, visibleLabel = true, onChange, focusKey, slides = false, size, labelledBy,
 } = {}) {
   let current = value;
   const labelId = labelledBy ?? nextId('seg');
+  const pill = slides ? h('span', { class: 'seg__pill', 'aria-hidden': 'true' }) : null;
   const segs = options.map((o) => h('button', {
     type: 'button',
-    class: 'seg',
+    class: ['seg', slides ? 'seg--slides' : 'seg--key'],
     role: 'radio',
     'aria-label': o.name,
     'data-focus-key': focusKey && `${focusKey}-${o.value}`,
@@ -367,19 +372,23 @@ export function segmented({
       const on = options[i].value === current;
       seg.setAttribute('aria-checked', on ? 'true' : 'false');
       seg.tabIndex = on || (current === undefined && i === 0) ? 0 : -1;
+      // Inside the chosen segment, the pill always has its size and place.
+      if (on && pill) seg.append(pill);
     });
   }
 
   function select(next) {
     if (next === current) return;
+    const from = pill?.isConnected ? pillPlace(pill) : null;
     current = next;
     paint();
     onChange?.(current);
+    if (from) slidePill(segs[options.findIndex((o) => o.value === current)], from);
   }
 
   paint();
   const group = h('div', {
-    class: ['segmented', size === 'sm' && 'segmented--sm'],
+    class: ['segmented', slides && 'segmented--slides', size === 'sm' && 'segmented--sm'],
     role: 'radiogroup',
     'aria-labelledby': labelId,
   }, segs);
@@ -392,6 +401,27 @@ export function segmented({
     group);
   wrap.getValue = () => current;
   return wrap;
+}
+
+// Where a pill is now, mid-slide included, from its control's left edge.
+function pillPlace(pill) {
+  const { left, width } = pill.getBoundingClientRect();
+  return { left: left - pill.closest('.segmented').getBoundingClientRect().left, width };
+}
+
+// Slide the pill in a segment there from its old place. onChange may have
+// drawn the whole screen again (Stats): the segment is then a new one, found
+// by its focus key, as app.js finds it to put focus back.
+function slidePill(seg, from) {
+  const key = seg.dataset.focusKey;
+  const shown = seg.isConnected || !key ? seg : document.querySelector(`[data-focus-key="${CSS.escape(key)}"]`);
+  const pill = shown?.querySelector('.seg__pill');
+  if (!pill) return;
+  // Off while measuring, and so the animation starts again on a reused pill.
+  pill.classList.remove('seg__pill--moved');
+  pill.style.setProperty('--from-x', `${from.left - pillPlace(pill).left}px`);
+  pill.style.setProperty('--from-w', `${from.width}px`);
+  pill.classList.add('seg__pill--moved');
 }
 
 // ── Switch (§7.6) ───────────────────────────────────────────────────

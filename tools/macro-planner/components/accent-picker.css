@@ -1,0 +1,108 @@
+/* Accent picker for js/ui/accent-picker.js. Every value comes from tokens.css. */
+
+/* A flat card, since it holds its own keys. */
+.accent-picker {
+  padding: var(--space-4) var(--panel-pad-y) var(--panel-pad-y);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card-lg);
+}
+
+.accent-picker__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-btn);
+  line-height: var(--line-btn);
+  font-weight: var(--weight-heavy);
+}
+
+.accent-picker__line {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-2);
+}
+
+/* Six across on any phone. Spread to the card's sides, which leaves room between two circles for
+   the chosen one's ring. */
+.accent-picker__choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, var(--swatch-size));
+  justify-content: space-between;
+  row-gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+/* A circle and its name, one target. data-accent gives it its own accent's colors. Positioned, so
+   the hidden radio stays inside it and focusing one never scrolls the page. */
+.accent-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+/* A filled key: its edge is drawn inside, and the padding centres the check on its face. */
+.accent-choice__circle {
+  --circle-edge: inset 0 calc(-1 * var(--key-edge-w)) 0 var(--accent-dark);
+  --circle-ring: 0 0 0 0 transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--swatch-size);
+  height: var(--swatch-size);
+  padding-bottom: var(--key-edge-w);
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--circle-edge), var(--circle-ring);
+  color: var(--on-accent);
+}
+
+.accent-choice__circle .icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  stroke-width: var(--icon-stroke-check);
+  visibility: hidden;
+}
+
+/* Chosen: a check, a ring in its accent with a gap inside it, and a darker, heavier name. */
+.accent-choice__input:checked + .accent-choice__circle {
+  --circle-ring:
+    0 0 0 var(--swatch-ring) var(--color-surface),
+    0 0 0 calc(2 * var(--swatch-ring)) var(--accent);
+}
+
+.accent-choice__input:checked + .accent-choice__circle .icon {
+  visibility: visible;
+}
+
+/* Pressed, as in buttons.css: the edge goes and the key moves down, with nothing around it moving. */
+.accent-choice:active .accent-choice__circle {
+  --circle-edge: inset 0 0 0 0 transparent;
+  height: calc(var(--swatch-size) - var(--key-edge-w));
+  margin-top: var(--key-edge-w);
+  padding-bottom: 0;
+}
+
+.accent-choice__name {
+  font-size: var(--font-size-xs);
+  line-height: var(--line-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-2);
+  white-space: nowrap;
+}
+
+.accent-choice__input:checked ~ .accent-choice__name {
+  font-weight: var(--weight-heavy);
+  color: var(--color-text);
+}
+
+/* Focus goes round the name, clear of the chosen circle's own ring. */
+.accent-choice__input:focus-visible ~ .accent-choice__name {
+  border-radius: var(--radius-sm);
+  outline: var(--focus-width) solid var(--color-ink);
+  outline-offset: var(--focus-offset);
+}

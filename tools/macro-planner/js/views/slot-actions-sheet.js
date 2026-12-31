@@ -8,7 +8,7 @@ import { parseAmount } from '../custom-foods.js';
 import { OTHER } from '../data.js';
 import { amountText } from '../ingredients.js';
 import { amountLabel } from '../portions.js';
-import { primaryButton, secondaryButton } from '../ui/buttons.js';
+import { destructiveButton, primaryButton, secondaryButton } from '../ui/buttons.js';
 import { segmentedControl } from '../ui/controls.js';
 import { uniqueId } from '../ui/ids.js';
 import { numberField } from '../ui/inputs.js';
@@ -242,7 +242,7 @@ async function itemSheet({ title, portion, onPortion, editIngredients, removeLab
   };
 
   const swap = secondaryButton('Swap', { block: true, onClick: () => choose('swap') });
-  const remove = secondaryButton(removeLabel, { block: true, onClick: () => choose('remove') });
+  const remove = destructiveButton(removeLabel, { block: true, onClick: () => choose('remove') });
   const portionControlsEl = portion === undefined ? [] : portionControls({ portion, onPick: onPortion, onSet: () => sheet.close() });
   const editButton = editIngredients ? [secondaryButton('Edit ingredients', { block: true, onClick: () => choose('ingredients') })] : [];
   sheet = openSheet({ title, content: [swap, ...portionControlsEl, ...editButton, remove] });

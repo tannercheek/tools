@@ -8,7 +8,7 @@ import * as mealsList from './meals-list.js';
 const SEGMENT_VIEWS = { meals: mealsList, foods };
 
 // route: the segment to show. A switch only swaps the content below the control,
-// so the pill slides (DESIGN §14), and replaceRoute records it without a history entry.
+// so focus stays on it, and replaceRoute records it without a history entry.
 // store is passed on to the segment.
 export function render(container, { route, replaceRoute, store }) {
   const body = document.createElement('div');
@@ -17,6 +17,7 @@ export function render(container, { route, replaceRoute, store }) {
   const control = segmentedControl({
     label: 'Meals or foods',
     value: route,
+    slides: true,
     options: SEGMENTS.meals.map(({ id, label }) => ({ value: id, label })),
     onChange: (segment) => {
       replaceRoute(segment);

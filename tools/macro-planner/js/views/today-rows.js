@@ -100,7 +100,7 @@ export function openFlexRow(plan, gap, log) {
     title = `${integer.format(gap.kcal.amount)} kcal ${gap.kcal.over ? 'over' : 'to fill'}`;
     numbers = Object.fromEntries(Object.entries(gap).map(([key, { amount, over }]) => [key, over ? 0 : amount]));
   }
-  return listRow({ placeholderIcon: 'plus', title, numbers, trailing: log });
+  return listRow({ placeholderIcon: 'waves', title, numbers, trailing: log });
 }
 
 // Other (SPEC §3.6, DESIGN §8): what's eaten outside the slots, as a filled flex row with "Other"

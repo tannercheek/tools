@@ -8,6 +8,8 @@
 //                        write on it can overwrite the real doc.
 // Pure: Storage and persist.js are passed in, so this never touches window and runs in Node.
 
+import { DEFAULT_THEME } from './theme.js';
+
 export const CORE_DOC_ID = 'macro-planner';
 
 // Same key scheme as shared/persist.js's local cache.
@@ -54,6 +56,16 @@ export function createLocalStore(storage) {
       return true;
     },
   };
+}
+
+// This device's copy of the theme (SPEC §4.2), which index.html reads before the page first shows,
+// since the core doc only loads after the passphrase. System is no copy at all. Not a doc, so it's
+// outside the adapters: never synced, listed or exported. Throws if storage is full or blocked.
+export const THEME_COPY_KEY = 'macro-planner-theme';
+
+export function saveThemeCopy(storage, theme) {
+  if (theme === DEFAULT_THEME) storage.removeItem(THEME_COPY_KEY);
+  else storage.setItem(THEME_COPY_KEY, theme);
 }
 
 // persist.js writes each key with Firestore's merge, which merges nested objects, so a

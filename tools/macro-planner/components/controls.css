@@ -9,12 +9,71 @@
   outline-offset: var(--focus-offset);
 }
 
+/* ---------- Keys: segments that set a value, and pills ---------- */
+
+/* White keys. The chosen one is a selected key: its fill, outline and edge all change, so it
+   doesn't rest on colour alone. */
+.segmented--keys .segmented__label,
+.tag-pill {
+  --key-face: var(--color-surface);
+  --key-line: var(--color-border-strong);
+  --key-line-bottom: var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-h-sm);
+  background: var(--key-face);
+  border: var(--border-width) solid var(--key-line);
+  border-bottom: var(--key-edge-w) solid var(--key-line-bottom);
+  border-radius: var(--radius-key);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: var(--weight-heavy);
+  cursor: pointer;
+}
+
+.segmented--keys .segmented__input:checked + .segmented__label,
+.tag-pill[aria-pressed="true"] {
+  --key-face: var(--accent-soft);
+  --key-line: var(--accent);
+  --key-line-bottom: var(--accent-dark);
+  color: var(--accent-text);
+}
+
+/* Pressed, as in buttons.css: the edge goes and the key moves down, with nothing around it moving. */
+.segmented--keys .segmented__label:active,
+.tag-pill:not(.tag-pill--new):active {
+  height: calc(var(--control-h-sm) - var(--key-drop));
+  margin-top: var(--key-drop);
+  border-bottom: var(--border-width) solid var(--key-line);
+}
+
 /* ---------- Segmented control (DESIGN §9) ---------- */
 
+/* Positioned, so the hidden radios stay inside it and focusing one never scrolls the page. */
 .segmented {
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--segment-count), minmax(0, 1fr));
+}
+
+.segmented--keys {
+  gap: var(--key-gap);
+}
+
+/* Labels are kept short enough to fit four across at 360px. */
+.segmented__label {
+  min-width: 0;
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-md);
+  line-height: var(--line-md);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* ---------- Sliding segments: a control that switches what's shown below it ---------- */
+
+.segmented--slides {
   background: var(--color-surface-sunken);
   border: var(--border-width) solid var(--color-border-strong);
   border-radius: var(--radius-pill);
@@ -32,29 +91,22 @@
   transition: transform var(--dur-base) var(--ease-spring);
 }
 
-/* Positioned after the pill in the DOM, so labels paint above it without a z-index. */
-.segmented__label {
+/* Positioned and after the pill in the DOM, so labels paint above it without a z-index. */
+.segmented--slides .segmented__label {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 0;
   min-height: var(--tap-min);
-  padding: 0 var(--space-3);
   border-radius: var(--radius-pill);
-  font-family: var(--font-display);
-  font-size: var(--font-size-md);
-  line-height: var(--line-md);
-  font-weight: var(--weight-heavy);
   color: var(--color-text-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-family: var(--font-display);
+  font-weight: var(--weight-heavy);
   cursor: pointer;
   transition: color var(--dur-fast) var(--ease-out);
 }
 
-.segmented__input:checked + .segmented__label {
+.segmented--slides .segmented__input:checked + .segmented__label {
   color: var(--color-text);
 }
 
@@ -79,7 +131,7 @@
   flex: none;
   width: var(--switch-w);
   height: var(--switch-h);
-  background: var(--color-border-strong);
+  background: var(--track);
   border-radius: var(--radius-pill);
   transition: background-color var(--dur-fast) var(--ease-out);
 }
@@ -90,56 +142,51 @@
   left: var(--space-1);
   width: calc(var(--switch-h) - 2 * var(--space-1));
   height: calc(var(--switch-h) - 2 * var(--space-1));
-  background: var(--color-surface);
+  background: var(--mute);
   border-radius: var(--radius-pill);
-  transition: transform var(--dur-base) var(--ease-spring);
+  transition:
+    transform var(--dur-base) var(--ease-spring),
+    background-color var(--dur-fast) var(--ease-out);
 }
 
 .switch__input:checked + .switch__track {
-  background: var(--color-btn-face);
+  background: var(--accent);
 }
 
 .switch__input:checked + .switch__track .switch__knob {
+  background: var(--on-accent);
   transform: translateX(calc(var(--switch-w) - var(--switch-h)));
 }
 
 /* ---------- Tag pill (DESIGN §9) ---------- */
 
-/* No edge and no press depth: the fill change is the feedback. A long tag truncates rather
-   than widening the row. */
+/* A long tag truncates rather than widening the row. */
 .tag-pill {
-  display: inline-flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
   gap: var(--space-1);
   max-width: 100%;
   min-width: var(--tap-min);
-  height: var(--control-h-sm);
   padding: 0 var(--space-4);
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
-  color: var(--color-text);
-  font-family: var(--font-display);
   font-size: var(--font-size-sm);
   line-height: var(--line-sm);
-  font-weight: var(--weight-heavy);
-  cursor: pointer;
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
 }
 
-.tag-pill[aria-pressed="true"] {
-  background: var(--color-btn-face);
-  border-color: var(--color-btn-face);
-  color: var(--color-on-ink);
-}
-
+/* New tag: a dashed placeholder with no edge, so pressing it fills it instead. The padding stands
+   in for the edge, so its label stays level with the pills beside it. */
 .tag-pill--new {
-  border-style: dashed;
+  padding-bottom: var(--key-drop);
+  background: transparent;
+  border: var(--border-width) dashed var(--color-border-dashed);
+}
+
+.tag-pill--new:active {
+  background: var(--color-surface-sunken);
+}
+
+.tag-pill--new .icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  stroke-width: var(--icon-stroke-strong);
 }
 
 .tag-pill__label {
@@ -160,13 +207,15 @@
    page never scrolls sideways (DESIGN §4). The strip bleeds to the screen edges and pads its
    pills back in by the gutter, so the first one lines up with the column. Scrolling clips the
    strip top and bottom too, so it's padded by a focus ring's reach and a negative margin takes
-   that room back out of the layout. */
+   that room back out of the layout. A pill scrolled into view as it takes focus stops a gutter from
+   the edge, so its ring isn't cut off. */
 .tag-filter {
   display: flex;
   gap: var(--space-2);
   margin: calc(-1 * (var(--focus-width) + var(--focus-offset))) calc(-1 * var(--gutter));
   padding: calc(var(--focus-width) + var(--focus-offset)) var(--gutter);
   overflow-x: auto;
+  scroll-padding-inline: var(--gutter);
   overscroll-behavior-x: contain;
   scrollbar-width: none;
 }

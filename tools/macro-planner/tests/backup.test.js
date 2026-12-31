@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { ACCENTS, accentOf, setAccent } from '../js/accent.js';
 import {
   BackupError,
   DOC_IDS,
@@ -12,6 +13,7 @@ import {
 } from '../js/backup.js';
 import { DAYS_DOC_ID, WEIGHT_DOC_ID, createCoreDoc, createDays, createWeightLog, emptyDay, loadCoreDoc } from '../js/data.js';
 import { CORE_DOC_ID, createLocalStore, createPersonalStore } from '../js/store.js';
+import { THEMES, setTheme, themeOf } from '../js/theme.js';
 import { createFakePersist } from './fake-persist.js';
 import { createFakeStorage } from './fake-storage.js';
 
@@ -304,4 +306,52 @@ test('export → reset → import restores everything exactly in another synced 
   const other = await createPersonalStore(persist.openDoc);
   assert.deepEqual(await allDocs(other), before);
   assert.deepEqual(await other.list('macro-planner'), [...DOC_IDS].sort());
+});
+
+// --- Accent (SPEC §3.8) ---
+
+test('each accent comes back after an export, a reset and an import, and the reset goes to blue', async () => {
+  for (const { value } of ACCENTS) {
+    const store = await storeWithData();
+    await store.save(CORE_DOC_ID, setAccent(usedCoreDoc(), value));
+    const file = asFile(await exportDocs(store, NOW));
+    await resetDocs(store, TODAY);
+    assert.equal(accentOf(await store.load(CORE_DOC_ID)), 'blue', value);
+    await importDocs(store, readBackup(file), TODAY, []);
+    assert.equal(accentOf(await store.load(CORE_DOC_ID)), value);
+  }
+});
+
+test('an export with no accent, or one this version doesn’t know, imports and shows as blue', async () => {
+  for (const core of [usedCoreDoc(), setAccent(usedCoreDoc(), 'teal')]) {
+    const source = await storeWithData();
+    await source.save(CORE_DOC_ID, core);
+    const store = freshStore();
+    await importDocs(store, readBackup(asFile(await exportDocs(source, NOW))), TODAY, []);
+    assert.equal(accentOf(await store.load(CORE_DOC_ID)), 'blue');
+  }
+});
+
+// --- Theme (SPEC §3.8) ---
+
+test('each theme comes back after an export, a reset and an import, and the reset goes to system', async () => {
+  for (const { value } of THEMES) {
+    const store = await storeWithData();
+    await store.save(CORE_DOC_ID, setTheme(usedCoreDoc(), value));
+    const file = asFile(await exportDocs(store, NOW));
+    await resetDocs(store, TODAY);
+    assert.equal(themeOf(await store.load(CORE_DOC_ID)), 'system', value);
+    await importDocs(store, readBackup(file), TODAY, []);
+    assert.equal(themeOf(await store.load(CORE_DOC_ID)), value);
+  }
+});
+
+test('an export with no theme, or one this version doesn’t know, imports and follows the system', async () => {
+  for (const core of [usedCoreDoc(), setTheme(usedCoreDoc(), 'sepia')]) {
+    const source = await storeWithData();
+    await source.save(CORE_DOC_ID, core);
+    const store = freshStore();
+    await importDocs(store, readBackup(asFile(await exportDocs(source, NOW))), TODAY, []);
+    assert.equal(themeOf(await store.load(CORE_DOC_ID)), 'system');
+  }
 });

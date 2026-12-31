@@ -1,5 +1,6 @@
 // Boot, storage, and hash routing between views.
 
+import { accentOf } from './js/accent.js';
 import { loadBundledFoods } from './js/bundled-foods.js';
 import { addDays } from './js/calc.js';
 import { loadCoreDoc, localDate } from './js/data.js';
@@ -7,7 +8,8 @@ import { createLockIn } from './js/lock-in.js';
 import { CORE_DOC_ID, createLocalPersist, createPersonalStore } from './js/store.js';
 import { syncStatus } from './js/sync-status.js';
 import { DEFAULT_ROUTE, backRoute, hashFor, isPushed, parseRoute, tabFor } from './js/routes.js';
-import { buildTabBar, renderHeader, updateTabBar } from './js/shell.js';
+import { buildTabBar, renderHeader, showAccent, showTheme, updateTabBar } from './js/shell.js';
+import { themeOf } from './js/theme.js';
 import * as today from './js/views/today.js';
 import * as plan from './js/views/plan.js';
 import * as meals from './js/views/meals.js';
@@ -90,7 +92,11 @@ const syncIcon = syncStatus(store);
 // A first run has no core doc yet. It opens on Settings, at the empty profile (SPEC §5).
 const firstRun = !(await store.load(CORE_DOC_ID)).schemaVersion;
 // On a first run this creates the core doc, so startedOn is the day the app first opened.
-await loadCoreDoc(store, localDate(new Date()));
+const coreDoc = await loadCoreDoc(store, localDate(new Date()));
+// While the app is still hidden, so it never shows in blue first, or in a theme picked on another
+// device since this one's copy was saved.
+showTheme(themeOf(coreDoc));
+showAccent(accentOf(coreDoc));
 
 // Lock-in (SPEC §3.5) runs before the first render, and again whenever the date may have changed
 // while the app is open: at midnight, and on coming back to the app, since a sleeping device's

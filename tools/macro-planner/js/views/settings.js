@@ -1,9 +1,11 @@
 // Settings (SPEC §3.8), pushed from the header: the profile, the targets worked out from it
-// (SPEC §3.1), the meal slots (SPEC §3.4), and export, import and reset (data-section.js). Every
-// profile field starts empty (SPEC §5). Each change saves as soon as it's made, so there's no Save
-// button, and the targets follow along as you type. Weight comes from the weight log, so entering
-// one here logs a weigh-in for today.
+// (SPEC §3.1), the meal slots (SPEC §3.4), the theme (theme-section.js), the accent color
+// (accent-section.js), and export, import and reset (data-section.js). Every profile field starts
+// empty (SPEC §5). Each change saves as soon as it's made, so there's no Save button, and the
+// targets follow along as you type. Weight comes from the weight log, so entering one here logs a
+// weigh-in for today.
 
+import { accentOf } from '../accent.js';
 import { ACTIVITY_MULTIPLIERS, ageOn, profileTargets } from '../calc.js';
 import {
   CoreDocUnavailableError,
@@ -32,12 +34,16 @@ import {
   weightText,
 } from '../profile.js';
 import { CORE_DOC_ID } from '../store.js';
+import { showAccent, showTheme } from '../shell.js';
+import { themeOf } from '../theme.js';
 import { segmentedControl } from '../ui/controls.js';
 import { dateField, formError, numberField, selectField } from '../ui/inputs.js';
+import { accentSection } from './accent-section.js';
 import { dataSection } from './data-section.js';
 import { macroSplitSection } from './macro-split-section.js';
 import { slotsSection } from './slots-section.js';
 import { targetsSection } from './targets-section.js';
+import { themeSection } from './theme-section.js';
 
 const UNIT_OPTIONS = [
   { value: 'metric', label: 'Metric' },
@@ -385,9 +391,19 @@ export function render(container, context) {
   Promise.all([store.load(CORE_DOC_ID), weightLog.list()]).then(([doc, weighIns]) => {
     if (!screen.isConnected) return;
     const form = profileForm({ store, weightLog, doc, weightKg: currentWeight(weighIns) });
+    // An import or reset can have changed the theme and the accent too.
+    if (done) {
+      showTheme(themeOf(doc));
+      showAccent(accentOf(doc));
+    }
     // Every doc was replaced, so the whole screen is drawn again from what's stored now.
     const data = dataSection({ store, done, onReplaced: (next) => render(container, { ...context, done: next }) });
-    form.append(section('Meal slots', ...slotsSection({ store, doc })), section('Data', ...data.elements));
+    form.append(
+      section('Meal slots', ...slotsSection({ store, doc })),
+      themeSection({ store, doc }),
+      accentSection({ store, doc }),
+      section('Data', ...data.elements),
+    );
     screen.replaceWith(form);
     data.focusDone();
   });

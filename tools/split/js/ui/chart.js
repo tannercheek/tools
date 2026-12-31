@@ -162,6 +162,7 @@ export function rangedChart({ points, now, rerender, draw }) {
     options: CHART_RANGE_OPTIONS,
     value: chosenRange,
     visibleLabel: false,
+    slides: true,
     focusKey: 'chart-range',
     onChange: (value) => { chosenRange = value; rerender?.(); },
   });

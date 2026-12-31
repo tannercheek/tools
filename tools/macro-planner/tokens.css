@@ -1,166 +1,204 @@
 /* ==========================================================================
    Macro Planner — design tokens
    Every design value lives here. Components reference these by name only.
-   Light theme is the default; dark overrides follow prefers-color-scheme.
+
+   Playful style (docs/Playful-design-system.md, version 2): black, white and
+   gray, one accent for "now" and "selected", green and red only for results.
+   A thick bottom edge means "press me". The doc's own tokens come first; the
+   app's names (--color-*, --radius-*, …) point at them.
+
+   Light is the default. Dark is provisional: the design system is light only, so
+   it keeps the same rules with dark values.
+   Theme: <html data-theme="light|dark">, absent = System (prefers-color-scheme).
+   Accent: <html data-accent="violet|pink|ocean|orange|black">, absent = blue.
    Load fonts with:
-   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Nunito+Sans:opsz,wght@6..12,400;6..12,500;6..12,600;6..12,700&display=swap">
+   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap">
    ========================================================================== */
 
 :root {
   color-scheme: light dark;
 
-  /* ---------- Colour: surfaces (monochrome UI) ---------- */
-  --color-bg:             #F7F4EE; /* page background, warm paper */
-  --color-surface:        #FFFDF9; /* cards, rows, tab bar, sheets */
-  --color-surface-sunken: #F0ECE4; /* emoji tiles, active tab, pressed icon buttons */
-  --color-scrim:          rgba(36, 33, 29, 0.40); /* behind bottom sheets; flat, no blur */
+  /* ---------- Design system colours, exact ---------- */
+  --white: #FFFFFF;
+  --ink: #1F1F24;        /* text, icons, the black button, macro rings */
+  --black: #000000;      /* bottom edge of the black button */
+  --gray: #5F6170;       /* secondary text */
+  --line: #E3E3E8;       /* 2px outline of keys and cards, bar top lines */
+  --edge: #D0D0D8;       /* thick bottom edge of white keys */
+  --fill: #F5F5F7;       /* information panels, emoji tiles */
+  --track: #E8E8ED;      /* empty part of rings and progress */
+  --mute: #A3A4AF;       /* dashed outlines */
+  --green: #16A05A;      /* worked: fills and icons only */
+  --green-dark: #0F7A43; /*   … its edge, and words */
+  --on-green: var(--white); /* a check on green */
+  --red: #D4303A;        /* didn't: fills, icons and field outlines */
+  --red-dark: #A8232B;   /*   … its edge, and words */
+  --logo-ink: #34343C;   /* the logo's black shapes */
+  --logo-edge: #000000;  /*   … and their edge */
+
+  /* ---------- Accent: --accent, --accent-dark and --accent-soft are under Accents, below ---------- */
+  --accent-text: var(--accent-dark); /* words on --accent-soft or the page */
+  --on-accent: var(--white);
+
+  /* ---------- Colour: surfaces ---------- */
+  --color-bg:             var(--white);
+  --color-surface:        var(--white); /* keys, outlined cards, tab bar, sheets */
+  --color-surface-sunken: var(--fill);  /* information panels, emoji tiles */
+  --color-scrim:          rgba(0, 0, 0, 0.32); /* behind bottom sheets; flat, no blur */
 
   /* ---------- Colour: lines ---------- */
-  --color-border:         #E4DED3; /* card + row outlines, dividers, chart gridlines */
-  --color-border-strong:  #CFC7B9; /* interactive outlines: inputs, secondary buttons, toggles, tiles, placeholders */
+  --color-border:         var(--line); /* card + row outlines, dividers */
+  --color-border-strong:  var(--line); /* outlines of keys and inputs */
+  --color-border-dashed:  var(--mute); /* placeholders: flex and empty slots */
 
   /* ---------- Colour: text ---------- */
-  --color-text:           #24211D; /* primary text and all numbers (14.6:1 on bg) */
-  --color-text-2:         #6B645A; /* secondary text, units, eyebrows (5.3:1 on bg) */
-  --color-text-3:         #9A9285; /* placeholders, disabled, target lines only; never essential text */
+  --color-text:           var(--ink);
+  --color-text-2:         var(--gray);
+  --color-text-3:         var(--gray); /* placeholders: gray too, so they pass 4.5:1 */
 
-  /* ---------- Colour: ink accent ---------- */
-  --color-ink:            #24211D; /* the accent: focus rings, selected states, focused input border */
-  --color-on-ink:         #FBF9F5; /* text/icons on ink fills */
-  --color-btn-face:       #2E2B27; /* primary button + switch (on) fill */
-  --color-btn-edge:       #0E0D0C; /* primary button bottom edge */
+  /* ---------- Colour: controls ---------- */
+  --color-ink:            var(--ink);   /* focus rings, focused input border */
+  --color-on-ink:         var(--white); /* text/icons on the black button */
+  --color-btn-face:       var(--ink);
+  --color-btn-edge:       var(--black);
 
   /* ---------- Colour: feedback ---------- */
-  --color-error:          #9E2B4F; /* form validation only; always paired with icon + message */
+  --color-error:          var(--red-dark); /* words; always paired with icon + message */
 
-  /* ---------- Colour: macros (data only) ---------- */
-  --macro-kcal:           #24211D; /* calories = ink */
-  --macro-kcal-soft:      #EAE5DC; /* ring track */
-  --macro-protein:        #B14A31; /* brick / terracotta */
-  --macro-protein-soft:   #F5DDD5;
-  --macro-fat:            #569C85; /* cool avocado */
-  --macro-fat-soft:       #D9EBE4;
-  --macro-carbs:          #D9A238; /* wheat gold */
-  --macro-carbs-soft:     #F5E6C6;
+  /* ---------- Colour: rings ---------- */
+  --ring-track:           var(--track);
+  --ring-kcal:            var(--accent); /* the calorie ring is "now" */
+  --ring-macro:           var(--ink);    /* protein, fat and carbs */
 
   /* ---------- Colour: charts ---------- */
   --chart-line:           var(--color-ink);       /* non-macro series, e.g. bodyweight */
-  --chart-grid:           var(--color-border);
+  --chart-grid:           var(--track);
   --chart-axis-text:      var(--color-text-2);
-  --chart-target:         var(--color-text-3);    /* dashed target line */
-  --chart-bar-gap-fill:   var(--color-surface);   /* separator between stacked segments */
+  --chart-target:         var(--mute);            /* dashed target line */
+  --chart-point:          var(--accent);          /* the latest point */
+  --marker-line:          var(--mute);            /* outline of a missed or uncounted day */
 
-  /* ---------- Typography: families ---------- */
-  --font-display: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
-  --font-body:    "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* ---------- Typography: family and weights ---------- */
+  --font-display: "Geist", system-ui, sans-serif;
+  --font-body:    var(--font-display);
+  --font-emoji:   "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 
-  /* ---------- Typography: weights ---------- */
-  --weight-regular:  400;
-  --weight-medium:   500;
-  --weight-semibold: 600;
-  --weight-bold:     700;
-  --weight-heavy:    800;
-  --weight-black:    900;
+  --weight-medium:   500; /* quiet: meta, sentences */
+  --weight-semibold: 600; /* labels, units, inactive tabs */
+  --weight-heavy:    800; /* loud: titles, buttons, numbers */
 
-  /* ---------- Typography: size / line-height pairs ---------- */
-  --font-size-2xs: 11px;  --line-2xs: 14px;  /* ring unit ("/190g") */
-  --font-size-xs:  12px;  --line-xs:  16px;  /* eyebrows, tab labels, ring "of 2,600" */
-  --font-size-sm:  13px;  --line-sm:  18px;  /* secondary info, macro lines, helper text */
-  --font-size-md:  15px;  --line-md:  20px;  /* button labels, macro names, unit suffixes */
-  --font-size-base:16px;  --line-base:24px;  /* body copy, text inputs */
-  --font-size-lg:  17px;  --line-lg:  22px;  /* card titles, meal names */
-  --font-size-xl:  20px;  --line-xl:  24px;  /* numeric inputs */
-  --font-size-2xl: 22px;  --line-2xl: 28px;  /* screen/section titles, macro ring number */
-  --font-size-3xl: 26px;  --line-3xl: 28px;  /* hero ring centre number */
-  --font-size-4xl: 32px;  --line-4xl: 36px;  /* stat headline numbers */
-  --font-size-5xl: 44px;  --line-5xl: 48px;  /* one hero number per screen */
+  /* ---------- Typography: size / line-height pairs (the doc's style in brackets) ---------- */
+  --font-size-2xs: 11px;  --line-2xs: 13px;  /* [micro] ring unit ("/190g") */
+  --font-size-xs:  12px;  --line-xs:  16px;  /* [caption] tab labels, ring "of 2,600" */
+  --font-size-sm:  13px;  --line-sm:  18px;  /* [meta] secondary info, macro lines */
+  --font-size-md:  15px;  --line-md:  20px;  /* [button] 44px keys, macro names */
+  --font-size-base:16px;  --line-base:24px;  /* text inputs, sentences */
+  --font-size-lg:  16px;  --line-lg:  20px;  /* [row-title] meal names */
+  --font-size-btn: 17px;  --line-btn: 22px;  /* [section] the black button, section headings */
+  --font-size-xl:  20px;  --line-xl:  26px;  /* [title-s] day title, numeric inputs */
+  --font-size-2xl: 20px;  --line-2xl: 26px;  /* [title-s] section and sheet titles */
+  --font-size-title: 32px; --line-title: 38px; /* [title-l] tab screen titles */
+  --font-size-title-pushed: 28px; --line-title-pushed: 34px; /* [title-pushed] beside Back */
+  --font-size-ring: 20px; --line-ring: 21px; /* macro ring number */
+  --font-size-empty: 22px; --line-empty: 28px; /* [title-m] empty states */
+  --font-size-3xl: 21px;  --line-3xl: 24px;  /* calorie ring centre number */
+  --font-size-4xl: 34px;  --line-4xl: 36px;  /* [hero-s] stat headline numbers */
+  --font-size-5xl: 52px;  --line-5xl: 54px;  /* [hero] one hero number per screen */
 
   /* ---------- Typography: tracking + numerals ---------- */
-  --tracking-tight:   -0.02em; /* 32px and up */
-  --tracking-snug:    -0.01em; /* 20–26px */
+  --tracking-tight:   -0.03em; /* titles and numbers from 28px up */
+  --tracking-hero:    -0.04em;
+  --tracking-snug:    -0.01em; /* 20px */
   --tracking-normal:  0;
-  --tracking-eyebrow: 0.04em;  /* uppercase eyebrows */
-  --numeric: tabular-nums lining-nums; /* use with font-variant-numeric */
+  --numeric: tabular-nums lining-nums; /* set on the root */
 
   /* ---------- Spacing (4px base) ---------- */
-  --space-0:  0;
+  --space-05: 2px;
   --space-1:  4px;
   --space-2:  8px;
   --space-3:  12px;
   --space-4:  16px;
   --space-5:  20px;
   --space-6:  24px;
-  --space-8:  32px;
-  --space-10: 40px;
-  --space-12: 48px;
-  --space-16: 64px;
 
   /* ---------- Layout ---------- */
   --gutter:        var(--space-4); /* page side padding */
   --content-max:   560px;          /* app column width on wide screens */
-  --card-pad:      var(--space-4);
-  --card-pad-lg:   var(--space-5); /* hero card */
-  --row-pad:       var(--space-3);
-  --stack-gap:     var(--space-3); /* between cards */
-  --row-gap:       var(--space-2); /* between list rows */
-  --section-gap:   var(--space-6); /* between sections */
+  --card-pad-lg:   var(--space-6); /* empty states, the top of a sheet */
+  --panel-pad-y:   14px;           /* the calories panel and macro tiles */
+  --panel-pad-x:   18px;
+  --row-pad:       var(--space-2);
+  --stack-gap:     10px;           /* between panels, cards and form fields */
+  --row-pad-end:   10px;           /* a row, after its trailing control */
+  --row-gap:       var(--space-2); /* between list rows, and macro tiles */
+  --section-gap:   26px;           /* between sections */
+  --key-gap:       6px;            /* between keys in one group: segments */
   --inline-gap:    var(--space-3); /* tile ↔ text ↔ control inside a row */
 
   /* ---------- Sizes ---------- */
   --tap-min:        44px; /* minimum hit target, both axes */
-  --control-h:      48px; /* inputs, primary buttons */
+  --control-h:      48px; /* inputs */
+  --btn-h:          52px; /* the black button */
   --control-h-sm:   44px; /* secondary buttons, icon buttons, toggles */
   --control-h-compact: 56px; /* compact buttons: an icon over an xs label, like a tab item */
   --icon-size:      24px;
   --icon-size-sm:   20px; /* quiet hints, e.g. a row's trailing action icon */
-  --icon-stroke:    2;    /* SVG stroke-width, matches --border-width */
+  --icon-size-key:  22px; /* on a key */
+  --icon-size-tile: 26px; /* in a 48px tile */
+  --icon-stroke:    2.25;
+  --icon-stroke-strong: 2.5; /* chevrons, the active tab, tile icons */
+  --icon-stroke-check: 3.25; /* a check in a filled circle */
   --tile-size:      48px; /* emoji sticker tile */
-  --tile-size-sm:   40px; /* emoji tile in dense pickers */
-  --emoji-size:     26px;
+  --emoji-size:     24px;
   --emoji-size-sm:  22px;
-  --dot-size:       8px;  /* macro dot beside P / F / C */
   --marker-size:    32px; /* Stats' days-on-target day marker */
   --qty-input-w:    4ch;  /* quantity in an ingredient row: room for "1000" or "12.5" */
   --qty-input-w-lg: 5ch;  /* quantity in the Ingredients sheet: room for an amount at a portion, like "262.5" */
+  --swatch-size:    44px; /* accent picker circle */
+  --swatch-ring:    3px;  /* the chosen one's ring, and the gap inside it */
   --switch-w:       52px; /* settings switch track */
   --switch-h:       32px;
   --header-h:       64px;
-  --logo-size:      26px; /* header brand mark height; draws its outline at --border-width */
+  --logo-size:      28px; /* header brand mark */
   --tabbar-h:       56px; /* item height, excluding safe area */
+  --row-h:          68px; /* a meal row */
   --safe-bottom:    env(safe-area-inset-bottom, 0px);
+  --tabbar-pad-bottom: max(22px, var(--safe-bottom));
 
   /* ---------- Rings (stroke values are SVG user units in a 0 0 100 100 viewBox) ---------- */
-  --ring-hero-size:    124px;
-  --ring-hero-stroke:  11;
-  --ring-macro-size:   84px;
-  --ring-macro-stroke: 13;
+  --ring-hero-size:    116px;
+  --ring-hero-stroke:  12.07; /* 14px */
+  --ring-macro-size:   78px;
+  --ring-macro-stroke: 14.1;  /* 11px */
   --ring-mini-size:    40px;
   --ring-mini-stroke:  16;
 
   /* ---------- Charts ---------- */
   --chart-height:        160px;
   --chart-line-width:    2px;
-  --chart-grid-width:    1px;
+  --chart-grid-width:    2px;   /* --track is faint on a gray panel, so not a hairline */
   --chart-target-dash:   4 4;
   --chart-point-size:    8px;
-  --chart-bar-radius:    4px;
-  --chart-bar-gap:       2px;
+  --chart-label-gap:     4px;   /* stroke behind a label, half of it outside the letters */
 
   /* ---------- Borders + radii ---------- */
   --border-width:       2px;
   --focus-width:        3px;
   --focus-offset:       2px;
-  --radius-sm:          8px;   /* chips, bars, small badges */
-  --radius-md:          12px;  /* default: cards, buttons, inputs, rows, tiles, tabs */
-  --radius-lg:          20px;  /* bottom sheet top corners */
-  --radius-pill:        999px; /* switches, segmented control pills */
+  --radius-sm:          8px;   /* small corners */
+  --radius-food:        12px;  /* emoji tile */
+  --radius-key:         14px;  /* 44 to 48px keys, inputs */
+  --radius-md:          16px;  /* rows, 52px buttons */
+  --radius-card:        18px;  /* macro tiles, flat cards */
+  --radius-card-lg:     20px;  /* the accent picker's card */
+  --radius-panel:       22px;  /* information panels, empty states */
+  --radius-lg:          22px;  /* bottom sheet top corners */
+  --radius-pill:        999px; /* switches, circles */
 
-  /* ---------- Edges (the only "shadows": hard, zero-blur, offset-y) ---------- */
-  --press-depth:        4px;
-  --press-depth-sm:     3px;
-  --edge-primary:       0 var(--press-depth) 0 0 var(--color-btn-edge);
-  --edge-secondary:     0 var(--press-depth-sm) 0 0 var(--color-border-strong);
-  --edge-none:          0 0 0 0 transparent;
+  /* ---------- Keys: the thick bottom edge means "press me"; never blurred ---------- */
+  --key-edge-w:         4px;
+  --disabled-opacity:   0.4;
+  --key-drop:           calc(var(--key-edge-w) - var(--border-width)); /* how far a pressed white key moves */
 
   /* ---------- Motion ---------- */
   --ease-out:      cubic-bezier(0.22, 1, 0.36, 1);
@@ -168,12 +206,9 @@
   --ease-spring:   cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoots ~10%, then settles */
   --dur-press:     90ms;   /* press-down / release */
   --dur-fast:      160ms;  /* colour + border changes */
-  --dur-base:      240ms;  /* sheets, segmented control slide */
-  --dur-pop:       380ms;  /* add button pop */
+  --dur-base:      240ms;  /* sheets, switch knob slide */
   --dur-hop:       460ms;  /* emoji tile hop */
   --dur-ring:      700ms;  /* ring / chart value change */
-  --pop-scale-down: 0.82;
-  --pop-scale-up:   1.12;
   --hop-lift:       -6px;
   --hop-tilt:       -6deg;
   --icon-press-scale: 0.92; /* icon button press (DESIGN §9) */
@@ -182,41 +217,93 @@
   --z-header: 10;
   --z-tabbar: 10;
   --z-sheet:  20;
-  --z-toast:  30;
 }
 
-/* ---------- Dark theme ---------- */
+/* ---------- Accents ---------- */
+/* The doc's three values, which always change together, plus -night: the solid on the provisional
+   dark theme. On the root for the whole app, and on each of the accent picker's circles for that
+   one alone, so blue is named too. */
+:root,
+[data-accent="blue"]   { --accent: #2B5CE6; --accent-dark: #1C3FAE; --accent-soft: #EAF0FF; --accent-night: #7C9EFF; }
+[data-accent="violet"] { --accent: #6C4CF5; --accent-dark: #4B30C9; --accent-soft: #F0ECFF; --accent-night: #A594FF; }
+[data-accent="pink"]   { --accent: #D6297B; --accent-dark: #A01859; --accent-soft: #FFEBF4; --accent-night: #F573AF; }
+[data-accent="ocean"]  { --accent: #0B7C8E; --accent-dark: #075663; --accent-soft: #E3F5F8; --accent-night: #45BACD; }
+[data-accent="orange"] { --accent: #C4500A; --accent-dark: #8F3703; --accent-soft: #FFEFE4; --accent-night: #F58A45; }
+[data-accent="black"]  { --accent: #1F1F24; --accent-dark: #000000; --accent-soft: #EFEFF3; --accent-night: #E6E6EA; }
+
+/* ---------- Dark theme (provisional, the same values as Split's, plus --on-green) ---------- */
+/* The black button turns white, to stay the loudest thing on the page. The values are here twice,
+   for a dark phone unless Light is picked, and for Dark picked. Keep the two the same: a test
+   checks. */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg:             #1B1A18;
-    --color-surface:        #242320;
-    --color-surface-sunken: #2C2A27;
-    --color-scrim:          rgba(0, 0, 0, 0.60);
+  :root:not([data-theme="light"]) {
+    --ink: #F4F4F6;
+    --gray: #A3A4AF;
+    --line: #2E2E34;
+    --edge: #45454D;
+    --fill: #1A1A1E;
+    --track: #2A2A30;
+    --mute: #6C6D79;
+    --green: #1FAE66;
+    --green-dark: #4CCB8A;
+    --on-green: #000000;
+    --red: #E5484F;
+    --red-dark: #FF8A8F;
+    --logo-ink: #F4F4F6;
+    --logo-edge: #A3A4AF;
 
-    --color-border:         #36332F;
-    --color-border-strong:  #4A4640;
+    --color-bg: #000000;
+    --color-surface: #141417;
+    --color-scrim: rgba(0, 0, 0, 0.64);
+    --color-on-ink: #000000;
+    --color-btn-edge: #A3A4AF;
+  }
 
-    --color-text:           #F2EEE6;
-    --color-text-2:         #A69F93;
-    --color-text-3:         #7A7469;
-
-    --color-ink:            #F2EEE6;
-    --color-on-ink:         #1B1A18;
-    --color-btn-face:       #F2EEE6;
-    --color-btn-edge:       #A9A296;
-
-    --color-error:          #F08AA8;
-
-    --macro-kcal:           #F2EEE6;
-    --macro-kcal-soft:      #34312C;
-    --macro-protein:        #D96D52;
-    --macro-protein-soft:   #45261F;
-    --macro-fat:            #72C3AE;
-    --macro-fat-soft:       #1E3630;
-    --macro-carbs:          #F6D57A;
-    --macro-carbs-soft:     #3A3018;
+  :root:not([data-theme="light"]),
+  :root:not([data-theme="light"]) [data-accent] {
+    --accent: var(--accent-night);
+    --accent-dark: color-mix(in srgb, var(--accent-night) 60%, #000000);
+    --accent-soft: color-mix(in srgb, var(--accent-night) 20%, #000000);
+    --accent-text: var(--accent-night);
+    --on-accent: #000000;
   }
 }
+
+:root[data-theme="dark"] {
+  --ink: #F4F4F6;
+  --gray: #A3A4AF;
+  --line: #2E2E34;
+  --edge: #45454D;
+  --fill: #1A1A1E;
+  --track: #2A2A30;
+  --mute: #6C6D79;
+  --green: #1FAE66;
+  --green-dark: #4CCB8A;
+  --on-green: #000000;
+  --red: #E5484F;
+  --red-dark: #FF8A8F;
+  --logo-ink: #F4F4F6;
+  --logo-edge: #A3A4AF;
+
+  --color-bg: #000000;
+  --color-surface: #141417;
+  --color-scrim: rgba(0, 0, 0, 0.64);
+  --color-on-ink: #000000;
+  --color-btn-edge: #A3A4AF;
+}
+
+:root[data-theme="dark"],
+:root[data-theme="dark"] [data-accent] {
+  --accent: var(--accent-night);
+  --accent-dark: color-mix(in srgb, var(--accent-night) 60%, #000000);
+  --accent-soft: color-mix(in srgb, var(--accent-night) 20%, #000000);
+  --accent-text: var(--accent-night);
+  --on-accent: #000000;
+}
+
+/* Native parts, like the date picker and the scrollbar, follow a picked theme too. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"]  { color-scheme: dark; }
 
 /* ---------- Reduced motion: collapse every duration ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -224,7 +311,6 @@
     --dur-press: 0.01ms;
     --dur-fast:  0.01ms;
     --dur-base:  0.01ms;
-    --dur-pop:   0.01ms;
     --dur-hop:   0.01ms;
     --dur-ring:  0.01ms;
   }

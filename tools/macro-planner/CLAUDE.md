@@ -1,14 +1,16 @@
 # CLAUDE.md — Macro Planner
 
-Rules for working on this tool. Read this file, then `SPEC.md`, before every task. For any step that touches the UI, read `DESIGN.md` too.
+Rules for working on this tool. Read this file, then `SPEC.md`, before every task. For any step that touches the UI, read `docs/Playful-design-system.md` and `DESIGN.md` too.
 
 ## Source of truth
 
 - **`SPEC.md`** defines what the app does. If a task isn't covered by it, stop and ask. Don't add features, settings or options that aren't in the spec, even small ones.
 - **`PLAN.md`** defines the build order. Work on one step at a time, only the step you were given.
-- **`DESIGN.md` + `tokens.css`** define how it looks. Both are final: don't change existing tokens or rules. Use tokens only, never hard-coded values. If you need a value that has no token, add one to `tokens.css` as `DESIGN.md` says, and call it out in your end-of-step summary.
-- **DESIGN.md describes how things look, not what to build.** If it describes something SPEC.md doesn't include (e.g. the daily and stacked bar charts in DESIGN §7), don't build it.
-- If two of these conflict, stop and ask. Don't resolve it silently.
+- **`docs/Playful-design-system.md` + `tokens.css`** decide the look: colours, type, spacing, edges, icons. Don't change existing tokens or rules. Use tokens only, never hard-coded values. If you need a value that has no token, add one to `tokens.css`, and call it out in your end-of-step summary.
+- **`DESIGN.md`** describes this app's components, layout and behaviour in that look, and covers what the design system leaves out (dark theme, segments, fields, sheets, charts). It also lists the few settled differences from the design system, so there's no need to ask about those.
+- **The short version:** a thick bottom edge only on things you press. Black, white and gray, with one accent for "now" and "selected". Green and red only for results. At most one black button per screen or sheet. Numbers on flat gray panels.
+- **The design docs describe how things look, not what to build.** If one shows something SPEC.md doesn't include (e.g. the "Meals" heading and "eaten" check on the design system's Today), don't build it. The app's own structure, order, controls and copy win over the design system's screens.
+- If two of these conflict in a way that isn't settled above, stop and ask. Don't resolve it silently.
 
 ## Where this lives
 
@@ -19,9 +21,9 @@ Never edit files outside `tools/macro-planner/`, except `shared/persist.js` when
 ## Stack
 
 - Vanilla HTML, CSS, JS with ES modules. No frameworks, no TypeScript, no bundler, no npm dependencies.
-- No CDN scripts. Fonts load from the Google Fonts `<link>` in `tokens.css`'s header comment. Nothing else loads from a CDN.
+- No CDN scripts. The one font, Geist, loads from the Google Fonts `<link>` in `index.html`, which `tokens.css`'s header comment repeats. Nothing else loads from a CDN.
 - Charts and rings are hand-written SVG.
-- UI icons are Lucide SVGs inlined in `js/icons.js`. Food and meal emoji render as native emoji (SPEC §5.1). No icon fonts.
+- UI icons are SVGs inlined in `js/icons.js`: the design system's own where it has one, otherwise Lucide (DESIGN §12). Food and meal emoji render as native emoji (SPEC §5.1). No icon fonts.
 - All imports use relative paths with the `.js` extension.
 - The app must run by serving the repo root with any static server (e.g. `python3 -m http.server`) and opening `/tools/macro-planner/`.
 

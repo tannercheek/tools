@@ -249,8 +249,8 @@
   --z-tabbar: 30;
 
   /* ---- Motion -------------------------------------------------------- */
-  --dur-fast: 140ms;         /* toggles, chips, segment thumb            */
-  --dur-base: 220ms;         /* expand / collapse, fades                 */
+  --dur-fast: 140ms;         /* toggles, chips                           */
+  --dur-base: 220ms;         /* expand / collapse, fades, segments' pill */
   --dur-move: 320ms;         /* sheets sliding                           */
   --dur-fade: 160ms;         /* kept under reduced motion                */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -272,7 +272,8 @@
   --button-danger-fg: var(--danger);
   --key-border: var(--line);
   --key-border-edge: var(--edge);
-  /* A selected key: the chosen segment, chip, effort, row or option. */
+  /* A selected key: the chosen chip, effort, row or option, and the segment
+     of a control that sets a value. */
   --key-selected-face: var(--accent-soft);
   --key-selected-border: var(--accent);
   --key-selected-edge: var(--accent-dark);

@@ -1,10 +1,10 @@
 // Route table and hash parsing. Pure: no DOM, so it can be tested in Node.
 
 export const TABS = [
-  { id: 'today', label: 'Today', icon: 'disc' },
+  { id: 'today', label: 'Today', icon: 'today' },
   { id: 'plan', label: 'Plan', icon: 'calendar' },
-  { id: 'meals', label: 'Meals', icon: 'soup' },
-  { id: 'stats', label: 'Stats', icon: 'chart-no-axes-column' },
+  { id: 'meals', label: 'Meals', icon: 'meals' },
+  { id: 'stats', label: 'Stats', icon: 'stats' },
 ];
 
 // Routes shown inside a tab under its segmented control (SPEC §5), by tab.

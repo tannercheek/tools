@@ -129,7 +129,7 @@ export async function planSlotSheet({ plan, meals, foods, getFood, store, addMea
       meals.length > 0
         ? mealPicker({ meals, getFood, selectedIds, onPick: pickMeal })
         : emptyState({
-            iconName: 'soup',
+            iconName: 'meals',
             heading: 'No saved meals yet',
             message: 'Build the meals you eat most, then plan your days with them.',
             action: { label: 'Build a meal', onClick: () => choose({ buildMeal: true }) },

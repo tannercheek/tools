@@ -21,6 +21,14 @@ export function secondaryButton(label, options) {
   return textButton('secondary', label, options);
 }
 
+// A secondary button that deletes or removes something: its label is red, and it's never the
+// black one.
+export function destructiveButton(label, options) {
+  const button = secondaryButton(label, options);
+  button.classList.add('btn--destructive');
+  return button;
+}
+
 // An icon over an xs label, like a tab bar item, for a row too narrow for secondary buttons'
 // padding and labels, such as Today's quick actions. It fills its column, and presses and
 // disables like a secondary button.
@@ -46,10 +54,10 @@ export function iconButton(iconName, label, { onClick, disabled = false } = {}) 
   return button;
 }
 
-// Same look as an icon button, for navigation (e.g. Settings in the header).
+// An icon button as a key, for navigation (Settings in the header).
 export function iconLink(iconName, label, href) {
   const link = document.createElement('a');
-  link.className = 'icon-btn';
+  link.className = 'icon-btn icon-btn--key';
   link.href = href;
   link.setAttribute('aria-label', label);
   link.innerHTML = icon(iconName);

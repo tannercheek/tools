@@ -325,6 +325,7 @@ export function cardioFields(set, units, cardioShow, getSeconds) {
   const toggle = segmented({
     label: 'Enter distance or speed',
     visibleLabel: false,
+    slides: true,
     options: [{ value: 'distance', label: 'Distance' }, { value: 'speed', label: 'Speed' }],
     value: by,
     onChange: show,

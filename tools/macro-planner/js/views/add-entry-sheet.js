@@ -62,7 +62,7 @@ export async function addEntrySheet({ slot, meals, foods, getFood, store, recent
       meals.length > 0
         ? mealPicker({ meals, getFood, onPick: (meal) => done(mealEntry(slot, meal, getFood)) })
         : emptyState({
-            iconName: 'soup',
+            iconName: 'meals',
             heading: 'No saved meals yet',
             message: 'Build the meals you eat most, then log them in a tap.',
             action: {
