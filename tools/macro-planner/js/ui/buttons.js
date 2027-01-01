@@ -64,6 +64,16 @@ export function iconLink(iconName, label, href) {
   return link;
 }
 
+// A text link that opens something on this screen, such as a sheet, so it's a real button.
+export function textLinkButton(label, { onClick }) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'text-link';
+  button.textContent = label;
+  button.addEventListener('click', onClick);
+  return button;
+}
+
 // Underlined text that navigates, like "Set your targets in Settings" under rings with no targets.
 export function textLink(label, href) {
   const link = document.createElement('a');

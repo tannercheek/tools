@@ -561,3 +561,43 @@ test('importCounts: the Solo workouts container isn\'t counted as a routine', ()
   data.config.routines.push(soloContainer());
   assert.deepEqual(importCounts(data), { routines: 1, sessions: 3 });
 });
+
+// ── Rep range and no weight (phase 19) ──────────────────────────────
+
+const RPE8 = { scale: 'rpe', value: 8 };
+
+test('import: noWeight on a slot or an entry is true or missing', () => {
+  const slotError = (v) => errorFor((d) => { d.config.routines[0].workouts[0].slots[0].noWeight = v; });
+  const entryError = (v) => errorFor((d) => { d.sessions[0].entries[0].noWeight = v; });
+  for (const ok of [true, undefined]) assert.deepEqual([slotError(ok), entryError(ok)], [null, null]);
+  for (const bad of [false, null, 1, 'yes']) {
+    assert.equal(slotError(bad), `Routine 1, workout 1, exercise 1: noWeight is "${bad}", not true or missing.`);
+    assert.equal(entryError(bad), `Session 1, exercise 1: noWeight is "${bad}", not true or missing.`);
+  }
+});
+
+test('import: a target rep range has both ends, in order, beside an effort target', () => {
+  const error = (extra) => errorFor((d) => { Object.assign(d.sessions[0].entries[0].sets[0].target, extra); });
+  assert.equal(error({ effort: RPE8, repMin: 15, repMax: 20 }), null);
+  assert.equal(error({ repMin: 15, repMax: 20 }), 'Session 1, exercise 1, set 1: target has a rep range but no effort target.');
+  for (const bad of [{ repMin: 15 }, { repMax: 20 }, { repMin: 20, repMax: 15 }, { repMin: '15', repMax: 20 }, { repMin: null, repMax: null }]) {
+    assert.equal(error({ effort: RPE8, ...bad }), 'Session 1, exercise 1, set 1: target rep range is not two whole numbers in order.');
+  }
+});
+
+test('a rep range and no weight survive export → import; a file without them is unchanged', () => {
+  const s = state();
+  Object.assign(s.config.routines[0].workouts[0].slots[0], { rule: 'effort', effortTarget: RPE8, repMin: 15, repMax: 20, noWeight: true });
+  const { c, b } = s.months['2026-11'];
+  c.entries[0].noWeight = true;
+  Object.assign(c.entries[0].sets[0], {
+    target: { weight: null, reps: null, seconds: null, distance: null, amrap: false, effort: RPE8, repMin: 15, repMax: 20 },
+    weight: null, reps: 18, effort: RPE8,
+  });
+  const result = parseImport(JSON.stringify(buildExport(s, EXPORTED_AT)));
+  assert.equal(result.ok, true);
+  const { config, months } = importPlan(result.data);
+  assert.deepEqual(config.routines, s.config.routines);
+  assert.deepEqual(months['2026-11'], { c, b });
+  assert.equal('noWeight' in months['2026-11'].b.entries[0], false);
+});

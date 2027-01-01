@@ -2,7 +2,7 @@
 // to, then each slot, under its name, plans a saved meal, foods, both, or neither, which is flex,
 // and a flex slot can have a pinned budget.
 // Tapping a slot opens its sheet to change it, which saves straight away. Slots themselves are
-// named and ordered in Settings.
+// named and ordered in Settings. Under them, a button opens the grocery list (SPEC §3.9).
 
 import { loadBundledFoods } from '../bundled-foods.js';
 import { foodTotals, leftForFlex, mealTotals, profileTargets, scaleTotals, templateTotal } from '../calc.js';
@@ -12,7 +12,7 @@ import { hashFor, mealRoute } from '../routes.js';
 import { foodLookup } from '../saved-meals.js';
 import { addPlannedFood, addPlannedMeal, planSlots, removePlannedItem, setPlannedPortion, setSlotBudget } from '../slots.js';
 import { CORE_DOC_ID } from '../store.js';
-import { textLink } from '../ui/buttons.js';
+import { secondaryButton, textLink } from '../ui/buttons.js';
 import { formError } from '../ui/inputs.js';
 import { listRow, rowGroup } from '../ui/row.js';
 import { budgetSheet } from './budget-sheet.js';
@@ -91,6 +91,10 @@ export function render(container, { store }) {
   const totals = totalsCard();
   const slotsArea = document.createElement('div');
   slotsArea.className = 'plan__slots';
+  const groceriesButton = secondaryButton('Grocery list', {
+    block: true,
+    onClick: () => (location.hash = hashFor('groceries')),
+  });
 
   // One write at a time, in order. A failure says so on the screen.
   function save(change) {
@@ -228,7 +232,7 @@ export function render(container, { store }) {
       useFoods(doc.foods ?? []);
       const today = localDate(new Date());
       targets = profileTargets(doc.profile ?? {}, currentWeight(weighIns), doc.overrides ?? {}, doc.macroSplit, today);
-      screen.replaceChildren(totals.element, slotsArea, error.element);
+      screen.replaceChildren(totals.element, slotsArea, groceriesButton, error.element);
       show();
     },
     (err) => {

@@ -329,6 +329,7 @@ html:has(.tabbar:not([hidden])) {
 .food-search__note,
 .meals__note,
 .plan__note,
+.groceries__note,
 .today__note,
 .add-entry__note,
 .stats__note {
@@ -664,6 +665,44 @@ html:has(.tabbar:not([hidden])) {
 
 .plan-totals__kcal {
   color: var(--color-text);
+  font-weight: var(--weight-heavy);
+}
+
+/* ---------- Grocery list (SPEC §3.9) ---------- */
+
+/* The foods by category, then Send to Reminders, then Uncheck all. */
+.groceries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap);
+}
+
+/* Each category's name over its foods, as far apart as Plan's slots. */
+.groceries__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Send to Reminders, over the link to its setup steps. */
+.groceries__reminders {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The setup sheet's numbered steps. The padding holds the numbers. */
+.setup-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding-left: var(--space-6);
+}
+
+.setup-steps li::marker,
+.setup-steps strong {
   font-weight: var(--weight-heavy);
 }
 

@@ -1,0 +1,55 @@
+/* The checkable row for js/ui/check-row.js (DESIGN §8), a white key from row.css with a checkbox
+   underneath. Every value comes from tokens.css. */
+
+/* Holds the hidden checkbox, so focusing it never scrolls the page away from its row. */
+.check-row {
+  position: relative;
+}
+
+/* The name wraps rather than truncating: the row opens nothing that would show the rest of it,
+   and the end is what tells "cooked" from "dry". */
+.check-row .row__title {
+  overflow-wrap: break-word;
+  white-space: normal;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+/* An empty circle until it's checked. */
+.check-row__mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--check-size);
+  height: var(--check-size);
+  border: var(--border-width) solid var(--marker-line);
+  border-radius: var(--radius-pill);
+  color: transparent;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.check-row__mark .icon {
+  width: var(--icon-size-check);
+  height: var(--icon-size-check);
+  stroke-width: var(--icon-stroke-check);
+}
+
+/* Checked: crossed out and quieter, in the same place, with a green check. */
+.check-row__input:checked ~ .row__text .row__title {
+  color: var(--color-text-2);
+  text-decoration: line-through;
+  text-decoration-thickness: var(--border-width);
+}
+
+.check-row__input:checked ~ .check-row__mark {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--on-green);
+}
+
+.check-row:has(.check-row__input:focus-visible) {
+  outline: var(--focus-width) solid var(--color-ink);
+  outline-offset: var(--focus-offset);
+}

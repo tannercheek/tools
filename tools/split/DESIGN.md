@@ -4,7 +4,7 @@ You are building **Split**, a hybrid workout tracker for one person: a phone-fir
 
 > **How it looks is decided by [docs/Playful-design-system.md](docs/Playful-design-system.md) `[17]`** (PLAN Phase 17): colour, type, spacing, shape, icons and emoji. This file says how Split applies it, and describes the components, layout and behaviour. Where the two disagree about the look, the playful doc wins, except where §13 lists a deliberate difference. SPEC still decides what exists.
 
-Text tagged `[5]`–`[18]` applies once its PLAN step is done. `[15]` is PLAN Phase 15, fixes from a week of use. `[16]` is PLAN Phase 16, drag to reorder. `[18]` is PLAN Phase 18, fixes from use. `[13]` is PLAN Phase 13; its glass look is gone, and what's left of it is layout. Train and Stats are the screens called Today and Progress before `[5]`; their routes are still `#/today` and `#/progress`.
+Text tagged `[5]`–`[20]` applies once its PLAN step is done. `[15]` is PLAN Phase 15, fixes from a week of use. `[16]` is PLAN Phase 16, drag to reorder. `[18]` is PLAN Phase 18, fixes from use. `[19]` is PLAN Phase 19, effort targets with a rep range or without a weight. `[20]` is PLAN Phase 20, Plan as cards. `[13]` is PLAN Phase 13; its glass look is gone, and what's left of it is layout. Train and Stats are the screens called Today and Progress before `[5]`; their routes are still `#/today` and `#/progress`.
 
 ---
 
@@ -262,7 +262,7 @@ There's no elevation. Every surface is one of four kinds:
 | **Flat** | `--fill` with no outline (information panels), or `--card-bg` with a `--card-border` outline and no edge (cards and tiles that hold controls) | Everything that can't be pressed as a whole, and the track of a sliding segmented control (§7.4) |
 
 - One rule in `style.css` makes keys and one makes selected keys. Add a new kind of key to those lists instead of drawing it again.
-- A card that holds a button is flat, because controls don't nest. The Library's and Plan's rows look like keys but aren't buttons: their button is stretched over the row, and the check circle, switch, grip or ⋯ sits on top of it.
+- A card that holds a button is flat, because controls don't nest. The Library's and Plan's rows look like keys but aren't buttons: their button is stretched over the row, and the check circle, switch, grip or ⋯ sits on top of it. `[20]` Plan's routine and workout cards are built the same way.
 - Pressing a key: §9.
 - **Radii:** `--radius-card` (cards), `--radius-panel` (information panels, empty states), `--radius-sheet` (sheet top corners), `--radius-key` (44–48 px keys), `--radius-key-lg` (52–56 px keys and rows), `--radius-tile`, `--radius-row`, `--radius-input`, `--radius-tag` (A1/A2 badges), `--radius-check` (a chart's label). `--radius-pill` is only for switches, sliding segments (§7.4), tags, progress, check circles, rep chips and swatches.
 - **Lines** are `--line-w` (2 px). `--hairline` (1 px) is only for dividers inside an information panel and chart gridlines.
@@ -320,6 +320,7 @@ Markup snippets show structure. Styling always goes through tokens.
   - Primary "Save".
   - `[15]` **Save and log:** in a session, for a set that isn't logged (upcoming, current or skipped), the footer is one row: Secondary "Save", then Primary "Save and log" (`check`) taking the rest of the width, `--space-3` apart. Save and log closes the sheet and logs the set as the dock's Log does: the rest starts, the live region announces it, and the current ring moves on. A logged set, and every set in History, keeps the single Primary "Save". The Blank weight path (§7.13, "Enter weight") opens this same sheet, so typing the weight and logging is one tap.
 - **Parts `[9]`:** under the main values, one row per part: number, weight (drop sets only), reps and a remove button in a fixed right-hand column. Tapping a value opens its stepper below the row, one at a time. Quiet "Add drop" or "Add mini-set" sits under the list, up to 8 parts. The last part can't be removed; change the set to Normal instead. In a session, targets use `--tap-min`.
+- `[19]` **No weight:** for an exercise that doesn't track weight, there's no weight stepper and no "Apply weight to later sets". A drop set's part rows are number, reps and remove, like a mini-set's.
 
 ### 7.4 Segmented control
 
@@ -461,12 +462,14 @@ It has two looks. **A control that switches what's shown below it slides. A cont
 
   For a rep range `[2]`, the hero is the target for today and after it comes `3 × 8–12`.
 - **Effort target hero `[8]`:** `RPE` or `RIR` as the unit before the value (mono `--fs-num-lg`), then `3 sets`. Weight and reps stay in the set rows as normal values, never as targets or misses. Rows use the effort columns in the target's scale. In a mixed workout, each exercise shows its own scale.
+  `[19]` With a rep range, `3 × 15–20` takes the place of `3 sets`. It's a range to aim for, so the rows still never read as a miss.
 - **Why line:** one line, truncates. See §12.2.
 - **The ⋯ action sheet:** Swap exercise, Exercise settings, Remove from this session; in the plan: Move up, Move down, Superset with next. (Only Remove was built: Swap is a SPEC v2 idea and SPEC has no Exercise settings in a session.)
   `[15]` In a session: **Move up** (`arrow-up`), **Move down** (`arrow-down`), **Superset with next** (`link`) or **Ungroup** (`unlink`), then **Remove from this session** (`trash-2`, last, in `--danger`). The rules match the workout editor's: a lone exercise hops over a superset instead of landing inside it, and Move up / Move down are disabled at the ends (`aria-disabled`). On a superset card each block's label row has its own ⋯. After a change, focus goes to the moved exercise's ⋯, and the current set's ring follows the new order without scrolling.
 - **Collapsed exercise:** when every set is logged or skipped, the card collapses after `--dur-base`.
   - Line 1: the name, then "· Done" in `--state-done-fg`, beside the tile's green check.
   - Line 2: the weight (mono `--fs-card-name` + unit), then one **rep chip** per set (`--rep-chip` tall, `--radius-pill`, `--rep-chip-bg`, mono `--fs-caption`). At the right, a `chevron-down` key to expand.
+  - `[19]` **No weight:** line 2 is only the rep chips.
   - Done chip: just the reps. Missed chip: reps plus `arrow-down` (`--icon-xs`) in `--state-missed-fg`. Skipped chip: `skip-forward` in `--state-skipped`.
   - The card stays flat, because its expand button is its own control.
 - **Superset:**
@@ -483,6 +486,7 @@ The row is a CSS grid using the column token for its kind. Weighted and bodyweig
 | Kind | Columns (headers) | Token |
 |---|---|---|
 | Weighted | Set · lb/kg · Reps · RIR/RPE · ✓ | `--cols-weighted` |
+| Weighted, no weight `[19]` | Set · Reps · RIR/RPE · ✓ | `--cols-timed-effort-plain` (the same four columns); without effort: `--cols-timed-plain` |
 | Bodyweight | Set · Reps · +lb · RIR/RPE · ✓ (`—` when no added weight) | `--cols-bodyweight` |
 | Timed | Set · +lb · Time · RIR/RPE · ▶ (the weight column is dropped if no set has weight) | `--cols-timed-effort` / `--cols-timed-effort-plain`; effort Off: `--cols-timed` / `--cols-timed-plain` |
 | Cardio | Set · Time · Dist (or Speed) · Pace (or Speed), read-only in `--text-3` · ✓ | `--cols-cardio` |
@@ -511,6 +515,7 @@ States:
   - Skipped: unskips it.
 - Every row gets an `aria-label` such as "Set 3, current, 95 pounds, 5 reps".
 - **Blank weight** (first time, no start weight): the cell shows `—` in `--text-3`. On the current row, the dock's Log button reads "Enter weight" and opens the Value sheet, not logging.
+- **No weight `[19]`:** an exercise that doesn't track weight has no weight column, in a session or in History, so there's no `—` either. The entry's `noWeight` decides it, never a blank weight (SPEC §3 Session). No label mentions a weight: "Set 2, current, 18 reps, RPE 8".
 - **AMRAP sets** `[2]` show their target as `5+`: the `+` is in the same mono at `--text-3`. Logging records the actual reps.
 - **Set types `[9]`:** a D or M badge (§7.12's badge style) sits under the set number. Below the values, a full-width button in mono `--fs-num-sm` `--text-2` lists the parts, e.g. `75 × 8 · 60 × 8` or `5 · 4 · 3`. It opens the Value sheet and is at least `--tap-min` tall. It wraps between parts, never inside one. Its `aria-label` gives the type and every part. In History, it follows the calm minimum. A collapsed set chip adds D or M before its value.
 - **Set types `[12]`** replace `[9]`'s badge and parts line. A typed set reads as its type, not as a Normal set followed by extras. It's still one set: one number, one box and one tick.
@@ -527,6 +532,7 @@ States:
     - Drop: `95 × 5 · 75 × 8 · 60 × 8`.
     - Bodyweight drop: `BW × 8 · BW × 6`, or `+20 × 8 · +10 × 8` with added weight.
     - Myo-reps: `95 × 12 · 5 · 4 · 3`, the main weight and reps, then each mini-set's reps.
+    - `[19]` No weight: each stage is its reps only, `18 · 12 · 10`, for drops and myo-reps alike. The list's label reads "Drop set: 18 reps; then 12 reps; then 10 reps. Edit".
     - A blank value is `—`.
   - The list wraps between stages, never inside one. It opens the Value sheet and is at least `--tap-min` tall (in History, the calm minimum).
   - **State:** the list follows the row's state like any value.
@@ -559,6 +565,7 @@ What the Primary button becomes:
 Also:
 - **Dock `[9]`:** Log shows the main values, then `+2` for two parts. Its label says "plus 2 drops" or "plus 2 mini-sets". The dock still has to stay within its height limit.
 - **Dock `[12]`:** for a typed set, the context label names the type in place of "Set": "Overhead press · Drop set 4 of 4", "A1 · Chin-up · Myo-reps, round 2 of 3". Log doesn't change.
+- **No weight `[19]`:** Log reads `18 reps`, as for bodyweight, and logs in one tap: it never becomes "Enter weight". The rest's next set reads "Curl 18 reps".
 - **Rest Off `[5]`:** after Log, the dock stays in its Log state, with no Rest or Go.
 
 **Rest state** `[3]` (after logging, when rest is set):
@@ -674,7 +681,7 @@ Last workout
   - **Hero card**, the summary's (§8 Session summary) in three columns: Duration (`52:10`), Sets (`15`) and Exercises (`6`), each mono `--fs-num-lg` over its label, so a duration past an hour still fits all three on one row at 360. No "/16" or missed line: the planned count isn't kept once a session is finished.
   - **New bests**, as in the summary: one row per exercise whose e1RM in this session beat every session before it, with the trailing `231 lb` and PR tag and the sub line "from 205 × 5". No section when there are none.
   - **Sets per muscle** (unchanged).
-  - **Exercises:** an information panel (§7.8), one row per exercise with a done set, in session order, with A1/A2 badges for supersets. The title is the name; the sub line lists the done sets in mono, with plain units, wrapping between sets and never inside one: `185 × 5, 5, 4` when the weight doesn't change, else `185 × 5 · 175 × 6`; `BW × 8, 8, 7` or `+20 × 8`; `0:45, 0:40`; `30:00 · 5 km`. A drop or myo set adds `D` or `M` before it. The rows aren't buttons.
+  - **Exercises:** an information panel (§7.8), one row per exercise with a done set, in session order, with A1/A2 badges for supersets. The title is the name; the sub line lists the done sets in mono, with plain units, wrapping between sets and never inside one: `185 × 5, 5, 4` when the weight doesn't change, else `185 × 5 · 175 × 6`; `BW × 8, 8, 7` or `+20 × 8`; `0:45, 0:40`; `30:00 · 5 km`. A drop or myo set adds `D` or `M` before it. `[19]` Without a tracked weight, the sets are reps alone: `20, 19, 18 reps`. The rows aren't buttons.
   - **Open in History:** Secondary, full width, `chevron-right` after the label, going to `#/history/<sessionId>`. Back from there returns to History, not to the sheet.
 - Without the figure, the text fills the card. With no finished strength session, there's no card.
 
@@ -859,7 +866,51 @@ Phases are in brackets. Every screen exists in light and dark.
     - Only the grip starts a drag (`touch-action: none` on it alone), so swiping elsewhere on a row scrolls, the name opens the editor and the switch toggles.
     - On the keyboard, ArrowUp / ArrowDown on a grip move its routine one place; focus stays on its grip and the live region says "Upper/Lower, 2 of 4". Nothing happens at the ends.
     - `[16]` Solo workouts' rows get the same grip, labelled "Reorder Arms", before the name; the ⋯ stays at the trailing edge.
-  - `[15]` **Solo workouts:** after the routines, `--section-gap` below them, the section label "Solo workouts" with its count, then a grouped list of its workouts: name, "6 exercises" (or the cardio line, below), and ⋯ with Rename, Duplicate, Move up, Move down and Delete, as in the routine editor. A tap opens the workout editor. Under the list sit Outline "Add workout" and Outline "Add cardio" side by side (the routine editor's pair, below). With none yet, only the label (no count) and the pair show. The container has no switch, no rule, no name field and no editor page of its own.
+  - `[15]` **Solo workouts:** after the routines, `--section-gap` below them, the section label "Solo workouts" with its count, then a grouped list of its workouts: name, "6 exercises" (or the cardio line, below), and ⋯ with Rename, Duplicate, Move up, Move down and Delete, as in the routine editor. A tap opens the workout editor. Under the list sit Outline "Add workout" and Outline "Add cardio" (the routine editor's pair, below). With none yet, only the label (no count) and the pair show. The container has no switch, no rule, no name field and no editor page of its own.
+- **Routine cards `[20]`:** in the routines list, each row becomes a full-width card, `--row-gap-keys` apart. It's still one key with a stretched link (§6), now with `--radius-card`, and lifts as a selected key when dragged.
+
+  ```
+  ┌──────────────────────────────────────┐
+  │ ⠿  Upper/Lower                 (  O) │
+  │    4 workouts · Linear               │
+  │                                      │
+  │    Upper A               6 exercises │
+  │    Lower A               5 exercises │
+  │    Upper B               6 exercises │
+  │    Run           Outdoor Run · 30:00 │
+  └──────────────────────────────────────┘
+  ```
+
+  - **Top line:** the row as it was: grip, name and sub line, switch. The name is `--fs-card-name` 800, on one line.
+  - **Workouts:** `--space-3` below, one line each in Plan order, starting where the name starts, `--space-1` apart. The name at the left (`--fs-caption` 600 `--text`), and "6 exercises" or the cardio line at the right (`--fs-caption` `--text-3`). When the two don't fit, the name shortens with an ellipsis, and so does a cardio line's exercise; counts and times never do. Up to four workouts show; with five or more, the first three and then "+5 more". It's only text: a tap on it opens the routine.
+  - **With no workouts:** "Add the days you train." (`--fs-caption` `--text-3`) in their place.
+  - **Height:** it follows the lines, and is never less than `--routine-card-h` (136 px), so a card with few workouts is still taller than a row. With four workouts it's about 170 px.
+  - **Inactive:** the sub line starts with "Off": "Off · 3 workouts · Add time", and the workouts' names are `--text-3`. Nothing changes size, so flipping the switch moves nothing.
+  - **Order:** a screen reader meets the grip, the name with its sub line, the switch, then the workouts as a list. The Tab key stops at the first three.
+  - Zoomed in (§5.6): the switch goes under the name, the workouts start at the card's padding, and names wrap. The name is `--fs-body`, so fewer names split mid-word.
+- **Workout cards `[20]`:** in a routine's Workouts and in Solo workouts, the rows become a grid of two equal columns, `--row-gap-keys` apart. Each card is a key with a stretched link, `--radius-card` and `--card-pad`.
+
+  ```
+  ┌────────────────┐ ┌────────────────┐
+  │⠿ [💪]       ⋯ │ │⠿ [🔥]       ⋯ │
+  │   Push         │ │   Upper Body   │
+  │   7 exercises  │ │   Hypertrophy  │
+  │                │ │   7 exercises  │
+  └────────────────┘ └────────────────┘
+  ```
+
+  - **Top row:** the emoji in an `--emoji-tile` square at the left, flat `--tile-bg` with no edge, because it isn't a button. ⋯ is in the card's top right corner, at the padding edge, its dots level with the grip's.
+  - **Grip:** in the card's top left corner, its dots near the left edge and level with the top of the emoji's tile. The emoji, name and sub line all move `--space-4` to the right to make room. Its 44 px target fills the corner and lies over the tile's near edge, never over ⋯. With only one workout there's no grip, and nothing moves over.
+  - **Under it,** `--space-2` below: the name (`--fs-body` 800), up to two lines and then an ellipsis, and the sub line (`--fs-caption` `--text-3`): "6 exercises" or the cardio line, which wraps between its parts, as on Train.
+  - Cards in a row are the same height, with any spare room at the bottom. At 360 px a card is 160 wide, and 130 tall with a one-line name or 150 with two (18 more when a cardio line wraps).
+  - An odd last card, or a workout on its own, keeps its half width.
+  - **Order:** it's still one list, read across each row and then down. In a card: the grip, the name with its sub line, then ⋯.
+  - Two columns become one at `max-width: 300px` (§5.6).
+  - **Dragging in the grid `[20]`:** as in the lists above (only the grip starts it, one save on release, Escape or a cancelled touch puts it back, the page scrolls near the edges, reduced motion), with these differences:
+    - The card follows the pointer in both directions, kept within the list.
+    - It takes the place whose centre is nearest its own. The empty space beside a lone last card counts as the last place. The cards in between each slide one place along, to the other end of the next or previous row where the grid turns.
+    - On the keyboard, ArrowLeft / ArrowRight move the card one place, on to the next row at a row's end. ArrowUp / ArrowDown move it one row. ArrowDown into a last row that has no card in that column takes the last place. Nothing happens at the ends, and the live region says the same "Upper A, 2 of 4".
+    - One column, such as zoomed in, drags and uses the arrow keys as the lists do.
 - **Routine editor:**
   - **Title block `[11]`:** the back button, the kicker "Routine", the routine's name as title, and ⋯ at the top right.
   - `[15]` The ⋯ action sheet gets **Move up** (`arrow-up`) and **Move down** (`arrow-down`) before Delete routine, disabled at the ends of the list (`aria-disabled`). They move the routine in Plan's list, and so on Train. Focus returns to the ⋯.
@@ -868,7 +919,7 @@ Phases are in brackets. Every screen exists in light and dark.
   - A Workouts section: a grouped list with rows of name, "6 exercises" and ⋯. The action sheet offers Rename, Duplicate, Move up, Move down and Delete; at the ends, Move up and Move down are disabled with `aria-disabled`.
   - `[16]` With two or more workouts, each row starts with the routines' grip (labelled "Reorder Upper A") and drags the same way: lift, slide, one save on release, Escape to cancel, arrow keys with an announcement ("Upper A, 2 of 4"). Train's row and the Start a workout sheet follow the new order.
   - Outline "Add workout" (`plus`) `[18]`.
-  - `[15]` **Add cardio:** Outline "Add cardio" (`activity`) sits beside Add workout, the two side by side, each half the width, `--space-3` apart, with `--btn-pad-x-sm` side padding so they share a row at 390, and stacking full width (Add workout first) when either label wouldn't fit. In the routine's empty state, the card keeps its Add workout button and Add cardio sits under the card, full width.
+  - `[15]` **Add cardio:** Outline "Add cardio" (`activity`) sits under Add workout. `[20]` The two are stacked at every width, each full width, `--space-3` apart, and `--space-5` below the workout cards: side by side they lined up with the grid's columns and looked like two more workouts. With no solo workouts yet, they sit `--label-gap` under the heading. In the routine's empty state, the card keeps its Add workout button and Add cardio sits under the card, full width.
     - It opens an "Add cardio" sheet (`--tap-min-calm`): **Activity**, single-select chips in one scrolling line, as in the Log cardio sheet (most recently logged first, hidden custom exercises left out, none selected at first); **Time**, the Exercise settings minutes stepper, starting at the cardio slot default; Primary **Add**, disabled until an activity is chosen.
     - Add closes the sheet and adds the workout at the end of the list. Focus goes to its row's ⋯.
   - `[15]` **Cardio rows:** a workout whose only exercise is cardio shows that exercise and its target in place of the count, as its Train card does: "Run · 30:00" (time mono, unit-less). This applies in the routine editor and in Solo workouts.
@@ -879,8 +930,12 @@ Phases are in brackets. Every screen exists in light and dark.
   - **Order `[6]`:** Name, the whole routine's planning strip, then Exercises.
   - `[15]` **A solo workout's editor:** the kicker is "Workout · Solo workouts", Back goes to `#/plan`, and there's no planning strip, because a solo workout has no week.
   - A Name input.
+  - **Emoji `[20]`:** Train's tile (§8 Train: a filled key, labelled "Change emoji for Upper A") to the left of the Name input, `--card-gap` between them, their bottom edges level. The Name label stays above the input. It opens Train's emoji sheet, and focus returns to the tile.
+    - While the default shows, it follows the exercises and the name: adding, removing or renaming can change the tile. A chosen one stays.
+    - Zoomed in (§5.6) they stay side by side.
   - The exercise list: each row has the label and a mono target (`3 × 5 · 95 lb`), with supersets grouped and badged A1/A2. Each row's ⋯ offers Settings, Move up, Move down, Superset with next (or Ungroup) and Remove.
   - **Rows `[8]` `[9]`:** effort targets read `3 sets · RPE 8`. Drop and Myo follow the target as neutral tags.
+    - `[19]` With a rep target, `3 × 15–20 · RPE 8`. Like the start weight, Track weight being off isn't shown.
   - Outline "Add exercise", which opens the Library sheet.
 - **Exercise settings** (a sheet, with no kicker) uses steppers:
   - Sets.
@@ -889,6 +944,10 @@ Phases are in brackets. Every screen exists in light and dark.
   - `[2]` Rep range (two steppers, min and max), Rule (a row: "Same as routine" or an override), Increment (a stepper with quick chips).
   - `[3]` Rest, in 15 s steps, with a "Default (2:00)" option. `[5]` It can be Off and has an "Off" chip.
   - `[8]` Effort target shows an RPE / RIR control, the effort picker and Start reps, and hides Increment.
+  - `[19]` **Rep target and Track weight,** two switch rows (§7.6) under Effort target only. The order is Sets, Effort target, Rep target, Start reps (or Min reps and Max reps), Track weight, Start weight, then the rest as before.
+    - **Rep target:** weighted and bodyweight, off unless the exercise has a rep range. On, Double progression's two steppers take Start reps' place, both starting at the start reps. Off clears the range.
+    - **Track weight:** weighted only, on by default. Off hides Start weight, and on brings it back with its value.
+    - A switch adds or removes only the fields it controls. The switch keeps focus and the sheet doesn't scroll. Nothing saves until Save.
   - `[9]` Set type, then Use on (Last set / All sets) for Drop and Myo.
   - Primary "Save".
 - **Exercise settings: the exercise `[12]`:**
@@ -1018,7 +1077,7 @@ See §7.10. It's used for Discard workout, Delete session, Delete routine/workou
 - **Lucide**, inline SVG: `viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, round caps and joins. Copy the paths from lucide.dev into `js/ui/icons.js`.
 - **Stroke:** `--icon-stroke` (2.25). Chevrons, the active tab and exercise tiles use `--icon-stroke-strong` (2.5). A plus on a key, the ⋯, the grip and checks have their own `--icon-stroke-*`, heavier so they hold up at small sizes.
 - **Sizes:** `--icon-xs` / `-sm` / `-md` / default / `-lg`, `--icon-tab` in the tab bar and `--icon-ex` in an exercise's tile.
-- Never use emoji or text glyphs as icons. Emoji appear only in a workout's tile (`--emoji-tile`, always gray `--tile-bg`), next to the workout's name. The tile is a button, so its label names the workout.
+- Never use emoji or text glyphs as icons. Emoji appear only in a workout's tile (`--emoji-tile`, always gray `--tile-bg`), next to the workout's name. The tile is a button, so its label names the workout. `[20]` In Plan, the workout editor has the same tile beside the Name input, and emoji also appear on a workout's card (§8 Plan). On the cards they're pictures: flat `--tile-bg` with no edge, and `aria-hidden`.
 
 | Purpose | Icon |
 |---|---|

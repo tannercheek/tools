@@ -67,6 +67,7 @@ Navigation is a suggestion; DESIGN.md decides layout. Suggested: a bottom tab ba
   | timed | set · weight (optional) · seconds · effort · ✓ |
   | cardio | time · distance *or* speed · ✓ |
 
+- **No weight column (phase 19)** for an exercise that doesn't track weight (§5 Effort target): its rows are set · reps · effort · ✓. This goes by how the session started, so changing the plan later doesn't change a logged session.
 - ✓ marks the set done with the values shown. Any value can be changed before or after ticking.
 - **Save and log (phase 15):** when I edit a set that isn't logged yet, the Value sheet can save the values and log the set in one tap, exactly as Log would with those values (a skipped set is unskipped first). Plain Save is still there, to change a later set without logging it. A logged set, and every set in History, has only Save.
 - **Later sets (phase 15):** a new weight can also go to every later set of that exercise that isn't logged yet (on by default, with a switch that names it). Only the weight carries. Reps and time are what I did on this set, and carrying them would pre-fill a miss into the sets I haven't tried yet.
@@ -98,6 +99,10 @@ Navigation is a suggestion; DESIGN.md decides layout. Suggested: a bottom tab ba
 ### Plan
 - Routines list with an **active** toggle on each.
 - **Routine order (phase 15):** a routine can move up or down, from its editor's options. Train shows active routines in this order. **(phase 16)** In Plan's list, each routine is dragged into order by a grip at the start of its row, and the order saves when I let go. The grip also moves its routine with the arrow keys. Move up / Move down stay in the editor's options, for screen readers. There are no folders of routines: a routine already groups workouts, the active toggle hides the ones I'm not running, and Solo workouts (below) holds workouts that don't belong to a rotation.
+- **Plan as cards (phase 20):** each level of Plan looks different, so I can tell where I am. Routines are tall, full-width cards that name their workouts, workouts are cards two per row, and exercises stay rows. Everything a row does today stays: open, Active, ⋯ and reordering.
+  - **Routine card:** its name, "4 workouts · Linear" and the Active switch, then a line for each workout in Plan order: its name, and "6 exercises" or the cardio line. Up to four workouts show; with more, the first three and "+5 more". The lines are only text: a tap opens the routine.
+  - **An inactive routine's** line under its name starts with "Off", and its workouts' names are gray.
+  - **Workout card:** the emoji, the name, and "6 exercises" or the cardio line, in a routine and in Solo workouts. The emoji is a picture here: I change it on Train or in the workout editor.
 - Routine editor: name, default rule (phase 2), workouts (add, rename, duplicate, delete, move up/down). **(phase 16)** Workouts are dragged into order by the same grip as routines, in the routine editor and in Solo workouts. Move up / Move down stay in each workout's options. A new order changes which workout is next only through the usual rule: the one after the last one I finished, in the new order. A workout I chose with Skip or Make next stays next.
 - **Add cardio (phase 15):** a routine can add a cardio workout in one step. I pick the activity and its minutes, and Split makes a workout named after the activity (a copy name if one is taken) holding that one cardio slot, planned as one set. It's an ordinary workout: I can rename it, add exercises to it, and log it with Log as done. Its row in the routine reads like its Train card ("Run · 30:00"). A run stays a workout with one slot in the data, because a slot sitting straight in a routine would change the Routine shape and everything that reads it, with nothing different on screen.
 - **Solo workouts (phase 15):** a section under the routines for workouts that aren't in any rotation.
@@ -109,9 +114,11 @@ Navigation is a suggestion; DESIGN.md decides layout. Suggested: a bottom tab ba
   - Each exercise with a done set becomes a slot, in session order, keeping its supersets. The slot plans that exercise's done set count, with the first done set's reps (or time) and weight as its start values.
   - Skipped exercises are left out. Effort targets, set types, rule overrides and rest aren't carried; the slot uses the defaults.
   - The session itself doesn't change. Its next time from the new workout starts from those start values (§5, no history in that routine).
+- **Workout emoji in the editor (phase 20):** the workout editor shows the workout's emoji beside its name, and tapping it changes it the same way as on Train (the same sheet and rules). It works for every workout, including an inactive routine's and a solo one, which have no card on Train.
 - Workout editor: slots (add from library, remove, move up/down, **superset with next** / ungroup). Slot settings: sets, target (reps, rep range, seconds or minutes depending on rule and kind), start weight, rule override and increment override (phase 2), rest (phase 3).
 - Workouts per week, and a planned-week muscle strip in the routine and workout editors (phase 6). Before phase 6: the muscle map for one full rotation of the routine (phase 4).
 - Slot settings also include an effort target (phase 8) and a set type (phase 9). Rest can be Off (phase 5).
+- **Under Effort target (phase 19),** slot settings have two more options, both unused until I choose them: a **rep target** (a range, such as 15–20) for weighted and bodyweight exercises, and **Track weight**, on by default, for weighted ones. Turning Track weight off keeps the start weight for when it's turned back on.
 - **About the exercise (phase 12):** Exercise settings also show the exercise. That covers the muscles it works (primary and secondary), its equipment, compound or isolation, and push, pull or static. It also shows the library's step-by-step instructions. Each part shows only when the library has it, so a custom exercise shows its muscles and equipment.
 
 ### Library (sheet)
@@ -163,7 +170,8 @@ Plus the persist.js indicator: "synced" or "this device".
 - **Cardio:** I enter time plus *either* distance or average speed. Time + distance is stored; speed and pace are derived. Each cardio exercise shows **pace** (running, walking) or **speed** (everything else), set in the library.
 - **Cardio targets:** time, plus distance under Repeat (last time's distance). Add time targets time only (distance blank). First time: the slot's minutes, distance blank.
 - **Effort:** RIR is 0–5 (5 shown as "5+"); RPE is 6–10 in 0.5 steps. Stored as `{ scale, value }`, so old sets keep their own scale if I switch. It can be shown as a target or in a why line (phase 8), but **never changes any numbers:** progression and e1RM ignore it.
-- **Effort targets (phase 8):** an effort target is never hit or missed, whatever effort is logged. Effort never changes weights, reps or e1RM.
+- **Effort targets (phase 8):** an effort target is never hit or missed, whatever effort is logged. Effort never changes weights, reps or e1RM. A rep range beside it (phase 19) is never hit or missed either.
+- **No weight (phase 19):** a set of an exercise that doesn't track weight can be logged without one, and so can its drops. It has no e1RM, and still counts for muscle volume.
 - **Set types (phase 9):** a drop or myo-rep set is one set, with 1–8 parts saved inside it. Only the main set counts for progression, hit/miss, e1RM and volume. Logging saves them all together, with one rest after. Weighted and bodyweight only.
   - **Stages (phase 12):** on screen, the main set and its parts are the set's stages, the main set first. A drop set with 2 parts has 3 stages. This is only how it reads; the saved shape doesn't change.
   - **Drop set parts** have a weight and reps. With no history: 2 parts, each 20% lighter than the one before, rounded down to 5 lb / 2.5 kg (never below one step), with the main set's reps. Bodyweight sets with no added weight leave it blank.
@@ -198,9 +206,12 @@ A routine picks one rule; a slot can override it. **Bodyweight** exercises use *
 
 - **Effort target** is for weighted and bodyweight exercises, set on the routine or the slot. A bodyweight exercise uses it when its slot or routine does; otherwise it uses Add reps. Timed and cardio exercises fall back to their slot's allowed rule, else Repeat.
   - The slot's effort target is used first. Without one, it's 2 RIR when Settings uses RIR, otherwise RPE 8.
-  - It has no weight or rep targets. Last time's weight and reps pre-fill each set; the first time, the slot's start weight and reps do.
+  - It has no weight or rep targets (phase 19: unless the slot has a rep range, below). Last time's weight and reps pre-fill each set; the first time, the slot's start weight and reps do.
   - After switching to another rule, the first session repeats the last weight or reps, and the plan supplies any other target. Streaks stop at entries logged with an effort target.
   - Its why lines use the heaviest done set (the last one if tied) and leave out effort if none was logged. First time: the usual first-time lines. After a switch: `Same as last time · Sep 26`.
+  - **Rep range (phase 19):** optional, and only when the slot has both `repMin` and `repMax`. Start reps alone are never a target. Each set aims for the range at that effort, but it's never hit or missed. Last time's reps pre-fill each set; the first time, the bottom of the range does. A range left from Double progression counts.
+  - **No weight (phase 19):** a weighted exercise can stop tracking weight. Its sets pre-fill without one, even when last time had one, its drops start with reps only, and its why lines never mention one: they use the last done set, and the first time is `First time`. Under any other rule the option is kept but ignored. An exercise added during a session always tracks weight.
+  - **Tracking weight again (phase 19),** by turning it back on or switching rule: when last time tracked no weight, each set uses the slot's start weight. Without one it's blank, and Log asks for it.
 - **Missed reps never add load.**
 - **Rounding:** weight deloads are rounded *down* to 5 lb / 2.5 kg and are at least one step lighter, but never below 5 lb / 2.5 kg, or the empty bar (45 lb / 20 kg) for barbell exercises. A weight already at or below that floor doesn't deload. Time deloads round down to 5 s, never below 5 s. Rep deloads never go below 1 rep.
 - **Increments:** default by region (set per exercise in the library build): upper 2.5 lb / lower 5 lb (1.25 / 2.5 kg). A slot can override, stored with its unit. In the other unit an override is converted and rounded to the nearest 2.5 lb / 1.25 kg, at least one step (not to 0.5 like other weights). *Open question: see §12.*
@@ -220,6 +231,7 @@ A routine picks one rule; a slot can override it. **Bodyweight** exercises use *
 - `Last time 185×5 at RPE 9 · Sep 26` (Effort target)
 - `Last time 185×5 · Sep 26` (Effort target, no effort logged)
 - `Last time 8 reps at 2 RIR · Sep 26` (Effort target, bodyweight)
+- `Last time 18 reps at RPE 8 · Sep 26` (Effort target, no weight)
 
 ---
 
@@ -317,14 +329,16 @@ A routine picks one rule; a slot can override it. **Bodyweight** exercises use *
 
 // Slot
 { id, exerciseId, group: null|'g-<random>',   // same group on adjacent slots = superset
-  sets: 3, reps?: 5, repMin?: 8, repMax?: 12, seconds?: 45,
+  sets: 3, reps?: 5, seconds?: 45,
+  repMin?: 8, repMax?: 12,                      // Double progression; also the rep target under 'effort' (phase 19)
   startWeight?: 135, startUnit?: 'lb'|'kg',     // startUnit comes with startWeight
   increment?: null, incrementUnit?: 'lb'|'kg',   // incrementUnit comes with increment
   rule?: null,                                  // an override, 'effort' included (phase 8)
   rest?: null,                                  // null = default; 0 = Off (phase 5); else 15–600
   effortTarget?: { scale: 'rir'|'rpe', value }, // phase 8
   setType?: 'drop'|'myo',                       // phase 9; missing = Normal
-  setTypeOn?: 'last'|'all' }                    // phase 9; only with setType
+  setTypeOn?: 'last'|'all',                     // phase 9; only with setType
+  noWeight?: true }                             // phase 19; weight isn't tracked. Only read for a weighted exercise under 'effort'
 
 // Session
 { id, routineId: null|id, workoutId: null|id, name,
@@ -332,8 +346,10 @@ A routine picks one rule; a slot can override it. **Bodyweight** exercises use *
   timers?: { restStartedAt, restEndsAt, workStartedAt, workSetId },   // phase 3, active session only; dropped on Finish
   entries: [ { id, exerciseId, group, why, skipped?: true,
     planned?: 3,                                // phase 5; the slot's set count at Start; none if added mid-session
+    noWeight?: true,                            // phase 19; weight wasn't tracked, as of Start
     sets: [ { id, target: { weight, reps, seconds, distance, amrap,     // distance: cardio only, same unit pairing as the set
-                            effort?: { scale: 'rir'|'rpe', value } },   // phase 8
+                            effort?: { scale: 'rir'|'rpe', value },     // phase 8
+                            repMin?, repMax? },       // phase 19; both or neither, only beside effort. reps stays null
               weight, unit, reps, seconds, distance,
               effort: null | { scale: 'rir'|'rpe', value },
               done: true, doneAt,
@@ -351,7 +367,7 @@ A routine picks one rule; a slot can override it. **Bodyweight** exercises use *
 
 - Startup loads `split`, `split-active` and every month in `logMonths`, then prunes (below). (At personal scale that's a few dozen small docs; revisit if it gets slow.)
 - Ids are random and stable; nothing is keyed by array index.
-- `schema: 1` on the config doc and in exports, for future migrations. The fields added in phases 5–17 are optional, so it stays 1.
+- `schema: 1` on the config doc and in exports, for future migrations. The fields added in phases 5–19 are optional, so it stays 1.
 - Last write wins between devices; no conflict handling.
 
 ### Keep history (pruning)
@@ -395,6 +411,8 @@ Each phase ends with a usable app.
 15. **A week of use.** Fixes from logging real workouts: the date under Train's title, routine order, the Library above the keyboard, Save and log, order and supersets in a session, later sets, Add cardio, more of the last workout, Start a workout, solo workouts and Save as workout.
 16. **Drag to reorder.** Routines in Plan's list, then workouts, dragged by a grip.
 17. **Playful.** The look of `docs/Playful-design-system.md` on every screen, its six accents, and an emoji for each workout on Train, which I can change.
+19. **Effort targets: rep range, no weight.** Two options for an exercise on Effort target: a rep range to aim for, and not tracking weight. (Phase 18 was small fixes and the new app icon, so it isn't listed here.)
+20. **Plan as cards.** Routines as tall cards that name their workouts, workouts as cards two per row, dragging in that grid, and changing a workout's emoji in its editor.
 
 Text tagged with a phase applies once its step is done. Until then, the app keeps its current behaviour.
 
@@ -415,6 +433,7 @@ Warm-up sets · rest-pause sets other than myo-reps · plate calculator · sessi
 - More lift filters: by routine, workout or main/accessory
 - Suggestions for focus-muscle gaps ("Add 1 set to Bench press"), applied only after I confirm. Needs limits per workout, recovery limits and exercise-choice rules.
 - Weight suggestions from RPE
+- A "Top of range last time · try heavier" why line for an effort target with a rep range. It would be the first time logged effort affects what the app suggests.
 - A short timer between myo-rep parts
 
 ---
@@ -498,3 +517,7 @@ Warm-up sets · rest-pause sets other than myo-reps · plate calculator · sessi
 | 2026-12-14 | Routines are dragged into order by a grip on Plan's rows, as in Daily Flow. Move up / Move down took four taps a place, off the list, so I couldn't see where the routine was going. The ⋯ items stay for screen readers. No new fields: the order is still the `routines` array. |
 | 2026-12-29 | The 8 accents become the playful design system's 6. A saved or imported old name becomes its nearest: Aqua is Ocean, White is Black, Lime and Sand are Blue, so old backups still import. The design system marks five of them "Paid", but there are no locks here, because this is my personal app; those are for the full release version. No new fields. |
 | 2026-12-29 | A workout's emoji can be changed from Train. A web page can't open the phone's emoji keyboard, only the normal one, so it's picked in a sheet with one field that saves as soon as an emoji is typed, not from a grid that would limit the choice. Only a chosen emoji is stored (`emoji` on the workout); the default is worked out each time, so it keeps following the exercises. Optional, so `schema` stays 1. |
+| 2026-12-31 | An exercise on Effort target can have a rep range to aim for, and a weighted one can stop tracking weight, because for some exercises (curls, say) only the reps and the effort matter and the weight rarely changes. Both are off until chosen, so other effort exercises don't change. A session keeps whether it tracked weight, as it keeps `planned`. New optional fields: `noWeight` on a slot and an entry, and `repMin` / `repMax` beside a set target's effort, so `schema` stays 1. |
+| 2027-01-01 | In Plan, routines become full-width cards with a cover and workouts become cards two per row, because every level was the same kind of row. The cover is the workouts' emoji, which needs no new data and follows the workouts. A colour would have needed a field, a picker and an exception to where colour can appear; a photo would have needed its own storage, sync and export. An inactive routine keeps its card, with a gray cover and "Off", so nothing moves when I flip its switch. No new fields. |
+| 2027-01-01 | Routine cards drop the emoji cover and name their workouts instead, one line each. Once built, the cover took half the card to say less than the workouts' names do. This replaces the cover in the entry above. No new fields. |
+| 2027-01-01 | A workout's emoji can also be changed in the workout editor. Train only shows active routines' workouts, so a solo workout's emoji, or an inactive routine's, couldn't be changed at all. It sits beside the name, with Train's tile and sheet. On Plan's workout cards it stays a picture, so a tap anywhere there still opens the workout. No new fields. |

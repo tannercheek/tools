@@ -90,7 +90,19 @@ test('a route without an id has no param', () => {
   for (const id of ['today', 'meals', 'foods', 'settings']) assert.equal(routeParam(id), null);
 });
 
-test('Back with nothing to pop goes from a meal screen to Meals, and from the rest to Today', () => {
+// --- Grocery list ---
+
+test('the grocery list is pushed, takes no id and is titled Grocery list', () => {
+  assert.equal(parseRoute('#/groceries'), 'groceries');
+  assert.equal(parseRoute(`#/groceries/${MEAL_ID}`), null);
+  assert.equal(isPushed('groceries'), true);
+  assert.equal(tabFor('groceries'), 'groceries');
+  assert.equal(routeLabel('groceries'), 'Grocery list');
+  assert.equal(TABS.some((tab) => tab.id === 'groceries'), false);
+});
+
+test('Back with nothing to pop goes from a meal to Meals, the grocery list to Plan, and Settings to Today', () => {
   assert.equal(backRoute(mealRoute(MEAL_ID)), 'meals');
+  assert.equal(backRoute('groceries'), 'plan');
   assert.equal(backRoute('settings'), DEFAULT_ROUTE);
 });

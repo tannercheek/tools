@@ -11,7 +11,7 @@
 
 import {
   SCHEMA, KINDS, RULES, UNITS, EFFORT_SETTINGS, THEMES, ACCENTS, KEEP_HISTORY, REST_LIMITS, PER_WEEK_LIMITS,
-  SET_TYPES, SET_TYPE_ON, PART_LIMITS, isPerWeek, isEffortTarget, defaultSettings,
+  SET_TYPES, SET_TYPE_ON, PART_LIMITS, isPerWeek, isEffortTarget, isRepRange, defaultSettings,
   withCurrentAccent,
 } from './model.js';
 import { isEmoji } from './emoji.js';
@@ -285,6 +285,12 @@ function checkSlot(slot, where) {
     if (slot.setType === undefined) fail(`${where}: setTypeOn is there without a set type.`);
     if (!SET_TYPE_ON.includes(slot.setTypeOn)) fail(`${where}: setTypeOn is "${slot.setTypeOn}", not last or all.`);
   }
+  checkNoWeight(slot, where);
+}
+
+// On a slot or a logged entry (phase 19): true or missing.
+function checkNoWeight({ noWeight }, where) {
+  if (noWeight !== undefined && noWeight !== true) fail(`${where}: noWeight is "${noWeight}", not true or missing.`);
 }
 
 function checkExercise(exercise, where) {
@@ -318,6 +324,7 @@ function checkEntry(entry, where) {
   if (entry.planned !== undefined && !isCount(entry.planned)) {
     fail(`${where}: planned is "${entry.planned}", not a whole number of at least 1.`);
   }
+  checkNoWeight(entry, where);
   if (!Array.isArray(entry.sets)) fail(`${where} has no sets list.`);
   entry.sets.forEach((s, i) => checkSet(s, `${where}, set ${i + 1}`));
 }
@@ -337,7 +344,17 @@ function checkSet(set, where) {
     fail(`${where}: effort is not an RIR or RPE value.`);
   }
   if (set.target?.effort !== undefined && !isEffortTarget(set.target.effort)) fail(`${where}: ${NOT_EFFORT_TARGET}.`);
+  checkTargetRange(set.target, where);
   checkSetType(set, where);
+}
+
+// A target's rep range (phase 19): both ends, in order, and only beside an
+// effort target.
+function checkTargetRange(target, where) {
+  const { repMin, repMax, effort } = target ?? {};
+  if (repMin === undefined && repMax === undefined) return;
+  if (effort === undefined) fail(`${where}: target has a rep range but no effort target.`);
+  if (!isRepRange(repMin, repMax)) fail(`${where}: target rep range is not two whole numbers in order.`);
 }
 
 // A drop set or myo-reps (phase 9): a type and 1–8 parts, always together.

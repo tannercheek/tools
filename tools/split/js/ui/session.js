@@ -123,6 +123,7 @@ export function sessionView(store, { ids = makeIds(), rerender = () => {} } = {}
       units: settings().units,
       effort: scaleOf(entry),
       cardioShow: exercise.cardioShow,
+      noWeight: entry.noWeight === true,
       hasLater: entry.sets.slice(i + 1).some((s) => !s.done),
       ids,
       onLog: set.done ? null : unlockSound,
@@ -153,7 +154,7 @@ export function sessionView(store, { ids = makeIds(), rerender = () => {} } = {}
     try { edited = edit(store.state.active); } catch { return; }
     const after = edited.entries.find((e) => e.id === entryId)?.sets.find((s) => s.id === setId);
     if (!after) return;
-    if (missingValue(after, kindOf(entry))) {
+    if (missingValue(after, kindOf(entry), entry)) {
       update(edit);
       editValues(entryId, setId);
       return;
@@ -223,7 +224,7 @@ export function sessionView(store, { ids = makeIds(), rerender = () => {} } = {}
   function log(entryId, setId) {
     const { entry, set } = find(entryId, setId);
     if (!set) return;
-    if (missingValue(set, kindOf(entry))) {
+    if (missingValue(set, kindOf(entry), entry)) {
       editValues(entryId, setId);
       return;
     }
@@ -667,7 +668,7 @@ function dock(session, current, {
     const context = dockContext(session, entry, set, exercise);
     const timed = exercise.kind === 'timed';
     // A hold fills in the time, so a timed set never needs one first.
-    const missing = !timed && missingValue(set, exercise.kind);
+    const missing = !timed && missingValue(set, exercise.kind, entry);
     const enter = missing && `Enter ${missing}`;
     const scale = effort?.scale;
     body = [
@@ -686,7 +687,7 @@ function dock(session, current, {
           ? primary({
             label: 'Start hold',
             iconName: 'play',
-            values: logValues(set, exercise.kind, units),
+            values: logValues(set, exercise.kind, units, entry),
             ariaLabel: `Start hold, ${context}`,
             onClick: () => onHold(entry.id, set.id),
             focusKey: 'dock-hold',
@@ -696,7 +697,7 @@ function dock(session, current, {
             iconName: enter ? 'pencil' : 'check',
             // A drop set or myo-reps: the main values, then "+2" for its
             // parts, which log with it (DESIGN §7.14).
-            values: enter ? null : [logValues(set, exercise.kind, units), set.parts && `+${set.parts.length}`].filter(Boolean).join(' '),
+            values: enter ? null : [logValues(set, exercise.kind, units, entry), set.parts && `+${set.parts.length}`].filter(Boolean).join(' '),
             ariaLabel: enter
               ? `${enter} for ${context}`
               : `Log ${context}${set.parts ? `, plus ${partCount(set.type, set.parts.length)}` : ''}`,
@@ -777,7 +778,7 @@ function restDock(session, current, rest, { exerciseOf, units }) {
   const set = entry.sets.find((s) => s.id === current.setId);
   const exercise = exerciseOf(entry.exerciseId);
   const badge = supersetLabels(session.entries).get(entry.id);
-  const values = logValues(set, exercise.kind, units);
+  const values = logValues(set, exercise.kind, units, entry);
   const next = ['Next', badge, [exercise.name, values].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
   const timer = h('div', { class: ['rest', go && 'rest--go'], 'data-rest': rest.phase },
     h('p', { class: 'rest__head' },
@@ -840,10 +841,11 @@ function primary({ label, iconName, values, ariaLabel, onClick, focusKey }) {
 }
 
 // "95 × 5", "8 reps", "0:45", "20:00 · 5 km" (DESIGN §7.14).
-function logValues(set, kind, units) {
+function logValues(set, kind, units, entry) {
   const weight = displayWeight(set.weight, set.unit ?? units, units);
+  const noWeight = kind === 'bodyweight' || (kind === 'weighted' && entry.noWeight);
+  if (noWeight) return set.reps === null ? null : `${set.reps} reps`;
   if (kind === 'weighted') return set.reps === null ? formatWeight(weight, units) : `${formatWeight(weight, units)} × ${set.reps}`;
-  if (kind === 'bodyweight') return set.reps === null ? null : `${set.reps} reps`;
   if (kind === 'timed') return formatTime(set.seconds) || null;
   const dist = displayDistance(set.distance, distanceUnit(set.unit ?? units), distanceUnit(units));
   return [formatTime(set.seconds), dist !== null && `${formatDistance(dist)} ${distanceUnit(units)}`].filter(Boolean).join(' · ') || null;

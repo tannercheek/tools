@@ -1462,3 +1462,194 @@ The new mark is a charcoal half-disc over a blue one, each with a thick edge, on
 - DESIGN §2.1's head tags, §11a and the closing note on the app icon describe the new mark (this step may edit it).
 
 **Done when:** tests pass; the favicon reads at 16px on a light and a dark tab bar; no old icon is referenced anywhere; Android's round mask doesn't clip the mark; on my iPhone, the new icon shows after adding Split to the home screen again. **Before removing the old one, check that Settings says synced, and export a backup:** removing it can delete what's stored only on the phone.
+
+---
+
+## Phase 19 — Effort targets: rep range, no weight
+
+From my 2026-12-31 ideas. For some exercises (bicep curls, say) I only care about hitting 15–20 reps at a certain effort. I know roughly where to start, I go heavier when it's too easy, and the weight rarely changes, so tracking it is pointless. Today an effort target has no rep target, and a weighted set can't be logged without a weight.
+
+This adds two options to an exercise on **Effort target**, each off until I choose it, so my heavier RPE lifts don't change:
+
+- **Rep target:** a range to aim for, "15–20 reps at RPE 8". Weighted and bodyweight.
+- **Track weight, turned off:** no weight anywhere for that exercise. Weighted only; a bodyweight exercise's added weight is already optional.
+
+Plan gets its switches last (19.3), so neither option can be turned on before the session can show it. Until then, 19.1 and 19.2 are checked with tests and sample data.
+
+**Left out on purpose:** a "Top of range last time · try heavier" why line. It would be the first time logged effort affects what the app suggests. 19.1 adds it to SPEC's v2 ideas.
+
+### [x] 19.1 Rep range and no weight: logic
+
+- **SPEC first** (this step may edit it), tagged (phase 19):
+  - §3 Session: no weight column when the exercise doesn't track weight. §3 Plan: the two options in slot settings.
+  - §4: a set of an exercise that doesn't track weight can be logged without one. A rep range under Effort target is never hit or missed, like the effort itself.
+  - §5 Effort target: the optional rep range, what pre-fills, and the rules below. Add why examples: `Last time 18 reps at RPE 8 · Sep 26`.
+  - §9 Slot: `noWeight?: true`. `repMin` / `repMax` are also read under Effort target. Session entry: `noWeight?: true`. Set target: `repMin?`, `repMax?`, only beside `effort`. All optional, so `schema` stays 1.
+  - §10 (phase 19's line), §11 v2 ideas (the "try heavier" line) and a dated §13 entry.
+- **Rep range:**
+  - It counts only when the slot has both `repMin` and `repMax`. Don't use `repRange()`'s fallback to `reps` here: it would turn every existing exercise's start reps into a target.
+  - Each set's target holds `effort`, `repMin` and `repMax`, and its `reps` stays null, so nothing starts reading as a miss.
+  - Pre-fill: last time's reps; the first time, the bottom of the range.
+  - An exercise that was on Double progression may still have its old range. It shows as the rep target, and can be turned off.
+- **No weight:**
+  - `noWeight` only counts for a weighted exercise under Effort target. Under any other rule it's kept on the slot but ignored, and so is the slot's start weight while weight is off.
+  - Start copies it to the entry (as `planned` is), so a later plan change never changes how a logged session reads.
+  - Its sets pre-fill with no weight, even when last time had one. `missingValue` doesn't ask for a weight, or for a drop's. Drop set parts start with reps only.
+  - The first-time why line doesn't mention a weight.
+- **Turning weight back on, or switching to another rule:** last time has no weight, so each set uses the slot's start weight. With none, it's blank and Log asks for it, as today. It never becomes 0. Check `afterEffort` and `workWeight`.
+- **An exercise added during a session** has no slot, so it always tracks weight. If last time had none, its weight starts blank.
+- `js/plan.js`: `withSettings` takes `noWeight`, and can clear the rep range. `slotFields` and `slotTarget` wait for 19.3.
+- `js/io.js`: check the new fields on import. An old export still imports.
+
+**Done when:** tests cover every rule above; weighted and bodyweight; an effort exercise with neither option gives exactly the same targets, pre-fill and why line as before; each option alone and both together; last time with a weight and this time without, and the reverse; a switch to each other weighted rule, with and without a start weight; drop sets and myo-reps without a weight; e1RM and new bests skip sets with no weight, while the muscle map still counts them; and export → import. All older tests still pass.
+
+### [x] 19.2 Session and History (design)
+
+After 19.1. Plan can't turn these on yet, so check with sample data and Firebase blocked.
+
+- **DESIGN first** (this step may edit it), tagged `[19]`: §7.3 Value sheet, §7.12 Exercise card, §7.13 Set rows, §7.14 The dock.
+- **Target:** the effort stays the big value ("RPE 8"). With a rep range, the line beside it reads "3 × 15–20" in place of "3 sets".
+- **No weight:** decided by the entry's `noWeight`, never by a blank weight.
+  - No weight column: the rows are set · reps · effort · ✓, with the columns still lined up. No "—" where the weight was.
+  - Log reads "Log 18 reps", and logs in one tap.
+  - The Value sheet has no weight stepper and no "Apply weight to later sets".
+  - Drop sets show each stage as reps only.
+  - Screen readers don't hear "no weight".
+- **Everywhere else a logged set shows:** the collapsed Done card, History's session detail and its Value sheet, and Train's Last workout sheet.
+- Save as workout still doesn't carry effort targets, so it doesn't carry these options either. An exercise without a weight becomes a slot without a start weight.
+
+**Done when:** I can log "18 reps at RPE 8" in one tap with no weight on screen; a workout mixing one of these, a normal RPE lift, a Linear lift and a superset lines up and reads correctly; drop sets and myo-reps read correctly; it survives a reload and looks the same in History after the slot changes; everything fits at 360px, light and dark, and at 200% text.
+
+### [x] 19.3 Exercise settings and Plan rows (design)
+
+After 19.2. This is the step that makes both options available.
+
+- **DESIGN first** (this step may edit it), tagged `[19]`: §8 Plan, Exercise settings and Rows.
+- **Exercise settings,** under Effort target only, after the effort picker:
+  - **Rep target** (switch). Off: Start reps, as now. On: the two rep range steppers from Double progression in its place, both starting at the start reps. Turning it off clears the range.
+  - **Track weight** (switch, weighted only, on by default). Off hides Start weight, but keeps its value for when it's turned back on.
+  - Changing the rule in the sheet shows or hides these straight away, like the other fields. Nothing saves until Save.
+- `js/plan.js`: `slotFields` decides which fields show, and `slotTarget` gives the row's text. No rules in the UI files.
+- **Plan rows:** `3 × 15–20 · RPE 8` with a rep target, and `3 sets · RPE 8` without one, as now.
+- **Rule picker:** Effort target's line says "with no weight or rep target", which is no longer true. Suggested: "Aim for an RPE or RIR. Reps and weight are optional".
+
+**Done when:** I can set a curl to 3 × 15–20 at RPE 8 with no weight, start the workout and log it without seeing a weight; turning Track weight back on brings back the start weight; an existing effort exercise is unchanged until I flip a switch; Double progression's own rep range still works; it survives a reload and export → import; 360px and 390px, light and dark.
+
+---
+
+## Phase 20 — Plan as cards
+
+From my 2026-12-31 ideas. In Plan, routines, workouts and exercises are all the same kind of row, so it's hard to tell which level I'm on. My starting idea:
+
+- **Routines:** taller cards, with a cover photo or colour?
+- **Workouts:** a grid, two per row, square-ish cards?
+- **Exercises:** rows, as they are now.
+
+Only Plan changes. Train, the Start a workout sheet and the routes stay as they are. So does everything a row can do today: open, Active, ⋯, and reordering by grip, arrow keys and Move up / Move down. Phase 17's rules for every step still apply (the four surfaces, tokens only, the screen checks).
+
+### [x] 20.1 Compare and choose (design)
+
+I'm not sure about the look yet, so this step builds options, not the feature.
+
+- A throwaway page, `_plan-cards.html`, with sample data and the app's real tokens and styles. Show it at 390px, with a light / dark switch, and include long names, an inactive routine, an empty routine, a cardio workout ("Run · 30:00"), and odd numbers of workouts.
+- **Routine card covers,** side by side:
+  1. **Emoji (suggested):** its workouts' emoji on a gray `fill` cover. It follows the playful doc ("Emoji and photos bring the color"), and needs no new data.
+  2. **Colour:** a cover colour I pick. It goes against DESIGN §13 (no tinted backgrounds) and §3.3 (where the accent can appear), so choosing it means writing an exception.
+  3. **Photo:** fits the doc, but it's the most work: photos need their own storage, and have to go through sync and export (20.5).
+- **Workout cards,** two per row: emoji, name, and "6 exercises" or the cardio line. Show two places for the grip and ⋯. Each needs its own 44px target, and a long name still has to fit at 360px. The emoji is a picture here, not a button: I change it on Train.
+- **Ask me to choose** the cover, the workout card layout, and how an inactive routine looks. Then write the choice into SPEC and DESIGN (this step may edit both), tagged (phase 20) / `[20]`:
+  - SPEC §3 Plan, §10 and a dated §13 entry; §9 only if the cover stores something.
+  - DESIGN §8 Plan: both cards, their sizes, the order things are read in, and when two columns become one.
+- If I don't choose Photo, mark 20.5 as dropped.
+
+**Done when:** I've chosen all three, SPEC and DESIGN describe them, and `_plan-cards.html` is removed. The app itself hasn't changed.
+
+### [x] 20.2 Dragging in a grid
+
+Before the workout grid: `js/ui/sortable.js` only moves rows up and down, so its drag wouldn't work with two columns.
+
+- `sortable` also works on a list laid out in columns. It reads the layout from where the items are, so the caller doesn't have to say.
+- **Dragging:** the card follows the pointer both ways, kept within the list. It takes the place whose centre is nearest its own, and the other cards slide to their new places, including across rows.
+- Working out the place from the cards' positions is a pure function with its own tests. It covers one column, two columns, and a last row with one card.
+- **Keyboard:** ArrowLeft / ArrowRight move a card one place in a grid, and ArrowUp / ArrowDown move it one row. In a single column, the arrow keys work as they do now. The announcement stays the same ("Upper A, 2 of 4").
+- Unchanged: one save on release, Escape or a cancelled touch puts it back, scrolling near the edges, reduced motion, and only the grip starting a drag.
+- Try the grid on `_kit.html`.
+- DESIGN §8 Plan: the grid's drag and arrow keys, tagged `[20]` (this step may edit it).
+
+**Done when:** tests pass; dragging works in a two-column sample in any direction, including into and out of a last row with one card; Plan's current lists drag exactly as before, by mouse, touch and keyboard.
+
+### [x] 20.3 Workout cards (design)
+
+After 20.2.
+
+- `js/ui/plan.js`: `workoutsUl` and `workoutRow` draw the chosen card, two per row. This covers both places: a routine's Workouts and Solo workouts.
+- It's still a list for screen readers, in the same order, and each card's link, grip and ⋯ stay separate controls.
+- The emoji comes from `workoutEmoji` in `js/emoji.js`, as on Train. It's hidden from screen readers.
+- Cards in a row are the same height. Two columns become one when a card would get too narrow, such as at 200% text.
+- Add workout and Add cardio stay under the grid. One workout on its own stays half width, so it still looks like a workout.
+
+**Done when:** it looks right with 0, 1, 2, 5 and 8 workouts, in a routine and in Solo workouts; open, ⋯, drag, arrow keys and Move up / Move down all work, and focus comes back after a sheet closes; a new emoji on Train shows in Plan; 360px and 390px, light and dark, and 200% text.
+
+### [x] 20.3b Add workout and Add cardio apart from the grid (design)
+
+After 20.3. Side by side at half width, the two buttons line up with the grid's columns, so they look like two more workouts.
+
+- **Stacked, full width, at every width:** Add workout first, then Add cardio, `--space-3` apart. At 360px they already stack this way, and there they don't look like part of the grid. Both stay white keys with the same labels and icons.
+- **More room above them:** `--space-5` between the grid and Add workout, so the gap is clearly bigger than the one between cards (`--row-gap-keys`). With no solo workouts yet, they keep today's gap under the heading.
+- Both places: a routine's Workouts and Solo workouts. `addPair` in `js/ui/plan.js` already draws both, so this is mostly `.plan-add--pair` in `style.css`. The side-by-side rules go.
+- The lone Add cardio under a routine's empty state, and Add exercise in the workout editor, don't change.
+- DESIGN §8 Plan: Solo workouts and Add cardio both describe the pair as side by side (this step may edit it), tagged `[20]`.
+
+**Done when:** the buttons don't read as part of the grid with 1, 2 and 5 workouts, in a routine and in Solo workouts; Solo workouts with none yet still looks right; focus still returns to the button after its sheet closes; 360px and 390px, light and dark, and 200% text.
+
+### [x] 20.4 Routine cards (design)
+
+After 20.3, so the two levels can be judged together.
+
+- `js/ui/plan.js`: `routinesUl` and `routineRow` draw the chosen card: full width, taller, with its cover, the name, and "4 workouts · Linear".
+- The Active switch and the grip keep their own targets. A tap anywhere else opens the routine.
+- An inactive routine looks the way I chose in 20.1, and its switch still says so, so it's never shown by colour alone.
+- Exercise rows in the workout editor don't change.
+- If I chose Colour, this step also adds its field, import check and picker, as SPEC §9 describes. If I chose Photo, use the emoji cover here; 20.5 adds the photo.
+
+**Done when:** I can tell a routine, a workout and an exercise apart at a glance in screenshots of all three levels; it looks right with one routine, several, an inactive one, an empty one and a long name; open, Active, drag and arrow keys still work; with four routines, Solo workouts is still easy to reach; 360px and 390px, light and dark, and 200% text.
+
+### [x] 20.4b Routine cards without the cover (design)
+
+After seeing 20.4: the emoji cover goes, and the cards stay tall.
+
+- The card's name is bigger, with "4 workouts · Linear" and the switch beside it as before. Under it is a line per workout: its name, and "6 exercises" or the cardio line. With five or more, the first three and "+5 more".
+- `cardWorkouts` in `js/plan.js` decides which workouts show, with tests. `coverEmoji` and `--cover-h` go.
+- An inactive routine still says "Off"; its workouts' names turn gray. An empty one says "Add the days you train."
+- SPEC §3, §10 and §13, and DESIGN §8 Plan and §11 (this step may edit both).
+
+**Done when:** it looks right with one routine, several, an inactive one, an empty one, one with eight workouts and a long name; open, Active, drag and arrow keys still work; 360px and 390px, light and dark, and 200% text.
+
+### [x] 20.5 Cover photo (dropped: I chose the emoji cover in 20.1)
+
+Only if I choose Photo in 20.1.
+
+- **Propose the SPEC §3, §9 and §13 edits and wait for my OK,** mainly on storage:
+  - The photo goes in its own doc per routine, never in `split`, because Firestore docs stop at 1 MB. The routine only records that it has one.
+  - It's made smaller on the phone before saving. Suggested: 1200px wide, JPEG, 300 KB at most.
+  - Decide whether exports include photos, and what import does with them.
+- The routine's ⋯ gets Add photo (Change photo and Remove photo once there is one).
+- Without a photo, or while it loads, the card shows the emoji cover. If saving fails (storage full, or offline), say so and keep the old cover.
+- Deleting the routine, or replacing everything with an import, removes its photo too.
+
+**Done when:** tests cover the size limit, the import check and the clean-up; a large iPhone photo saves the right way up, syncs, and survives a reload; text on or beside the photo stays readable in light and dark; removing it brings the emoji cover back.
+
+### [x] 20.6 Change the emoji in the workout editor (design)
+
+After 20.4. Today a workout's emoji can only be changed on Train. Solo workouts never get a card there, and neither do an inactive routine's workouts, so those can't be changed at all.
+
+- **SPEC and DESIGN first** (this step may edit both), tagged (phase 20) / `[20]`:
+  - SPEC §3 Plan: the workout editor can change the workout's emoji, the same way Train does. "The emoji is a picture here: I change it on Train" becomes "on Train or in the workout editor". §10 and a dated §13 entry. No new fields.
+  - DESIGN §8 Plan, Workout editor, and §11's line on where emoji appear.
+- **Where:** suggested, Train's emoji tile (a button with the 4px edge, labelled "Change emoji for Upper A") to the left of the Name input and level with it, so the emoji and the name are edited together. The Name label stays above its input.
+- It opens the same emoji sheet, with the same rules: the first emoji typed saves and closes, letters and digits are refused, and Use default brings the worked-out one back.
+- Share Train's code instead of copying it: the sheet (`js/ui/emoji-sheet.js`), `setWorkoutEmoji`, and the tile and its save, which are in `js/ui/today.js` now.
+- While the default shows, it follows the exercises: adding or removing them here can change the tile. A chosen one stays.
+- The emoji on Plan's workout cards stay pictures. A tap on a card still opens the workout.
+
+**Done when:** I can change the emoji, and go back to the default, for a workout in an active routine, an inactive routine and Solo workouts; the new one shows on the workout's card and Train, saves once, and survives a reload; typing a name and then changing the emoji keeps both; focus returns to the tile after the sheet closes; Train's tile works as before; it works in the home-screen app on my iPhone; a long name, 360px and 390px, light and dark, and 200% text.

@@ -61,7 +61,7 @@ Six accents, picked in Settings (SPEC §3.8): Blue (the default), Violet, Pink, 
 - **Never on** the black button, headings, food tiles, an information panel or a result.
 
 ### Results
-- **Green is for a target that was hit,** always with an icon or a word: Stats' days on target (§7). `--green` is for fills and icons, `--green-dark` for words.
+- **Green is for a target that was hit or something done,** always with an icon or a word: Stats' days on target (§7), and a checked food on the grocery list (§8). `--green` is for fills and icons, `--green-dark` for words.
 - **Red is for something invalid, failed or about to be deleted.** `--red` outlines a field with an error. `--color-error` (`--red-dark`) is for its message, always with an icon, and `--red-dark` for the label of a button that deletes or removes (§9).
 - **Eating over the target isn't a failure.** It's ink, with a full ring and the word "over". A missed day in Stats is a plain gray outline, not red.
 - **A warning isn't an error.** It's laid out like one, with a `circle-alert` icon, but stays ink: "Your calorie target is below your BMR of 1,780 kcal."
@@ -299,6 +299,7 @@ A row with lines under its numbers (Today's slots) keeps its tile at the top, le
 - **Ingredient row (Ingredients sheet):** the meal editor's ingredient row, for one food in the day's version of a meal: its own emoji, name and numbers, and its amount at the slot's portion. The quantity field is `--qty-input-w-lg` wide, since a portion makes amounts like "262.5". Trailing: a 44px swap icon button (§12), centred on the row, labelled like "Swap Bread, white".
 - **Recent entry (add sheet):** like a food search result: the entry's emoji, label and numbers, with "Yesterday" or the weekday in the eyebrow. Trailing: a 44px add icon button.
 - **Weigh-in row (Stats):** a flat row, since it holds a delete button. No emoji tile, because emoji only identify foods and meals (§12). Eyebrow: the date ("Tue, Oct 14"). Title: the weight to one decimal with its unit, tabular figures. Trailing: a 44px delete icon button labelled with the date in full.
+- **Grocery row (grocery list):** a checkable row, one key with a real checkbox underneath, so VoiceOver reads the food and whether it's checked. The emoji tile, the name alone, then a `--check-size` circle, outlined in `--marker-line`. Checked, the name is crossed out in `--color-text-2` and the circle is `--green` with a check in `--on-green`. The row keeps its place and its edge, since tapping it again unchecks it. The name wraps instead of truncating, since the row opens nothing that would show the rest, and the end is what tells "cooked" from "dry".
 - **Off-plan line (Today):** one flat gray panel above the slots, `--color-surface-sunken` with no outline and `--radius-card`, no tile. Text: "Off plan until Fri, Oct 23" (or "Off plan today"), `md` semibold, which wraps rather than truncating so the date always shows. Trailing: a secondary "Back on plan" button.
 
 **Streak (Today):** under the rings, once the streak (§7) is 2 or more and only today, a centred text link styled like §9's text link, carrying Lucide's `flame` icon (§12) before the label: "4 days in a row on target". Tapping it opens Stats.
@@ -332,6 +333,10 @@ A row with lines under its numbers (Today's slots) keeps its tile at the top, le
 
 **Slot sheet (Plan):** a bottom sheet titled with the slot ("Snack"), opened by any Plan slot's row. In order: the slot's planned items, a row each — a meal at its portion, like a saved meal row, or a food like a food search result with its portion mark and amount in the eyebrow ("2 banana", "1.5× · 1 cup · 158 g") — with a trailing 44px remove icon button (`x`) labelled like "Remove Rice & beef" or "Remove Banana". The row is flat, since it holds that button. Tapping the rest of it, which turns gray while it's pressed, opens a small Portion sheet for that item: the item sheet's Portion control (above) alone, titled with the item. A preset applies and closes it straight away; Custom's "Set portion" applies and closes. Its row, back in the slot sheet, and Plan total behind it both follow. Then, while the slot is flex, with nothing planned, one full-width secondary button, "Pin a budget" (or "Change budget"); then a sliding Meal · Food segmented control, laid out like the add sheet's (§8), without Recent and Quick: the meal picker with its tag filter row, every meal already planned a selected key with a check, or food search then an amount (§10). The sheet opens on Meal, or on Food with no saved meals. Picking a meal, or submitting a food's amount, plans it in the slot at 1× and saves as it's made, with the rows above moving, like the Ingredients sheet; a meal already planned isn't added twice, and a food already planned gets the amount added to its row. The sheet stays open. After a remove, focus goes to the next row's remove button, or Pin a budget once none are left, since the slot is then flex. "Build a meal" (when there are no saved meals) closes it.
 
+**Grocery list:** a pushed screen (§11), opened by "Grocery list", a full-width secondary button under Plan's slots. Each category's name is an eyebrow above its grocery rows, spaced like Plan's slots. After the last, "Send to Reminders" is a full-width secondary button, disabled while everything's checked, with a "How to set it up" text link centered under it. Last, "Uncheck all" is a full-width secondary button, there only while something's checked. It asks first with the confirm sheet, whose "Uncheck all" is the black button, since nothing is deleted.
+
+**Reminders setup sheet:** a bottom sheet titled "Set up Reminders", opened by "How to set it up". One sentence, then the steps as a numbered list, `--space-3` apart, with what to find or type in Shortcuts in heavy. Then a sentence on what sending doesn't do, and a full-width secondary "Done".
+
 **Budget sheet (Plan):** opened from a flex slot's "Pin a budget" (or "Change budget"), above its meal list. Titled "Dinner · Budget": one sentence, the four numbers laid out like the custom food form's, a primary "Pin budget", and a destructive "Remove budget" (§9) when one is pinned.
 
 ---
@@ -350,11 +355,11 @@ A row with lines under its numbers (Today's slots) keeps its tile at the top, le
 
 Every label is heavy. How keys press and look when disabled is in §5.
 
-- **At most one primary per screen or sheet,** for the thing it's there to do: "Log weigh-in" on Stats, "Log food", "Create meal". Many screens have none: Today, Plan, Meals, Foods, the meal editor and Settings only have white keys.
+- **At most one primary per screen or sheet,** for the thing it's there to do: "Log weigh-in" on Stats, "Log food", "Create meal". Many screens have none: Today, Plan, the grocery list, Meals, Foods, the meal editor and Settings only have white keys.
 - **Destructive:** anything that deletes or removes: "Delete meal", "Remove from slot", "Remove budget", "Reset everything". Always a white key with an explicit verb, never the black button and never a red fill. Deleting for good asks first with the confirm sheet (§5).
 - **Icon button:** bare, for a control inside a row or a header (previous day, Back, swap, remove). Pressed, it gets a `--color-surface-sunken` background and shrinks to `--icon-press-scale`. **Icon key:** only Settings, in the header.
 - **Compact button** (Today's quick actions, §8): a key for a row too narrow for its padding and `md` label, such as four across at 360px, about 76px each. Keep the label short enough to fit at 360px. If one ever runs out of room it truncates with an ellipsis rather than wrapping.
-- **Text link:** for going somewhere from a line of text, like "Set your targets in Settings" and Today's streak. Ink rather than the accent, since it's neither now nor selected. The underline is `--border-width` thick.
+- **Text link:** for going somewhere from a line of text, like "Set your targets in Settings" and Today's streak, or for opening help, like the grocery list's "How to set it up", which is a real button. Ink rather than the accent, since it's neither now nor selected. The underline is `--border-width` thick.
 - **Segmented control:** two looks, by what it does. Both are native radios, so arrow keys move through them, and labels are short enough for four across at 360px.
   - **It switches what's shown below it: it slides.** Meals / Foods, Log, Swap and Plan's slot sheet. A `--color-surface-sunken` track with a `--color-border-strong` outline and `--radius-pill`, and a `--color-surface` pill with a `--color-ink` outline that slides to the chosen label. The chosen label is ink, the rest `--color-text-2`. No edge and no accent.
   - **It sets a value: it's a row of keys,** `--key-gap` apart, the chosen one a selected key. Portion, Units, Sex, Goal, Rate per week, Macro split and Theme. With nothing chosen yet (a profile field not filled in, or a skipped slot's portion), every key is a plain white one.
@@ -396,7 +401,7 @@ The design system only covers a field's error, so this section is their spec.
 - Today: previous-day icon button, date stack (title "Today" or the weekday, over an `sm` `--color-text-2` date), next-day icon button. Settings on the right.
 - Other tabs: the screen title on the left, Settings on the right.
 - Meals: like other tabs. Its Meals / Foods segmented control is a full-width control at the top of the content, under the header, not part of it.
-- Pushed screens (Settings, a meal): a Back icon button and a slightly smaller title, with no Settings.
+- Pushed screens (Settings, a meal, the grocery list): a Back icon button and a slightly smaller title, with no Settings.
 - **Settings** is an icon key with the `sliders` icon, the only key in the header. The others are bare icon buttons.
 - **Brand mark:** the four tab screens start with the logo (§17), lined up with the content gutter. Pushed screens start with Back instead.
 - Tapping the date title jumps back to today.
@@ -426,6 +431,7 @@ The design system only covers a field's error, so this section is their spec.
 | Small ones: a field's chevron, an error, "New tag" | `--icon-size-sm` | `--icon-stroke-strong` |
 | In a flex or empty slot's tile | `--icon-size-tile` | `--icon-stroke-strong` |
 | A check on a filled circle | `--icon-size-sm` | `--icon-stroke-check` |
+| A check on a grocery row's smaller circle | `--icon-size-check` | `--icon-stroke-check` |
 
 - **Tab icons:** Today (`today`, a ring), Plan (`calendar`), Meals (`meals`, a bowl), Stats (`stats`, bars). Settings is `sliders`.
 - **Swap icon:** two opposed arrows (Lucide `arrow-left-right`), on an ingredient row's swap button in the meal editor and the Ingredients sheet (§8).
@@ -451,6 +457,7 @@ No illustrations and no emoji. The design system allows one dry line in an empty
 | Where | Icon | Heading | Button |
 |---|---|---|---|
 | Today, nothing planned | `calendar` | "No meals planned" | "Plan today" |
+| Grocery list, nothing planned in the next 7 days | `calendar` | "Nothing to buy" | "Go to Plan" |
 | Meals, and the meal pickers in Log and Plan's slot sheet, none saved | `meals` | "No saved meals yet" | "Build a meal" |
 | Foods, and the food pickers, search with no results | `search` | "No match for '…'" | "Add custom food" |
 | Foods, "Custom foods only" with none yet | `apple` | "No custom foods yet" | "Add custom food" |

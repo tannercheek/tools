@@ -6,8 +6,8 @@
 // `exercises` is a Map of exercise id → exercise (library + custom).
 // `sessions` is the flat list of logged sessions, for targets.
 
-import { createSession, createEntry, createSet, isValidEffort, EFFORT_VALUES, UNITS } from './model.js';
-import { historyFor, nextTarget, resolveRule, setResult } from './targets.js';
+import { createSession, createEntry, createSet, isValidEffort, isRepRange, EFFORT_VALUES, UNITS } from './model.js';
+import { historyFor, nextTarget, resolveRule, setResult, tracksWeight } from './targets.js';
 import {
   TYPED_KINDS, startingParts, lastOfType, withType, addPart, editPart, removePart, followMainWeight, hasBlankDrop,
 } from './set-types.js';
@@ -32,6 +32,8 @@ export { blocksOf } from './blocks.js';
 // slot's override, else the routine's, kept to what its kind allows
 // (targets.resolveRule). Each entry keeps its slot's set count as `planned`,
 // so changing the plan later doesn't change whether it was a hit (SPEC §4).
+// For the same reason it keeps `noWeight` when the exercise doesn't track
+// weight (targets.tracksWeight), so a logged session always reads the same.
 // A slot with a set type (phase 9) types its last set or all of them, each
 // starting from the last set of that type in the history its target uses.
 export function startSession({ ids, now, routine, workout, exercises, sessions, settings }) {
@@ -274,9 +276,10 @@ export function logSet(session, entryId, setId, now, { effort } = {}) {
 // with no weight, or a weighted drop set with a blank drop ('weight',
 // DESIGN §7.13 Blank weight), or a timed or cardio set with no time
 // ('time'). Log opens the Value sheet instead. Bodyweight drops can stay
-// blank.
-export function missingValue(set, kind) {
-  if (kind === 'weighted' && (isBlank(set.weight) || hasBlankDrop(set))) return 'weight';
+// blank, and so can every weight in an entry that doesn't track weight.
+//   entry: the set's entry, for its noWeight (phase 19)
+export function missingValue(set, kind, entry = null) {
+  if (kind === 'weighted' && !entry?.noWeight && (isBlank(set.weight) || hasBlankDrop(set))) return 'weight';
   if ((kind === 'timed' || kind === 'cardio') && isBlank(set.seconds)) return 'time';
   return null;
 }
@@ -337,6 +340,7 @@ export function changeSetType(session, entryId, setId, type, { ids, kind, sessio
     set,
     last: lastOfType(historyFor({ sessions, exerciseId: entry.exerciseId, routineId: session.routineId }), type),
     ids,
+    noWeight: entry.noWeight === true,
   });
   return updateSet(session, entryId, setId, (s) => withType(s, type, parts));
 }
@@ -484,8 +488,8 @@ export function entryDone(entry) {
 }
 
 // An exercise's target for its hero (DESIGN §7.12): the set count, the
-// first set's target weight, seconds, distance and effort, and each set's
-// target reps.
+// first set's target weight, seconds, distance, effort and rep range, and
+// each set's target reps.
 export function targetShape(entry) {
   const targets = entry.sets.map((s) => s.target ?? {});
   const first = targets[0] ?? {};
@@ -497,6 +501,8 @@ export function targetShape(entry) {
     reps: targets.map((t) => t.reps ?? null),
     // Under Effort target, the effort is the hero (DESIGN §7.12).
     effort: first.effort ?? null,
+    // The range to aim for beside it (phase 19), or null.
+    repRange: isRepRange(first.repMin, first.repMax) ? { min: first.repMin, max: first.repMax } : null,
   };
 }
 
@@ -563,15 +569,17 @@ export function monthOf(session) {
 // ── Helpers ─────────────────────────────────────────────────────────
 
 // The slot's next target (targets.nextTarget) under its rule, with the
-// history it was read from.
+// history it was read from, and noWeight when the exercise doesn't track
+// weight under that rule.
 function targetFor({ exercise, slot, routine, routineId, sessions, settings }) {
   const history = historyFor({ sessions, exerciseId: exercise.id, routineId });
   const rule = resolveRule({ slot, routine, exercise });
-  return { history, ...nextTarget({ slot, exercise, rule, history, settings }) };
+  const noWeight = !tracksWeight({ slot, rule, exercise });
+  return { history, noWeight, ...nextTarget({ slot, exercise, rule, history, settings }) };
 }
 
 function buildEntry(ids, { exercise, slot, routine, routineId, sessions, settings }) {
-  const { history, sets, prefill = sets, why } = targetFor({ exercise, slot, routine, routineId, sessions, settings });
+  const { history, noWeight, sets, prefill = sets, why } = targetFor({ exercise, slot, routine, routineId, sessions, settings });
   // The sets the slot's set type is on (phase 9): its last set, or all.
   const type = TYPED_KINDS.includes(exercise.kind) ? slot?.setType : undefined;
   const typed = (i) => type !== undefined && (slot.setTypeOn === 'all' || i === sets.length - 1);
@@ -583,12 +591,13 @@ function buildEntry(ids, { exercise, slot, routine, routineId, sessions, setting
     // Adding or removing sets later leaves this alone. A slot with no sets
     // (only from an import) plans nothing, and 0 isn't a valid `planned`.
     planned: slot?.sets >= 1 ? slot.sets : undefined,
+    noWeight: noWeight || undefined,
     // A set shows its target, or with an effort target the values that only
     // pre-fill it (targets.nextTarget).
     sets: sets.map((target, i) => {
       const { weight, reps, seconds, distance } = prefill[i];
       const set = createSet(ids, { target, weight, unit: settings.units, reps, seconds, distance });
-      return typed(i) ? withType(set, type, startingParts(type, { set, last, ids })) : set;
+      return typed(i) ? withType(set, type, startingParts(type, { set, last, ids, noWeight })) : set;
     }),
   });
 }

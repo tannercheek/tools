@@ -3,10 +3,11 @@
 //
 // Rules: Repeat (the target is what I did last time), Linear, Greyskull LP,
 // Double progression, Add time, Add reps and Effort target (an RPE or RIR,
-// with no weight or reps to hit). resolveRule picks the rule for an
-// exercise: the slot's override, else the routine's, kept to what the
-// exercise's kind allows.
+// with no weight or reps to hit, and maybe a rep range to aim for).
+// resolveRule picks the rule for an exercise: the slot's override, else the
+// routine's, kept to what the exercise's kind allows.
 
+import { isRepRange } from './model.js';
 import {
   displayWeight, displayIncrement, displayDistance, distanceUnit, formatWeight, formatTime, formatEffort,
   deloadWeight, deloadFloor, deloadSeconds, stepValue, TIME_STEP,
@@ -190,6 +191,22 @@ export function effortTargetFor(slot, settings) {
   return { scale, value };
 }
 
+// The rep range an Effort target slot aims for (SPEC §5, phase 19), or null:
+// only when the slot has both ends. Unlike repRange, it never falls back to
+// `reps`, which would turn every slot's start reps into a target.
+//   → { min, max }
+export function effortRepRange(slot) {
+  return isRepRange(slot?.repMin, slot?.repMax) ? { min: slot.repMin, max: slot.repMax } : null;
+}
+
+// Whether an exercise tracks weight this time (SPEC §5, phase 19). Only a
+// weighted exercise under Effort target can turn it off; under any other
+// rule the slot's noWeight is ignored. `rule` is from resolveRule(). An
+// exercise added during a session has no slot, so it always tracks weight.
+export function tracksWeight({ slot = null, rule, exercise }) {
+  return !(slot?.noWeight === true && rule === 'effort' && exercise.kind === 'weighted');
+}
+
 // ── History ─────────────────────────────────────────────────────────
 
 // Past entries for one exercise, newest first: [{ sessionId, date, entry }].
@@ -217,9 +234,11 @@ export function historyFor({ sessions, exerciseId, routineId = null }) {
 // → { sets: [{ weight, reps, seconds, distance, amrap }], why }
 //
 // Sets start out showing their targets, except under Effort target. Its
-// sets' targets hold only an `effort` ({ scale, value }), so what each set
-// starts out showing comes separately, as `prefill`: [{ weight, reps }],
-// one per set. Those values are never targets.
+// sets' targets hold only an `effort` ({ scale, value }), plus `repMin` and
+// `repMax` when the slot has a rep range, so what each set starts out
+// showing comes separately, as `prefill`: [{ weight, reps }], one per set.
+// Those values are never targets. A target's `reps` stays null even with a
+// range, so no set can miss it.
 //
 // Target weights are in settings.units and distances in the matching
 // distance unit (mi with lb, km with kg), ready to pre-fill a set whose
@@ -234,19 +253,23 @@ export function historyFor({ sessions, exerciseId, routineId = null }) {
 //   entries are judged by their own set count instead (plannedSets).
 // - The slot's startWeight is stored in its startUnit and converted like a
 //   logged weight (same unit as stored; the other rounded to 0.5).
+// - An exercise that doesn't track weight (tracksWeight) pre-fills none,
+//   even when last time had one. When last time tracked none and this time
+//   does, each set uses the slot's start weight, blank without one.
 export function nextTarget({ slot = null, exercise, rule = 'repeat', history = [], settings }) {
   checkRule(rule, exercise.kind);
   const units = settings.units;
   const kind = exercise.kind;
   const attempts = history.filter((h) => attempted(h.entry));
   const last = attempts[0];
+  const noWeight = !tracksWeight({ slot, rule, exercise });
 
   if (!last) {
     const count = slot ? slot.sets : UNPLANNED_SETS;
     const start = firstTime(slot, kind, units, rule);
     const sets = Array.from({ length: count }, (_, i) => ({ ...start, amrap: isAmrap(rule, i, count) }));
-    const first = { sets, why: firstTimeWhy(kind, start.weight) };
-    return rule === 'effort' ? effortOnly(first, slot, settings) : first;
+    const first = { sets, why: noWeight ? 'First time' : firstTimeWhy(kind, start.weight) };
+    return rule === 'effort' ? effortOnly(first, slot, settings, noWeight) : first;
   }
 
   const done = last.entry.sets.filter((s) => s.done);
@@ -257,7 +280,9 @@ export function nextTarget({ slot = null, exercise, rule = 'repeat', history = [
     // last time's final set.
     lastSet: (i) => done[Math.min(i, done.length - 1)],
   };
-  if (rule === 'effort') return effortOnly({ ...repeat(ctx), why: lastTimeWhy(last, kind, units) }, slot, settings);
+  if (rule === 'effort') {
+    return effortOnly({ ...repeat(ctx), why: lastTimeWhy(last, kind, units, noWeight) }, slot, settings, noWeight);
+  }
   if (hasEffortTarget(last.entry)) return afterEffort(rule, ctx);
   if (rule === 'linear' || rule === 'greyskull') return loadRule(rule, ctx);
   if (rule === 'double') return double(ctx);
@@ -265,19 +290,30 @@ export function nextTarget({ slot = null, exercise, rule = 'repeat', history = [
   return repeat(ctx);
 }
 
-// Repeat: last time, set by set.
-function repeat({ attempts, kind, units, count, lastSet }) {
-  const sets = Array.from({ length: count }, (_, i) => fromLogged(lastSet(i), kind, units));
+// Repeat: last time, set by set. If last time didn't track weight, each set
+// uses the slot's start weight.
+function repeat({ attempts, slot, kind, units, count, lastSet }) {
+  const untracked = attempts[0].entry.noWeight === true;
+  const sets = Array.from({ length: count }, (_, i) => {
+    const target = fromLogged(lastSet(i), kind, units);
+    return untracked && target.weight === null ? { ...target, weight: startWeightOf(slot, units) } : target;
+  });
   return { sets, why: `Same as last time · ${shortDate(attempts[0].date)}` };
 }
 
-// Effort target: each set aims only for an effort. The weights and reps
-// passed in (last time's, or the slot's start values) just pre-fill the
-// sets. No weight is ever worked out from effort.
-function effortOnly({ sets, why }, slot, settings) {
+// Effort target: each set aims only for an effort, and the slot's rep range
+// if it has one. The weights and reps passed in (last time's, or the slot's
+// start values) just pre-fill the sets, without the weights when the
+// exercise doesn't track weight. No weight is ever worked out from effort.
+function effortOnly({ sets, why }, slot, settings, noWeight) {
+  const range = effortRepRange(slot);
   return {
-    sets: sets.map(() => ({ ...blank(), effort: effortTargetFor(slot, settings) })),
-    prefill: sets.map(({ weight, reps }) => ({ weight, reps })),
+    sets: sets.map(() => ({
+      ...blank(),
+      effort: effortTargetFor(slot, settings),
+      ...(range && { repMin: range.min, repMax: range.max }),
+    })),
+    prefill: sets.map(({ weight, reps }) => ({ weight: noWeight ? null : weight, reps })),
     why,
   };
 }
@@ -287,12 +323,14 @@ function effortOnly({ sets, why }, slot, settings) {
 // plan sets the reps, at one weight (the heaviest lifted) like any other
 // session on them. With no planned reps (an exercise added in a session),
 // each set repeats its own weight and reps. Bodyweight repeats its reps
-// and any added weight.
+// and any added weight. If last time didn't track weight, the weight is the
+// slot's start weight, blank without one.
 function afterEffort(rule, ctx) {
   const again = repeat(ctx);
   const { attempts, slot, units, count } = ctx;
   if (!LOAD_RULES.includes(rule)) return again;
-  const weight = workWeight(attempts[0].entry, units);
+  const { entry } = attempts[0];
+  const weight = workWeight(entry, units) ?? (entry.noWeight ? startWeightOf(slot, units) : null);
   const reps = rule === 'double' ? repRange(slot)?.min : slot?.reps;
   const sets = again.sets.map((target, i) => ({
     ...target,
@@ -545,11 +583,13 @@ function missedText(numbers) {
 // Effort target's line: "Last time 185×5 at RPE 9 · Sep 26", "Last time
 // 8 reps at 2 RIR · Sep 26" (bodyweight). It describes the heaviest done
 // set, the last one if tied; no weight counts as the lightest. A value that
-// wasn't logged is left out, effort included.
-function lastTimeWhy({ entry, date }, kind, units) {
-  const load = (set) => displayWeight(set.weight, set.unit, units) ?? 0;
+// wasn't logged is left out, effort included. With noWeight, weights from
+// before it was turned off don't count either, so it's the last done set:
+// "Last time 18 reps at RPE 8 · Sep 26".
+function lastTimeWhy({ entry, date }, kind, units, noWeight) {
+  const load = (set) => (noWeight ? 0 : displayWeight(set.weight, set.unit, units) ?? 0);
   const set = entry.sets.filter((s) => s.done).reduce((best, s) => (load(s) >= load(best) ? s : best));
-  const weight = kind === 'weighted' ? formatWeight(displayWeight(set.weight, set.unit, units), units) : '';
+  const weight = kind === 'weighted' && !noWeight ? formatWeight(displayWeight(set.weight, set.unit, units), units) : '';
   let lifted = weight;
   if (!isBlank(set.reps)) lifted = weight ? `${weight}×${set.reps}` : repsText([set.reps]);
   const effort = set.effort && `at ${effortText(set.effort)}`;
@@ -608,14 +648,21 @@ function fromLogged(set, kind, units) {
 }
 
 // The slot's start values. Cardio: the slot's time, distance blank (SPEC §4).
-// Double starts at the bottom of the rep range.
+// Double starts at the bottom of the rep range, and so does Effort target
+// when the slot has one.
 function firstTime(slot, kind, units, rule) {
   const target = blank();
-  if (kind !== 'cardio') target.weight = displayWeight(slot?.startWeight, slot?.startUnit, units);
+  if (kind !== 'cardio') target.weight = startWeightOf(slot, units);
   if (kind === 'weighted' || kind === 'bodyweight') target.reps = slot?.reps ?? null;
   if (kind === 'timed' || kind === 'cardio') target.seconds = slot?.seconds ?? null;
   if (rule === 'double' && repRange(slot)) target.reps = repRange(slot).min;
+  if (rule === 'effort' && effortRepRange(slot)) target.reps = effortRepRange(slot).min;
   return target;
+}
+
+// The slot's start weight in `units`; null with none, or with no slot.
+function startWeightOf(slot, units) {
+  return displayWeight(slot?.startWeight, slot?.startUnit, units);
 }
 
 // Weighted sets need a weight, so a blank one asks for it. For the other

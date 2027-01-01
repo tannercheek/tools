@@ -1,29 +1,32 @@
 // Split — the workout editor, #/plan/<routineId>/<workoutId> (SPEC §3
-// Plan, DESIGN §8 Workout editor): the name, the whole routine's planned
-// week as a muscle strip (none for a solo workout, which has no week), the exercise list with superset badges, each
-// slot's ⋯ menu, Add exercise (the Library sheet) and the Exercise settings
-// sheet (plan, rule override, effort target, increment, rest, set type).
+// Plan, DESIGN §8 Workout editor): the emoji and the name, the whole
+// routine's planned week as a muscle strip (none for a solo workout, which
+// has no week), the exercise list with superset badges, each slot's ⋯ menu,
+// Add exercise (the Library sheet) and the Exercise settings sheet (plan,
+// rule override, effort target, increment, rest, set type).
 // Every edit is a pure function in js/plan.js, and the strip's counts come
 // from js/muscles.js; this file draws and wires.
 
+import { workoutEmoji } from '../emoji.js';
 import { exerciseIndex, exerciseDetails, muscleLabel } from '../library.js';
 import { plannedWeeklySets, zoneVolume } from '../muscles.js';
 import {
   findRoutine, findWorkout, isSolo, renameWorkout, slotFor, addSlots, removeSlot, moveSlot, canMoveSlot,
   supersetWithNext, canSupersetWithNext, ungroup, updateSlot, supersetLabels, slotTarget,
-  slotFields, slotRuleChoices, slotSetType, fitRepRange, incrementChanges, restChanges, formatRest, parseRest,
+  slotFields, slotRuleChoices, slotSetType, fitRepRange, repTargetChanges, incrementChanges, restChanges, formatRest, parseRest,
   SLOT_LIMITS,
 } from '../plan.js';
 import { blocksOf, EFFORT_VALUES } from '../session.js';
-import { resolveRule, incrementFor, repRange, effortTargetFor, DEFAULT_EFFORT_TARGET } from '../targets.js';
+import { resolveRule, incrementFor, repRange, effortTargetFor, effortRepRange, DEFAULT_EFFORT_TARGET } from '../targets.js';
 import {
   displayWeight, formatWeight, formatTime, formatEffort, parseTime, WEIGHT_STEP, INCREMENT_STEP,
 } from '../units.js';
 import {
   h, icon, card, nextId, button, iconButton, pageNameField, stepper, quickOption, QUICK_STEPS, sectionLabel, emptyState,
-  screenHeader, list, listRow, openSheet, actionSheet, segmented, effortPicker, tag,
+  screenHeader, list, listRow, openSheet, actionSheet, segmented, switchRow, effortPicker, tag,
 } from './components.js';
 import { minutesStepper } from './cardio-sheet.js';
+import { changeEmoji, emojiTile } from './emoji-sheet.js';
 import { openLibrary, builtInNow, loadInstructions } from './library-sheet.js';
 import { planStrip, exerciseFigure, muscleSwatch, EXERCISE_LEVELS } from './muscles.js';
 import { ruleSheet, ruleLabel, RULE_LABELS, RULE_LINES } from './rule-sheet.js';
@@ -57,6 +60,14 @@ export function workoutEditor({ routineId, workoutId, store, ids }) {
   const exerciseOf = (id) => exercises.get(id) ?? { id, name: id, kind: 'weighted' };
   const { units, effort: effortSetting } = store.state.config.settings;
 
+  // The same tile and sheet as Train's cards (SPEC §3 Plan, phase 20).
+  const emojiOf = (w) => workoutEmoji(w, exercises);
+  const tile = emojiTile({
+    workout,
+    emoji: emojiOf(workout),
+    onChange: () => changeEmoji({ store, routineId, workoutId, emojiOf }),
+  });
+
   const nameField = pageNameField({
     value: workout.name,
     placeholder: 'Workout name',
@@ -65,7 +76,11 @@ export function workoutEditor({ routineId, workoutId, store, ids }) {
     saved: () => current()?.name ?? workout.name,
     onSave: (v) => {
       const next = renameWorkout(routines(), routineId, workoutId, v);
-      if (next !== routines()) store.saveConfig({ routines: next }, { silent: true });
+      if (next === routines()) return;
+      store.saveConfig({ routines: next }, { silent: true });
+      // No re-render, and the default emoji can depend on the name.
+      const renamed = current();
+      tile.show(renamed.name, emojiOf(renamed));
     },
   });
 
@@ -117,7 +132,7 @@ export function workoutEditor({ routineId, workoutId, store, ids }) {
     });
   };
   const content = [
-    h('div', { class: 'form form--page' }, nameField),
+    h('div', { class: 'form form--page form--emoji' }, tile, nameField),
     !solo && planStrip(zoneVolume(plannedWeeklySets(routine, (id) => exercises.get(id)))),
     h('section', { class: 'section' },
       sectionLabel('Exercises', slots.length > 0 ? String(slots.length) : null),
@@ -236,7 +251,8 @@ function howTo(steps, { open, onToggle }) {
 // Rule row, How to when the library has steps, and Save.
 // Resolves the changed fields for updateSlot, or null when closed without
 // saving. Picking a rule redraws the sheet, since it changes the fields
-// (Rep range under Double, Increment under a rule that adds weight).
+// (Rep range under Double, Increment under a rule that adds weight). Rep
+// target and Track weight, under Effort target, swap only their own fields.
 // Weights show and save in the current units; left alone, a start weight
 // or increment keeps the unit it was saved in.
 function slotSheet({ slot, exercise, routine, units, effortSetting, defaultRest }) {
@@ -248,7 +264,7 @@ function slotSheet({ slot, exercise, routine, units, effortSetting, defaultRest 
       return String(text ?? '').trim() !== '' && Number.isFinite(n) ? Math.round(n) : null;
     };
 
-    // Double's two ends: moving one past the other moves the other too.
+    // The range's two ends (Double, or an effort's rep target): moving one past the other moves the other too.
     function repRangeFields() {
       const range = repRange(draft()) ?? { min: SLOT_LIMITS.reps.min, max: SLOT_LIMITS.reps.min };
       const steppers = {};
@@ -391,6 +407,26 @@ function slotSheet({ slot, exercise, routine, units, effortSetting, defaultRest 
       }),
       repRange: repRangeFields,
       effortTarget: effortField,
+      // Rep target and Track weight (DESIGN §8 [19]): each switch changes
+      // which fields show.
+      repTarget: () => switchRow({
+        label: 'Rep target',
+        checked: effortRepRange(draft()) !== null,
+        focusKey: 'rep-target',
+        onChange: (on) => {
+          Object.assign(changes, repTargetChanges(draft(), on, exercise));
+          syncFields();
+        },
+      }),
+      trackWeight: () => switchRow({
+        label: 'Track weight',
+        checked: draft().noWeight !== true,
+        focusKey: 'track-weight',
+        onChange: (on) => {
+          changes.noWeight = !on;
+          syncFields();
+        },
+      }),
       // Under Effort target the reps only pre-fill the first session.
       startReps: () => stepper({
         label: 'Start reps', name: 'start reps', value: draft().reps ?? null, ...SLOT_LIMITS.reps,
@@ -451,16 +487,42 @@ function slotSheet({ slot, exercise, routine, units, effortSetting, defaultRest 
       fillHowTo();
     });
 
+    // The form shows plan.slotFields' fields, in order. syncFields removes
+    // the ones that no longer apply and adds the new ones, leaving the rest
+    // alone, so a switch keeps its focus and the sheet its scroll position.
+    let form;
+    let shown = new Map();   // field → its nodes
+    function syncFields() {
+      const rule = resolveRule({ slot: draft(), routine, exercise });
+      const names = slotFields(exercise.kind, rule, draft());
+      for (const [name, nodes] of shown) {
+        if (names.includes(name)) continue;
+        nodes.forEach((n) => n.remove());
+        shown.delete(name);
+      }
+      let next = null;
+      for (const name of names.toReversed()) {
+        if (!shown.has(name)) {
+          const nodes = [fields[name]()].flat();
+          nodes.forEach((n) => form.insertBefore(n, next));
+          shown.set(name, nodes);
+        }
+        next = shown.get(name)[0];
+      }
+    }
+
     let sheet;
     function render() {
-      const rule = resolveRule({ slot: draft(), routine, exercise });
+      form = h('div', { class: 'form' });
+      shown = new Map();
+      syncFields();
       howToHolder = h('div', { class: 'how-to__holder' });
       fillHowTo();
       const view = {
         title: exercise.name,
         content: [
           exerciseCard(exercise),
-          h('div', { class: 'form' }, slotFields(exercise.kind, rule).map((f) => fields[f]())),
+          form,
           howToHolder,
         ],
         footer: [button({ label: 'Save', variant: 'primary', block: true, onClick: () => sheet.close({ ...changes }) })],

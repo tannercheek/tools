@@ -196,3 +196,11 @@
   text-decoration-thickness: var(--border-width);
   text-underline-offset: var(--space-1);
 }
+
+button.text-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}

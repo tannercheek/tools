@@ -39,7 +39,7 @@ tools/macro-planner/
 │  ├─ icons.js           # inline UI icons
 │  ├─ LICENSE-lucide.txt
 │  ├─ ui/                # shared components: buttons, rows, inputs, controls, sheets
-│  └─ views/             # today, plan, foods, meals, stats, settings
+│  └─ views/             # today, plan, groceries, foods, meals, stats, settings
 ├─ scripts/              # build-foods.mjs, food-list.json
 └─ tests/                # node --test, pure functions only
 ```
@@ -330,6 +330,20 @@ The same goes for slots: an entry also stores its slot's name (`slotName`) when 
 - Export all data as JSON. Import JSON (replaces all data, after a confirm sheet).
 - Reset everything (after a confirm sheet). The theme goes back to System and the accent to Blue with the rest.
 
+### 3.9 Grocery list
+
+What to buy for the next 7 days, worked out from the plan. It answers "do I need eggs and rice?", so it lists foods by name, with no amounts.
+
+- **What's on it:** every planned food, and every ingredient of a planned meal, from today through the 6 days after. It reads each day as it will be eaten (§3.5), so swaps, ingredient changes, skips and off-plan days ahead all count.
+- **One line per food:** a food in several meals, slots or days is listed once. Two entries in the foods list are two foods: "Rice, white, cooked" and "Rice, white, dry" each get a line, under their own names.
+- **Order:** grouped by category (§3.2) in store order, A–Z in each. Foods with no category come last, under "Other". A food that's since been deleted, but is still in a day's own version of a slot, is there too, under the name saved with that day.
+- **Left out:** open flex slots, pinned budgets, quick numbers, and anything added on the day. They aren't planned foods.
+- **Checking off:** a checked food keeps its place in the list. The check lasts 7 days, the days it was bought for, and then the food is back to buy: checked on a Saturday, it's back the next Saturday. A food can be unchecked before that, or all of them at once.
+- Stored in the core doc as `groceries: { "<foodId>": "2026-12-31" }`, the date each food was checked. A doc without it has nothing checked, so existing data needs no migration. Checking a food also drops the checks that have run out.
+- **Send to Reminders:** puts the unchecked foods into Apple Reminders on an iPhone, by name, each as its own reminder. A web app can't write to Reminders, so it runs a Shortcut you make once, named exactly "Macro Planner groceries", through a `shortcuts://run-shortcut` link that carries the names, one per line. The Shortcut decides which list they go to, and a shared one works. With everything checked there's nothing to send, so it's disabled.
+  - It's one-way. Checking something off in Reminders doesn't change the app, and sending doesn't check anything off here. The app can't tell what's been sent, so sending twice adds everything twice.
+  - "How to set it up" opens a sheet with the steps to make the Shortcut.
+
 ---
 
 ## 4. Storage
@@ -357,7 +371,7 @@ Three fixed docs. Each one is saved whole, so days and weigh-ins are kept out of
 
 | docId | Contents |
 |---|---|
-| `macro-planner` | profile (without weight), targets, overrides, macro split, settings, slots, template, custom foods, meals, `startedOn` (first-run date), `streak` (§3.7) |
+| `macro-planner` | profile (without weight), targets, overrides, macro split, settings, slots, template, custom foods, meals, `startedOn` (first-run date), `streak` (§3.7), `groceries` (§3.9) |
 | `macro-planner-days` | days by date: `{ "2026-10-15": { changes: {}, entries: [], offPlan: false, locked: false } }` (§3.5) |
 | `macro-planner-weight` | weigh-ins, oldest first: `{ weighIns: [{ date, kg }] }` |
 
@@ -380,6 +394,7 @@ All three stay far below Firestore's 1 MB cap: about 20 KB of days with ingredie
 All visual rules are in `docs/Playful-design-system.md` (colour, type, spacing, edges) and `DESIGN.md` (this app's components, layout, motion, accessibility), and every value is in `tokens.css`. This section only covers behaviour.
 
 - **Mobile-first, single column.** Bottom tab bar: Today · Plan · Meals · Stats. The Meals tab has two segments at the top, Meals (saved meals, §3.3) and Foods (the foods list, §3.2), and opens on Meals. Settings from a header icon, opening as a pushed screen with a back button (DESIGN §11).
+- **Grocery list** (§3.9): a pushed screen too, opened by a button under Plan's slots. Tapping a food checks it off where it is, so nothing moves, and tapping it again unchecks it. Each saves straight away. Under the foods, "Send to Reminders" sends the unchecked ones, and "How to set it up" opens the steps for its Shortcut. "Uncheck all" at the end shows only while something's checked, and asks first. With nothing planned in the next 7 days, an empty state goes back to Plan.
 - Large tap targets. A day that goes to plan needs no taps; a swap, skip or portion on a slot planning one item is two (open the slot, choose), and three with several (open the slot, the item, choose).
 - No onboarding wizard. First launch opens Settings → Profile with every field empty: number fields show a placeholder naming the field ("Height", "Weight"), the birthday starts empty, and choices start with nothing selected.
 - Light and dark themes, handled in `tokens.css`: `prefers-color-scheme` on System, or the one picked in Settings (§3.8).
@@ -497,3 +512,5 @@ Storage and math keep raw values. Only what's shown is rounded, to what's useful
 | Dialogs | Shared bottom sheets, never `confirm()` / `prompt()` / `alert()` | Native dialogs can't be styled and have no iOS equivalent |
 | First-run profile | Empty: placeholder hints, nothing selected, no targets until complete | Pre-filled values would just be overwritten, and a skipped form would give confident targets for someone else |
 | Food categories | Supermarket sections (Produce, Meat & fish, …), separate from the emoji default's group | A long food list needs a way in, like the meal tag filter; the emoji default's grouping (meat/poultry/fish/…) is tuned for icon choice, not for browsing, so it's kept as `emojiGroup` and the new `category` is its own field |
+| Grocery amounts | None: each food once, by name | The question in the store is whether to buy eggs, not how many. It also avoids adding up units, and weights of cooked food that nobody buys |
+| Grocery checks | Each runs out by itself after 7 days, the days the list covers | The plan repeats, so what's bought is needed again. Nothing to reset before the next shop, and a food checked late in the week doesn't come back early |

@@ -169,6 +169,7 @@
   --icon-btn-sm: 44px;       /* small (bare) icon button: glyph in the 44 hit area */
   --icon-tile: 40px;
   --emoji-tile: 52px;
+  --routine-card-h: 136px;   /* Plan's routine cards: minimum height     */
   --check-box: 28px;         /* check circle drawn inside a 44px button  */
   --rep-chip: 28px;          /* a done exercise's rep chips              */
   --rep-chip-gap: 6px;

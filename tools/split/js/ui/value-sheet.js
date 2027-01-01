@@ -2,7 +2,8 @@
 // or the dock, with a stepper per value, "Apply weight to later sets" and, when
 // the effort column is on, the effort picker. A drop set or myo-reps also
 // lists its parts (phase 9), each value opening its stepper below its row.
-//   weighted    weight, reps
+//   weighted    weight, reps (reps alone when the exercise doesn't track
+//               weight, phase 19)
 //   bodyweight  added weight, reps
 //   timed       added weight, time
 //   cardio      time, then distance or speed (a toggle); time + distance
@@ -49,6 +50,8 @@ function whole(text) {
 //               distance saves in it
 //   effort:     the effort scale ('rir' | 'rpe') when the column shows, else null
 //   cardioShow: the exercise's 'pace' | 'speed', for which entry opens first
+//   noWeight:   the entry doesn't track weight (phase 19): no weight for the
+//               set or its drops, and nothing to carry to later sets
 //   hasLater:   whether later sets could take the weight (shows the switch)
 //   ids:        new part ids (model.makeIds), for Add drop / Add mini-set
 //   onLog:      given when the set can be logged from here (a session set
@@ -60,14 +63,14 @@ function whole(text) {
 // when closed. `parts` is the typed set's edited parts, or undefined when
 // they're as they were. `log` is true when Save and log was tapped.
 export function valueSheet({
-  title, kind, set, units, effort = null, cardioShow = 'pace', hasLater = false, ids = null, onLog = null,
+  title, kind, set, units, effort = null, cardioShow = 'pace', noWeight = false, hasLater = false, ids = null, onLog = null,
 }) {
   return new Promise((resolve) => {
     const changes = {};
     let later = true;
     const fields = [];
-    const hasWeight = kind !== 'cardio';
-    const parts = set.type && ids ? partsEditor(set, { kind, units, ids }) : null;
+    const hasWeight = kind !== 'cardio' && !noWeight;
+    const parts = set.type && ids ? partsEditor(set, { kind, units, ids, noWeight }) : null;
 
     if (hasWeight) {
       const added = kind !== 'weighted';
@@ -155,7 +158,8 @@ export function valueSheet({
 }
 
 // A typed set's parts (DESIGN §7.3 Parts): one row per part with its
-// number, weight (drop sets only), reps and a remove button; tapping a
+// number, weight (drop sets only, and not with noWeight), reps and a
+// remove button; tapping a
 // value opens its stepper below that row, one at a time. Add drop / Add
 // mini-set sits under the list, up to 8 parts, and the last part can't be
 // removed. Every edit goes through set-types.js on a draft of the set.
@@ -163,11 +167,12 @@ export function valueSheet({
 // drops with a main weight changed in this sheet, keeping their gaps, and
 // fills blank ones, as Save will (set-types.followMainWeight); changed()
 // gives the parts to save, or undefined when nothing changed.
-function partsEditor(set, { kind, units, ids }) {
+function partsEditor(set, { kind, units, ids, noWeight }) {
   let draft = set;
   let open = null;   // { partId, field: 'weight' | 'reps' }
   const words = PART_WORDS[set.type];
   const added = kind !== 'weighted';
+  const hasWeight = set.type === 'drop' && !noWeight;
   const list = h('ol', { class: 'parts', 'aria-label': words.many[0].toUpperCase() + words.many.slice(1) });
   const addBtn = button({
     label: `Add ${words.one}`, variant: 'quiet', icon: 'plus', size: 'sm',
@@ -226,9 +231,9 @@ function partsEditor(set, { kind, units, ids }) {
     list.replaceChildren(...draft.parts.map((part, i) => {
       const n = i + 1;
       return h('li', { class: 'part' },
-        h('div', { class: ['part__row', set.type === 'myo' && 'part__row--myo'] },
+        h('div', { class: ['part__row', !hasWeight && 'part__row--reps'] },
           h('span', { class: 'part__n num', 'aria-hidden': 'true' }, String(n)),
-          set.type === 'drop' && cell(part, n, 'weight'),
+          hasWeight && cell(part, n, 'weight'),
           cell(part, n, 'reps'),
           iconButton({
             icon: 'x', label: `Remove ${words.one} ${n}`, disabled: last,

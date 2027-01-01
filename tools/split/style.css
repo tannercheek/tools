@@ -1788,6 +1788,145 @@ button.row {
   outline-offset: calc(var(--focus-w) * -1);
 }
 
+/* Routine cards (DESIGN §8 Plan [20]): the row's parts on the first line,
+   with a bigger name, then a line per workout, in line with the name. The
+   key height keeps a card with few workouts tall. */
+.routine-card {
+  --key-h: var(--routine-card-h);
+  flex-wrap: wrap;
+  align-content: flex-start;
+  row-gap: var(--space-3);
+  padding-block: var(--card-pad);
+  border-radius: var(--radius-card);
+}
+
+.routine-card > .plan-row__link::after {
+  border-radius: var(--radius-card);
+}
+
+.routine-card .row__title {
+  font-size: var(--fs-card-name);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--lh-title-s);
+}
+
+.routine-card__lines {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Past the grip's column, where the name starts. */
+.routine-card:has(> .plan-row__grip) > .routine-card__lines {
+  padding-left: calc((var(--tap-min-calm) + var(--icon-lg)) / 2 + var(--space-1));
+}
+
+.routine-card__line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* A long name shortens, never the count. A cardio line gives way too, but
+   only its exercise: the values keep their width. */
+.routine-card__line > .row__sub {
+  flex: none;
+}
+
+.routine-card__line > .cardio-line {
+  flex: 0 1 auto;
+}
+
+.routine-card__workout {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--lh-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Inactive: the switch and "Off" say so; the names step back too. */
+.routine-card--off .routine-card__workout {
+  color: var(--text-3);
+}
+
+/* Workout cards (DESIGN §8 Plan [20]): a grid of two equal columns. A card
+   is a row's key with its parts placed differently: the grip in the top
+   left corner, the ⋯ in the top right, the emoji between them, the name and sub line under them.
+   The grid
+   makes the cards in a row the same height; spare room stays at the bottom.
+   One column when zoomed in (the last section). */
+.plan-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--row-gap-keys);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  gap: var(--space-2) 0;
+  padding: var(--card-pad);
+  border-radius: var(--radius-card);
+}
+
+/* The grip's 44px target fills the corner, with the dots near its left edge,
+   so the rest only moves over by --space-4. It lies over the emoji's near
+   edge, which is a picture. */
+.plan-card:has(> .plan-row__grip) {
+  padding-left: calc(var(--card-pad) + var(--space-4));
+}
+
+.plan-card > .plan-row__grip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  justify-content: flex-start;
+  height: var(--tap-min-calm);
+  margin: 0;
+  padding-left: var(--space-1);
+}
+
+/* The ⋯ in the other corner, its dots level with the grip's. */
+.plan-card > .plan-row__end {
+  grid-area: 1 / 2;
+  align-self: start;
+  margin-block: calc(var(--card-pad) * -1) 0;
+}
+
+.plan-card > .plan-row__link {
+  grid-area: 2 / 1 / auto / -1;
+}
+
+.plan-card > .plan-row__link::after {
+  border-radius: var(--radius-card);
+}
+
+/* Up to two lines, then an ellipsis. */
+.plan-card .row__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.plan-card .cardio-line {
+  flex-wrap: wrap;
+}
+
 /* While a row is dragged (js/ui/sortable.js), the other rows slide out of
    its way. The lifted row is a selected key (the Keys block) riding over
    its neighbours, never a blurred shadow; while the pointer holds it, it
@@ -1818,26 +1957,33 @@ button.row {
   margin-bottom: var(--section-gap);
 }
 
+/* The workout editor's emoji tile, left of the Name input and level with it
+   (DESIGN §8 [20]). The label stays above the input. */
+.form--emoji {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: var(--card-gap);
+}
+
+.form--emoji > .field {
+  flex: 1;
+}
+
 .plan-add {
   display: flex;
 }
 
-/* Add workout and Add cardio (DESIGN §8 Plan [15] [18]): side by side, each
-   half the width, while both labels fit; when either wouldn't, they stack
-   full width, Add workout first. Each button's basis is half the row, but
-   never less than its label (min-width), so the switch follows the
-   labels' real width: a narrow screen, larger text and 200% zoom all stack
-   the same way. Labels never truncate. The smaller side padding is what
-   lets the two keys share a row at 390. */
+/* Add workout and Add cardio (DESIGN §8 Plan [15] [18] [20]): stacked, full
+   width, Add workout first, so neither lines up with a column of the grid
+   above. The gap under the grid is wider than the gaps between its cards;
+   under the heading alone (no solo workouts yet) it's the section's own. */
 .plan-add--pair {
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: var(--space-3);
 }
 
-.plan-add--pair > .btn {
-  flex: 1 1 calc((100% - var(--space-3)) / 2);
-  min-width: max-content;
-  padding-inline: var(--btn-pad-x-sm);
+.plan-cards + .plan-add--pair {
+  margin-top: calc(var(--space-5) - var(--label-gap));
 }
 
 /* --------------------------------------------------------------------------
@@ -2049,6 +2195,12 @@ button.plan-row__link {
   padding-bottom: 0;
   box-shadow: none;
   transform: translateY(var(--key-edge-w));
+}
+
+/* A picture, not a button (Plan's workout cards [20]): no edge. */
+.emoji-tile--flat {
+  padding-bottom: 0;
+  box-shadow: none;
 }
 
 /* A workout card: flat, because it holds its own button. The tile sits
@@ -2554,6 +2706,10 @@ button.plan-row__link {
 .sets--bodyweight.sets--effort .set-row { grid-template-columns: var(--cols-bodyweight); }
 .sets--timed.sets--effort .set-row { grid-template-columns: var(--cols-timed-effort); }
 .sets--timed.sets--plain.sets--effort .set-row { grid-template-columns: var(--cols-timed-effort-plain); }
+/* No tracked weight: set, reps, effort and ✓, the same columns as a timed
+   row without one. */
+.sets--weighted.sets--plain .set-row { grid-template-columns: var(--cols-timed-plain); }
+.sets--weighted.sets--plain.sets--effort .set-row { grid-template-columns: var(--cols-timed-effort-plain); }
 
 .set-row--head {
   min-height: 0;
@@ -3120,7 +3276,8 @@ button.plan-row__link {
   padding-left: var(--row-pad-left);
 }
 
-.part__row--myo {
+/* Mini-sets, and drops with no tracked weight: reps only. */
+.part__row--reps {
   grid-template-columns: var(--col-set) minmax(0, 1fr) var(--col-action);
 }
 
@@ -4331,6 +4488,34 @@ a.lift-card {
   /* A row's name takes the line; its value or switch goes under it. */
   .plan-row__link {
     flex: 1 0 calc(100% - var(--tap-min) - var(--row-pad-y));
+  }
+
+  /* The smaller size splits fewer names mid-word. */
+  .routine-card .row__title {
+    font-size: var(--fs-body);
+    line-height: var(--lh-snug);
+  }
+
+  .routine-card:has(> .plan-row__grip) > .routine-card__lines {
+    padding-left: 0;
+  }
+
+  .routine-card__line {
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+  }
+
+  .routine-card__workout {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .plan-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-card .row__title {
+    display: block;
   }
 
   .row:has(> .row__trail) > .row__text {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   historyFor, nextTarget, shortDate, whyParts, setResult, entryResult, plannedSets, workWeight, sameWeight, incrementFor,
-  resolveRule, deloadReps, hasEffortTarget, effortTargetFor,
+  resolveRule, deloadReps, hasEffortTarget, effortTargetFor, effortRepRange, tracksWeight,
   UNPLANNED_SETS, DEFAULT_INCREMENT, DELOAD_AFTER_MISSES, DOUBLE_JUMP_REPS, ADD_TIME, ADD_REPS, KIND_RULES, DEFAULT_EFFORT_TARGET,
 } from '../js/targets.js';
 
@@ -1608,6 +1608,155 @@ test('Streaks stop at an entry with an effort target', () => {
   assert.equal(addReps(logged(short(), bw, short(), short())).why, 'Same · missed set 3 on Sep 26 (2 of 3)');
 });
 
+// ── Effort target: rep range and no weight (phase 19) ───────────────
+
+const RANGE = { repMin: 15, repMax: 20 };
+const OFF = { noWeight: true };
+const START = { startWeight: 30, startUnit: 'lb' };
+// Effort target on a curl: [reps, effort] per set, logged without a weight.
+const reps8 = (sets, extra = {}) => {
+  const e = effortLift(sets.map(([reps, effort]) => [null, reps, effort]), { id: curl.id });
+  return { ...e, noWeight: true, ...extra };
+};
+const curlNext = (history, extra = {}, settings = LB) => effortNext(history, extra, { exercise: curl, settings });
+
+test('effortRepRange: only a slot with both ends; never its start reps', () => {
+  assert.deepEqual(effortRepRange(slot(RANGE)), { min: 15, max: 20 });
+  assert.deepEqual(effortRepRange(slot({ ...RANGE, reps: 5 })), { min: 15, max: 20 });
+  assert.deepEqual(effortRepRange(slot({ repMin: 8, repMax: 8 })), { min: 8, max: 8 });
+  for (const none of [{}, { reps: 5 }, { repMin: 15 }, { repMax: 20, reps: 5 }, { repMin: null, repMax: null },
+    { repMin: 20, repMax: 15 }, { repMin: 0, repMax: 5 }]) {
+    assert.equal(effortRepRange(slot(none)), null, JSON.stringify(none));
+  }
+  assert.equal(effortRepRange(null), null);
+});
+
+test('tracksWeight: off only for a weighted exercise under Effort target whose slot says so', () => {
+  assert.equal(tracksWeight({ slot: slot(OFF), rule: 'effort', exercise: curl }), false);
+  assert.equal(tracksWeight({ slot: slot({}), rule: 'effort', exercise: curl }), true);
+  assert.equal(tracksWeight({ slot: null, rule: 'effort', exercise: curl }), true, 'added in a session');
+  assert.equal(tracksWeight({ rule: 'effort', exercise: curl }), true);
+  assert.equal(tracksWeight({ slot: slot(OFF), rule: 'effort', exercise: pushup }), true);
+  for (const rule of ['repeat', 'linear', 'greyskull', 'double']) {
+    assert.equal(tracksWeight({ slot: slot(OFF), rule, exercise: curl }), true, rule);
+  }
+});
+
+test('Effort target with neither option: no rep range on the target, start reps only pre-fill', () => {
+  for (const exercise of [curl, pushup]) {
+    for (const history of [[], logged(effortLift([[30, 18, rpe(8)]], { id: exercise.id }))]) {
+      const t = effortNext(history, { ...START, reps: 12 }, { exercise });
+      assert.deepEqual(t.sets, [1, 2, 3].map(() => ({ ...blank, effort: rpe(8) })));
+      assert.deepEqual(t.prefill[0], { weight: 30, reps: history.length ? 18 : 12 });
+    }
+  }
+});
+
+test('Rep range alone: on every target beside the effort, with reps null; weighted and bodyweight', () => {
+  const target = { ...blank, effort: rpe(8), ...RANGE };
+  for (const exercise of [curl, pushup]) {
+    const first = effortNext([], { ...RANGE, ...START }, { exercise });
+    assert.equal(first.why, 'First time · your start weight');
+    assert.deepEqual(first.sets, [target, target, target]);
+    assert.deepEqual(first.prefill, [1, 2, 3].map(() => ({ weight: 30, reps: 15 })), 'the bottom, not the start reps');
+
+    const next = effortNext(logged(effortLift([[30, 22], [30, 18], [30, 11, rpe(8)]], { id: exercise.id })), { ...RANGE, ...START }, { exercise });
+    assert.deepEqual(next.sets, [target, target, target]);
+    assert.deepEqual(next.prefill.map((p) => p.reps), [22, 18, 11], 'last time\'s reps, in the range or not');
+    assert.deepEqual(next.prefill.map((p) => p.weight), [30, 30, 30]);
+  }
+  assert.equal(curlNext([], RANGE).why, 'First time · enter a weight');
+});
+
+test('A rep range is never hit or missed', () => {
+  for (const reps of [1, 15, 20, 40, null]) {
+    const s = set({ reps, target: { ...blank, effort: rpe(8), ...RANGE } });
+    assert.equal(setResult(s, 'weighted'), 'done');
+    assert.deepEqual(entryResult(entry(curl.id, [s]), 'weighted', 3).missed, []);
+  }
+});
+
+test('A range left from Double progression counts under Effort target', () => {
+  const t = curlNext(logged(press(30, [12, 12, 12])).map((h) => ({ ...h, entry: { ...h.entry, exerciseId: curl.id } })), { repMin: 8, repMax: 12 });
+  assert.deepEqual([t.sets[0].repMin, t.sets[0].repMax, t.sets[0].reps], [8, 12, null]);
+  assert.deepEqual(t.prefill[0], { weight: 30, reps: 12 });
+});
+
+test('No weight alone: blank pre-fill and "First time", whatever the start weight', () => {
+  for (const extra of [OFF, { ...OFF, ...START }]) {
+    const t = curlNext([], extra);
+    assert.equal(t.why, 'First time');
+    assert.deepEqual(t.sets, [1, 2, 3].map(() => ({ ...blank, effort: rpe(8) })));
+    assert.deepEqual(t.prefill, [1, 2, 3].map(() => ({ weight: null, reps: 5 })));
+  }
+});
+
+test('Both together: "Last time 18 reps at RPE 8 · Sep 26"', () => {
+  const both = { ...OFF, ...RANGE, ...START };
+  const first = curlNext([], both);
+  assert.equal(first.why, 'First time');
+  assert.deepEqual(first.prefill[0], { weight: null, reps: 15 });
+
+  const t = curlNext(logged(reps8([[20, rpe(7)], [19, rpe(8)], [18, rpe(8)]])), both);
+  assert.equal(t.why, 'Last time 18 reps at RPE 8 · Sep 26');
+  assert.deepEqual(t.sets[0], { ...blank, effort: rpe(8), ...RANGE });
+  assert.deepEqual(t.prefill, [20, 19, 18].map((reps) => ({ weight: null, reps })));
+});
+
+test('Weight turned off after a time with one: no weight pre-fills or shows in the why line', () => {
+  const t = curlNext(logged(effortLift([[35, 12, rpe(9)], [30, 18, rpe(8)]], { id: curl.id })), { ...OFF, sets: 2 });
+  assert.equal(t.why, 'Last time 18 reps at RPE 8 · Sep 26', 'the last done set, not the heaviest');
+  assert.deepEqual(t.prefill, [{ weight: null, reps: 12 }, { weight: null, reps: 18 }]);
+});
+
+test('Weight turned back on: each set uses the start weight, blank without one, never 0', () => {
+  const history = logged(reps8([[20, rpe(8)], [18, rpe(8)]]));
+  const t = curlNext(history, START);
+  assert.equal(t.why, 'Last time 18 reps at RPE 8 · Sep 26');
+  assert.deepEqual(t.prefill, [20, 18, 18].map((reps) => ({ weight: 30, reps })));
+  assert.deepEqual(curlNext(history).prefill.map((p) => p.weight), [null, null, null]);
+  assert.equal(curlNext(history, START, KG).prefill[0].weight, 13.5, 'converted like any start weight');   // 13.6 kg
+  // Only the last time counts: an older weight isn't dug up.
+  const older = logged(effortLift([[50, 10]], { id: curl.id }), reps8([[18]]));
+  assert.equal(curlNext(older, START).prefill[0].weight, 30);
+  // No slot (added in a session): nothing to start from.
+  const added = nextTarget({ exercise: curl, rule: 'effort', history, settings: LB });
+  assert.deepEqual(added.prefill, [{ weight: null, reps: 20 }, { weight: null, reps: 18 }]);
+});
+
+test('A weight missing for any other reason isn\'t filled from the start weight', () => {
+  const t = curlNext(logged(effortLift([[null, 10]], { id: curl.id })), START);
+  assert.equal(t.prefill[0].weight, null);
+});
+
+test('No weight → every other weighted rule: the start weight, or blank without one', () => {
+  const history = logged(reps8([[20, rpe(8)], [18, rpe(8)], [17, rpe(8)]]));
+  // noWeight stays on the slot, ignored under these rules.
+  const next = (rule, extra) => nextTarget({ slot: slot({ reps: 5, repMin: 8, repMax: 12, ...OFF, ...extra }), exercise: curl, rule, history, settings: LB });
+  for (const [rule, reps] of [['repeat', [20, 18, 17]], ['linear', [5, 5, 5]], ['greyskull', [5, 5, 5]], ['double', [8, 8, 8]]]) {
+    for (const [extra, weight] of [[START, 30], [{}, null]]) {
+      const t = next(rule, extra);
+      assert.equal(t.why, AFTER, rule);
+      assert.deepEqual(weights(t), [weight, weight, weight], `${rule}, start ${weight}`);
+      assert.deepEqual(repsOf(t), reps, rule);
+      assert.deepEqual(t.sets.map((s) => s.amrap), [false, false, rule === 'greyskull'], rule);
+      assert.equal('repMin' in t.sets[0], false, rule);
+    }
+    // With no planned reps, each set keeps its own reps at the start weight.
+    const open = next(rule, { ...START, reps: undefined, repMin: undefined, repMax: undefined });
+    assert.deepEqual(open.sets.map((s) => [s.weight, s.reps]), [[30, 20], [30, 18], [30, 17]], rule);
+  }
+});
+
+test('noWeight under another rule changes nothing, first time included', () => {
+  for (const rule of ['repeat', 'linear', 'greyskull', 'double']) {
+    for (const history of [[], logged(lift(30, [5, 5, 5], { id: curl.id }))]) {
+      const next = (extra) => nextTarget({ slot: slot({ reps: 5, ...START, ...extra }), exercise: curl, rule, history, settings: LB });
+      assert.deepEqual(next(OFF), next({}), rule);
+    }
+  }
+});
+
 // ── whyParts ────────────────────────────────────────────────────────
 
 test('whyParts: a leading change is split off with its direction', () => {
@@ -1629,7 +1778,7 @@ test('whyParts: a named drop is the change', () => {
 });
 
 test('whyParts: Effort target lines stay whole', () => {
-  for (const why of ['Last time 185×5 at RPE 9 · Sep 26', 'Last time 8 reps at 2 RIR · Sep 26']) {
+  for (const why of ['Last time 185×5 at RPE 9 · Sep 26', 'Last time 8 reps at 2 RIR · Sep 26', 'Last time 18 reps at RPE 8 · Sep 26']) {
     assert.deepEqual(whyParts(why), { delta: null, tone: null, rest: why });
   }
 });

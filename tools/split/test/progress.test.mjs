@@ -496,3 +496,23 @@ test('sessionNewBests matches the summary\'s newBests at the time it finished', 
   const later = sessionNewBests({ session: oct1, sessions: [...HISTORY, oct1], exerciseOf, units: 'lb' });
   assert.deepEqual(later.map((b) => [b.exercise.id, b.best.e1rm]), atFinish.map((b) => [b.exercise.id, b.best.e1rm]));
 });
+
+test('newBests: sets with no weight are skipped, in the session and before it (phase 19)', () => {
+  const exercise = { id: 'curl', name: 'Curl', kind: 'weighted', equipment: 'dumbbell', region: 'upper' };
+  const logged = (id, day, weight, reps) => {
+    const when = new Date(2026, 10, day, 12).toISOString();
+    return {
+      id, routineId: 'r1', workoutId: 'w1', name: '', startedAt: when, finishedAt: when,
+      entries: [{
+        id: `${id}-e`, exerciseId: 'curl', group: null, why: '', ...(weight === null && { noWeight: true }),
+        sets: [{ id: `${id}-s`, target: {}, weight, unit: 'lb', reps, seconds: null, distance: null, effort: null, done: true, doneAt: when }],
+      }],
+    };
+  };
+  const bests = (before, session) => newBests({ before, session, exerciseOf: () => exercise, units: 'lb' });
+  const [light, none, heavy] = [logged('a', 1, 30, 10), logged('b', 2, null, 12), logged('c', 3, 35, 10)];
+  assert.deepEqual(bests([light], none), []);
+  assert.deepEqual(bests([none], heavy), [], 'nothing earlier to beat');
+  const [best] = bests([light, none], heavy);
+  assert.deepEqual([best.previous.sessionId, best.best.weight], ['a', 35]);
+});

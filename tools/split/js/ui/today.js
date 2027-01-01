@@ -10,7 +10,7 @@ import { workoutEmoji } from '../emoji.js';
 import { exerciseIndex } from '../library.js';
 import { makeIds } from '../model.js';
 import { lastWorkout } from '../muscles.js';
-import { findWorkout, setNextWorkout, setWorkoutEmoji } from '../plan.js';
+import { setNextWorkout } from '../plan.js';
 import { todayRows, startableWorkouts } from '../routine.js';
 import {
   startSession, startEmptySession, setCounts, elapsedSeconds, cardioTarget,
@@ -23,7 +23,7 @@ import {
 } from './components.js';
 import { loadBuiltIn, builtInNow } from './library-sheet.js';
 import { logCardioSheet } from './cardio-sheet.js';
-import { emojiSheet } from './emoji-sheet.js';
+import { changeEmoji, emojiTile } from './emoji-sheet.js';
 import { lastWorkoutCard } from './muscles.js';
 import { countLabel } from './plan.js';
 import { unlockSound } from './sound.js';
@@ -142,22 +142,6 @@ export function todayView(store, { ids = makeIds() } = {}) {
     document.querySelector(`[data-focus-key="${CSS.escape(`start-${chosen}`)}"]`)?.focus({ preventScroll: true });
   }
 
-  // A card's emoji (SPEC §3 Train, phase 17): the sheet, then one save. The
-  // row keeps its place, and focus goes back to the tile.
-  async function changeEmoji(routineId, workoutId) {
-    const workout = findWorkout(store.state.config.routines, routineId, workoutId);
-    if (!workout) return;
-    const choice = await emojiSheet({
-      name: workout.name, shown: emojiOf(workout), chosen: workout.emoji !== undefined,
-    });
-    if (!choice) return;
-    // Read the plan again: it may have changed while the sheet was open.
-    const { routines } = store.state.config;
-    const changed = setWorkoutEmoji(routines, routineId, workoutId, choice.emoji);
-    if (changed !== routines) store.saveConfig({ routines: changed });
-    document.querySelector(`[data-focus-key="${CSS.escape(`emoji-${workoutId}`)}"]`)?.focus({ preventScroll: true });
-  }
-
   // Log cardio (SPEC §3 Train [11]): a finished session straight into its
   // month doc, through the store's finish path. The session in progress is
   // never read or changed.
@@ -274,7 +258,8 @@ export function todayView(store, { ids = makeIds() } = {}) {
         action: { label: 'Open Plan', href: '#/plan', focusKey: 'open-plan' },
       })
       : rows.map((row) => routineRow(row, {
-        now, lead: !active && row === leadRow, onStart: start, onMenu: openMenu, onEmoji: changeEmoji, cardioOf, emojiOf,
+        now, lead: !active && row === leadRow, onStart: start, onMenu: openMenu, cardioOf, emojiOf,
+        onEmoji: (routineId, workoutId) => changeEmoji({ store, routineId, workoutId, emojiOf }),
       })));
   if (active) startElapsedTicker();
   return { header, content };
@@ -406,13 +391,7 @@ function workoutCard(routine, { workout, last }, { now, next, canSkip, lead, car
   });
   more.classList.add('today-card__more');
   return card({ className: 'workout-card' },
-    h('button', {
-      type: 'button',
-      class: 'emoji-tile',
-      'aria-label': `Change emoji for ${workout.name}`,
-      'data-focus-key': `emoji-${workout.id}`,
-      onClick: () => onEmoji(routine.id, workout.id),
-    }, emoji),
+    emojiTile({ workout, emoji, onChange: () => onEmoji(routine.id, workout.id) }),
     h('div', { class: 'today-card__head' },
       h('h3', { class: 'today-card__name' }, workout.name),
       next && tag({ text: 'Next', tone: lead ? 'now' : 'neutral', small: true }),

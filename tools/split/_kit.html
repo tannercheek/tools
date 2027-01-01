@@ -32,6 +32,7 @@
   import { valueSheet } from './js/ui/value-sheet.js';
   import { saveWorkoutSheet } from './js/ui/save-workout.js';
   import { openLibrary } from './js/ui/library-sheet.js';
+  import { sortable } from './js/ui/sortable.js';
 
   const root = document.documentElement;
   const app = document.getElementById('app');
@@ -86,6 +87,27 @@
     return h('li', { class: 'pick-row' }, h('span', { class: 'row__tile' }, icon('dumbbell')),
       h('span', { class: 'row__text' }, h('span', { class: 'row__title' }, name), h('span', { class: 'row__sub' }, sub)), toggle);
   };
+
+  // The same items as a grid and as rows, dragged by js/ui/sortable.js. Some
+  // names run to two lines, so the grid's rows differ in height.
+  const CARDS = ['Push', 'Pull with extra rear delts', 'Legs', 'Upper Body Hypertrophy', 'Easy run', 'Arms', 'Core finisher', 'Long run'];
+  let dragIds = CARDS.slice(0, 5);
+
+  function dragList(columns) {
+    const key = (name) => `drag-${columns}-${name}`;
+    const ul = h('ul', { class: 'list', 'aria-label': `${columns} across`, 'data-columns': columns,
+      style: columns > 1 && `display:grid;grid-template-columns:repeat(${columns},minmax(0,1fr))` },
+    dragIds.map((name) => h('li', { class: 'plan-row', 'data-id': name },
+      h('button', { type: 'button', class: 'plan-row__grip', 'aria-label': `Reorder ${name}`, 'data-focus-key': key(name) }, icon('grip-vertical', 'lg')),
+      h('span', { class: 'row__text' }, h('span', { class: 'row__title', style: columns > 1 && 'white-space:normal' }, name)))));
+    sortable(ul, { handle: '.plan-row__grip', onDrop: (ids) => {
+      const focusKey = document.activeElement?.dataset.focusKey;
+      dragIds = ids;
+      render();
+      if (focusKey) app.querySelector(`[data-focus-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+    } });
+    return ul;
+  }
 
   function render() {
     const accent = root.dataset.accent ?? 'blue';
@@ -186,6 +208,13 @@
         ]),
         h('ul', { class: 'list' }, pickRow('Back Squat', 'Quadriceps · Barbell', true), pickRow('Arnold Press', 'Shoulders · Dumbbell', false)),
         rowOf(check(false), check(true))),
+
+      section('Dragging (step 20.2)',
+        chipRow([2, 3, 5, 8].map((n) => chip({ label: `${n} cards`, selected: dragIds.length === n, onClick: () => { dragIds = CARDS.slice(0, n); render(); } })), { label: 'Cards' }),
+        h('p', { class: 'label' }, 'Two columns'),
+        dragList(2),
+        h('p', { class: 'label' }, 'One column'),
+        dragList(1)),
 
       section('Empty state',
         emptyState({ title: 'No active routines', line: 'Turn one on in Plan, or start an empty workout.', action: { label: 'Open Plan', href: '#' } }),

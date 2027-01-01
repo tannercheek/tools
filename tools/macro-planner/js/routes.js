@@ -22,6 +22,7 @@ export const SEGMENTS = {
 export const PUSHED = [
   { id: 'settings', label: 'Settings' },
   { id: 'meal', label: 'Meal', param: true, parent: 'meals' },
+  { id: 'groceries', label: 'Grocery list', parent: 'plan' },
 ];
 
 export const DEFAULT_ROUTE = 'today';

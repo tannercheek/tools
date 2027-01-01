@@ -827,17 +827,17 @@ test('entryDone: every set done; an exercise with no sets is not', () => {
 
 test('targetShape: set count, the first target weight, each set\'s target reps', () => {
   const [sq] = start().entries;
-  assert.deepEqual(targetShape(sq), { sets: 3, weight: 95, seconds: null, distance: null, reps: [5, 5, 5], effort: null });
+  assert.deepEqual(targetShape(sq), { sets: 3, weight: 95, seconds: null, distance: null, reps: [5, 5, 5], effort: null, repRange: null });
   const mixed = { sets: [{ target: { weight: 100, reps: 5 } }, { target: { weight: 95, reps: 4 } }] };
-  assert.deepEqual(targetShape(mixed), { sets: 2, weight: 100, seconds: null, distance: null, reps: [5, 4], effort: null });
-  assert.deepEqual(targetShape({ sets: [] }), { sets: 0, weight: null, seconds: null, distance: null, reps: [], effort: null });
+  assert.deepEqual(targetShape(mixed), { sets: 2, weight: 100, seconds: null, distance: null, reps: [5, 4], effort: null, repRange: null });
+  assert.deepEqual(targetShape({ sets: [] }), { sets: 0, weight: null, seconds: null, distance: null, reps: [], effort: null, repRange: null });
 });
 
 test('targetShape: the target, not values edited in the session', () => {
   let s = start();
   const [sq] = s.entries;
   s = editSet(s, sq.id, sq.sets[0].id, { weight: 105, reps: 3 });
-  assert.deepEqual(targetShape(s.entries[0]), { sets: 3, weight: 95, seconds: null, distance: null, reps: [5, 5, 5], effort: null });
+  assert.deepEqual(targetShape(s.entries[0]), { sets: 3, weight: 95, seconds: null, distance: null, reps: [5, 5, 5], effort: null, repRange: null });
 });
 
 test('editSetValues: one set only without later', () => {
@@ -1163,7 +1163,7 @@ test('entryEffortScale: an exercise with an effort target uses its scale, even w
 
 test('targetShape: the effort target is the hero under Effort target', () => {
   const [e] = startOn(effortRoutine()).entries;
-  assert.deepEqual(targetShape(e), { sets: 3, weight: null, seconds: null, distance: null, reps: [null, null, null], effort: RPE9 });
+  assert.deepEqual(targetShape(e), { sets: 3, weight: null, seconds: null, distance: null, reps: [null, null, null], effort: RPE9, repRange: null });
 });
 
 test('Effort target: one tap logs the pre-filled values at the target effort, with the setting Off', () => {
@@ -1564,4 +1564,83 @@ test('solo history and a routine\'s history are kept apart, both ways', () => {
   // With only a routine's history, a solo workout starts from its start weight.
   assert.deepEqual(squatTargets(startSolo('wS2', [squatDone('p1', 'r1', 'w1', at(2026, 9, 24), 225)])),
     ['First time · your start weight', [95, 95, 95]]);
+});
+
+// ── Effort target: rep range and no weight (SPEC §4–5, phase 19) ────
+
+const noWeightRoutine = (slot = {}) => effortRoutine({ noWeight: true, repMin: 15, repMax: 20, ...slot });
+
+test('startSession, no weight: the entry says so, sets have no weight, and Log takes them in one tap', () => {
+  const ids = fixedIds();
+  const s = startOn(noWeightRoutine(), [], LB, ids);
+  const [e] = s.entries;
+  assert.equal(e.noWeight, true);
+  assert.equal(e.why, 'First time');
+  for (const set of e.sets) {
+    assert.deepEqual(set.target, {
+      weight: null, reps: null, seconds: null, distance: null, amrap: false, effort: RPE9, repMin: 15, repMax: 20,
+    });
+    assert.deepEqual([set.weight, set.reps], [null, 15]);
+    assert.equal(missingValue(set, 'weighted', e), null);
+    assert.equal(missingValue(set, 'weighted'), 'weight', 'it\'s the entry that lets it through');
+  }
+  const done = finishSession(logSet(s, e.id, e.sets[0].id, NOW, { effort: RPE9 }), NOW);
+  assert.equal(done.entries[0].noWeight, true);
+  assert.deepEqual([done.entries[0].sets[0].weight, done.entries[0].sets[0].reps], [null, 15]);
+});
+
+test('noWeight is only on entries that don\'t track weight', () => {
+  assert.equal('noWeight' in startOn(effortRoutine()).entries[0], false);
+  assert.equal('noWeight' in startOn(ruleRoutine('linear', { noWeight: true })).entries[0], false);
+  assert.equal('noWeight' in startOn(noWeightRoutine({ rule: 'linear' })).entries[0], false);
+  assert.equal('noWeight' in startOn(noWeightRoutine({ exerciseId: 'Chin-Up' })).entries[0], false);
+  // A weighted exercise that does track it still needs one.
+  const [e] = startOn(effortRoutine({ startWeight: undefined, startUnit: undefined })).entries;
+  assert.equal(missingValue(e.sets[0], 'weighted', e), 'weight');
+});
+
+test('No weight: turning it back on uses the start weight; the logged session doesn\'t change', () => {
+  const ids = fixedIds();
+  const past = logWorkout(noWeightRoutine(), [], at(2026, 9, 26), [20, 19, 18], ids);
+  const copy = structuredClone(past);
+  const [on] = startOn(effortRoutine(), [past], LB, ids).entries;
+  assert.equal('noWeight' in on, false);
+  assert.equal(on.why, 'Last time 18 reps · Sep 26');
+  assert.deepEqual(on.sets.map((x) => [x.weight, x.reps]), [[95, 20], [95, 19], [95, 18]]);
+
+  const [none] = startOn(effortRoutine({ startWeight: undefined, startUnit: undefined }), [past], LB, ids).entries;
+  assert.deepEqual(none.sets.map((x) => x.weight), [null, null, null]);
+  assert.equal(missingValue(none.sets[0], 'weighted', none), 'weight');
+  assert.deepEqual(past, copy);
+});
+
+test('No weight: an exercise added during a session tracks weight, blank when last time had none', () => {
+  const ids = fixedIds();
+  const r = noWeightRoutine();
+  const past = logWorkout(r, [], at(2026, 9, 26), [20, 19, 18], ids);
+  for (const s of [startOn(r, [past], LB, ids), startEmptySession({ ids, now: NOW })]) {
+    const added = addExercise(s, { ids, exercise: squat, routine: r, sessions: [past], settings: LB }).entries.at(-1);
+    assert.equal('noWeight' in added, false);
+    assert.deepEqual(added.sets.map((x) => [x.weight, x.reps]), [[null, 20], [null, 19], [null, 18]]);
+    assert.equal(missingValue(added.sets[0], 'weighted', added), 'weight');
+  }
+});
+
+test('No weight: an added set copies the target, with its rep range and no weight', () => {
+  const ids = fixedIds();
+  const s = startOn(noWeightRoutine(), [], LB, ids);
+  const [e] = addSet(s, s.entries[0].id, { ids, unit: 'lb' }).entries;
+  const added = e.sets.at(-1);
+  assert.deepEqual([added.target.repMin, added.target.repMax, added.weight], [15, 20, null]);
+  assert.equal(missingValue(added, 'weighted', e), null);
+});
+
+test('targetShape: the rep range beside an effort target, or null without one (phase 19)', () => {
+  const ranged = targetShape(startOn(noWeightRoutine()).entries[0]);
+  assert.deepEqual([ranged.sets, ranged.effort, ranged.repRange], [3, RPE9, { min: 15, max: 20 }]);
+  assert.deepEqual(ranged.reps, [null, null, null], 'a range is never a rep target');
+  assert.equal(targetShape(startOn(effortRoutine({ noWeight: true })).entries[0]).repRange, null);
+  // It's the entry's own, whatever the slot says later.
+  const logged = logWorkout(noWeightRoutine(), [], at(2026, 9, 26), [18, 17, 16], fixedIds());
+  assert.deepEqual(targetShape(logged.entries[0]).repRange, { min: 15, max: 20 });
 });

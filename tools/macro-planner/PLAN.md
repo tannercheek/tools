@@ -946,6 +946,59 @@ One open-ended phase: steps are added here as they come up, in the order they sh
 
   _Model:_ Sonnet 5, low effort. One line, using 14.28's streak.
 
+- [x] **14.31 Grocery list: logic**
+      What to buy for the next 7 days, worked out from the plan. It answers "do I need eggs and rice?", so it lists each food once, by name, with no amounts. Pure logic, no UI.
+  - A new `js/groceries.js` with a pure `groceryList(doc, daysDoc, today, getFood)`. It reads `dayPlan` for today and the 6 days after, so swaps, ingredient changes, skips and off-plan days ahead all count. It takes each planned food, and each ingredient of a planned meal.
+  - **One line per food:** a food in several meals, slots or days is listed once, matched by food id. "Rice, white, cooked" and "Rice, white, dry" are two foods, so they stay two lines, each under the food's own name.
+  - Grouped by category in store order (`CATEGORIES`), A–Z in each. Foods with no category come last, under "Other". A food that's since been deleted, but is still in a day's own version of a slot, uses the name and emoji saved there and goes under "Other".
+  - Left out: open flex slots, pinned budgets, quick numbers, and anything added on the day.
+  - **Checking off:** the core doc keeps `groceries: { "<foodId>": "2026-12-31" }`, the date each food was checked. A check lasts 7 days, so a food checked on a Saturday is back on the list the next Saturday. Pure changes to check a food, uncheck it, and uncheck all. Checking also drops checks that have run out. A doc without `groceries` has nothing checked, so there's no migration, and export, import and reset carry it with the core doc.
+  - Update SPEC: a new §3.9 Grocery list, `groceries` in §4.2, and a decisions-log row each for no amounts and for checks that run out by themselves.
+
+  _Done when:_ tests cover:
+  - eggs in two meals and as a planned food listed once
+  - a meal swapped in for tomorrow adding its foods, and a food planned only on skipped or off-plan days left out
+  - categories in store order, a custom food without one under "Other", and a deleted food still named
+  - flex slots, budgets, quick numbers and added entries adding nothing
+  - a food checked today still checked in 6 days and back in 7, across a month end
+  - unchecking one, unchecking all, and a doc with no `groceries`
+
+  _Model:_ Sonnet 5.6, medium effort. A small pure helper on top of `dayPlan`, with a few edge cases.
+
+- [x] **14.32 Grocery list: screen**
+      The list from 14.31, with foods you can check off (SPEC §3.9).
+  - A "Grocery list" button on Plan, under the slots, opens it as a pushed screen with a back button, like Settings. The tab bar keeps its four tabs.
+  - Each category is a heading with its foods under it: emoji, name and a check. The whole row is the button. Checking one crosses it out and mutes it where it is, so nothing moves under your thumb, and tapping it again unchecks it. It saves straight away.
+  - "Uncheck all" at the end, shown only while something's checked. It asks first with the confirm sheet.
+  - With nothing planned in the next 7 days, an empty state whose button goes to Plan.
+  - The checkable row is a shared component in `js/ui/`, a real checkbox to VoiceOver. Add it to DESIGN §8, the empty state to §13, and the screen to SPEC §5.
+
+  _Done when:_
+  - a plan with eggs in two meals shows eggs once, under Dairy & eggs
+  - a checked food stays checked after a reload, and on another device once synced
+  - Uncheck all brings everything back
+  - swapping tomorrow's lunch on Today changes the list
+  - VoiceOver reads each food and whether it's checked
+  - rows are at least 44px high and long names don't scroll the page, at 360px and 390px in light and dark
+
+  _Model:_ Sonnet 5.6, medium effort. One screen and one new row, on finished logic.
+
+- [x] **14.33 Grocery list: send to Reminders**
+      A button that puts the unchecked foods into Apple Reminders. A web app can't write to Reminders itself, so it runs a Shortcut you make once and passes it the list. It's one-way: checking something off in Reminders doesn't change the app.
+  - **Check it on your phone first,** before building the rest: from the app on your home screen, a bare link to `shortcuts://run-shortcut?name=…&input=text&text=…` has to open the Shortcut with the list. If it doesn't, stop and say so.
+  - A "Send to Reminders" button on the grocery list. It sends the names of the unchecked foods, one per line, URL-encoded. It's disabled when everything's checked. A pure helper builds the link.
+  - A "How to set it up" link opens a sheet with the steps to make the Shortcut: Split Text by new lines, Repeat with Each, Add New Reminder to the list you choose. It gives the exact name the Shortcut needs, and says that sending twice adds everything twice.
+  - Update SPEC §3.9, and DESIGN if the sheet needs anything new.
+
+  _You'll need to:_ make the Shortcut on your iPhone from the sheet's steps.
+  _Done when:_
+  - tests cover the link with several foods, and with names holding commas, "&", "%" and accents
+  - on your iPhone, from the home screen app, tapping it adds each unchecked food as its own reminder
+  - a checked food isn't sent
+  - the button and the sheet work at 360px and 390px in light and dark
+
+  _Model:_ Sonnet 5.6, low effort. One link and one sheet; the real check is on the phone.
+
 ---
 
 ## Phase 15 — Playful re-skin

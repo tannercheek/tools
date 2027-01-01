@@ -249,6 +249,24 @@ test('createSet: an effort on the target only when given, and only a valid one',
   }
 });
 
+test('noWeight, on a slot or an entry: true or no key (phase 19)', () => {
+  for (const make of [createSlot, createEntry]) {
+    assert.equal(make(fixedIds(), { exerciseId: 'x', noWeight: true }).noWeight, true);
+    assert.equal('noWeight' in make(fixedIds(), { exerciseId: 'x' }), false);
+    for (const bad of [false, null, 1]) assert.throws(() => make(fixedIds(), { exerciseId: 'x', noWeight: bad }), /noWeight is true or missing/);
+  }
+});
+
+test('createSet: a target rep range needs both ends, in order, beside an effort (phase 19)', () => {
+  const effort = { scale: 'rpe', value: 8 };
+  const { target } = createSet(fixedIds(), { target: { effort, repMin: 15, repMax: 20 } });
+  assert.deepEqual([target.repMin, target.repMax, target.reps], [15, 20, null]);
+  assert.throws(() => createSet(fixedIds(), { target: { repMin: 15, repMax: 20 } }), /only goes with an effort target/);
+  for (const bad of [{ repMin: 15 }, { repMax: 20 }, { repMin: 20, repMax: 15 }, { repMin: 0, repMax: 5 }, { repMin: 8.5, repMax: 12 }]) {
+    assert.throws(() => createSet(fixedIds(), { target: { effort, ...bad } }), /Not a valid rep range/);
+  }
+});
+
 // ── Log factories ───────────────────────────────────────────────────
 
 test('createSession: from a workout, not finished, no timers', () => {

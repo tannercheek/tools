@@ -6,12 +6,13 @@
 // Every edit is a pure function in js/plan.js, and the strip's counts come
 // from js/muscles.js; this file draws and wires.
 
+import { workoutEmoji } from '../emoji.js';
 import { exerciseIndex } from '../library.js';
 import { createRoutine, createWorkout, makeIds, PER_WEEK_LIMITS } from '../model.js';
 import {
   cleanName, findRoutine, findWorkout, addRoutine, renameRoutine, setRoutineActive, setRoutineRule, deleteRoutine, moveRoutine,
   canMoveRoutine, reorderRoutines, addWorkout, renameWorkout, duplicateWorkout, deleteWorkout, moveWorkout, reorderWorkouts, canMove, cardioWorkout,
-  workoutsPerWeek, perWeekChoice, setRoutinePerWeek, PICKER_RULES, isSolo, soloRoutine, ensureSolo, planRoutines,
+  workoutsPerWeek, perWeekChoice, setRoutinePerWeek, PICKER_RULES, isSolo, soloRoutine, ensureSolo, planRoutines, cardWorkouts,
 } from '../plan.js';
 import { plannedWeeklySets, zoneVolume } from '../muscles.js';
 import { cardioActivities, cardioTarget } from '../session.js';
@@ -104,9 +105,9 @@ function soloSection(store, ids) {
     addPair(edits, { solo: true }));
 }
 
-// Add workout and Add cardio, white keys side by side or stacked (DESIGN §8
-// Plan [15] [18]). Their focus keys say whose they are, so Plan's pair and a routine
-// editor's never share one.
+// Add workout and Add cardio, white keys stacked full width, apart from the
+// grid above (DESIGN §8 Plan [15] [18] [20]). Their focus keys say whose
+// they are, so Plan's pair and a routine editor's never share one.
 function addPair(edits, { solo = false } = {}) {
   const key = solo ? 'solo-' : '';
   return h('div', { class: 'plan-add plan-add--pair' },
@@ -175,12 +176,15 @@ function workoutEdits(store, ids, place) {
   return { newWorkout, newCardio, menu };
 }
 
-// The routines, dragged into order by their grips (DESIGN §8 Plan [16]).
-// A drop saves the whole order at once; the save re-renders the list.
+// The routines, a card each, dragged into order by their grips (DESIGN §8
+// Plan [16] [20]). A drop saves the whole order at once; the save re-renders
+// the list. role="list" because Safari stops calling a <ul> a list once its
+// bullets are gone.
 function routinesUl(routines, store) {
   const grip = routines.length > 1;
   return sortableList(
-    h('ul', { class: 'list', 'aria-label': 'Routines' }, routines.map((r) => routineRow(r, store, { grip }))),
+    h('ul', { class: 'list', role: 'list', 'aria-label': 'Routines' },
+      routines.map((r) => routineCard(r, store, { grip }))),
     store,
     {
       grip,
@@ -190,13 +194,17 @@ function routinesUl(routines, store) {
   );
 }
 
-// A routine's workouts, in the routine editor or Solo workouts, dragged
-// into order the same way (DESIGN §8 Plan [16]).
+// A routine's workouts, in the routine editor or Solo workouts: cards, two
+// per row, dragged into order the same way (DESIGN §8 Plan [16] [20]).
+// role="list" as above. Until the library lands (app.js re-renders then),
+// only a chosen emoji shows, as on Train.
 function workoutsUl(routine, store, label, onMore, cardioOf) {
   const grip = routine.workouts.length > 1;
+  const builtIn = builtInNow();
+  const exercises = builtIn && exerciseIndex(builtIn, store.state.config.customExercises);
   return sortableList(
-    h('ul', { class: 'list', 'aria-label': label },
-      routine.workouts.map((w) => workoutRow(routine, w, onMore, cardioOf, { grip }))),
+    h('ul', { class: 'plan-cards', role: 'list', 'aria-label': label },
+      routine.workouts.map((w) => workoutCard(routine, w, onMore, cardioOf, { grip, emoji: workoutEmoji(w, exercises) }))),
     store,
     {
       grip,
@@ -233,24 +241,45 @@ function gripButton(name, focusKey) {
   }, icon('grip-vertical', 'lg'));
 }
 
-// Name and sub line open the editor; the switch at the trailing edge has
-// its own target (DESIGN §8 Plan). With more than one routine, a grip at
-// the leading edge drags the row into order.
-function routineRow(routine, store, { grip = false } = {}) {
+// The name and sub line, with a switch at the trailing edge, then a line
+// per workout (DESIGN §8 Plan [20]). A tap anywhere but the grip and the
+// switch opens the editor. With more than one routine, a grip at the leading
+// edge drags the card into order. An inactive routine says "Off".
+function routineCard(routine, store, { grip = false } = {}) {
+  const sub = [
+    !routine.active && 'Off',
+    countLabel(routine.workouts.length, 'workout'),
+    ruleLabel(routine.rule),
+  ].filter(Boolean).join(' · ');
   const link = h('a', {
     class: 'plan-row__link',
     href: `#/plan/${encodeURIComponent(routine.id)}`,
     'data-focus-key': `routine-${routine.id}`,
-  }, rowText(routine.name, `${countLabel(routine.workouts.length, 'workout')} · ${ruleLabel(routine.rule)}`));
+  }, rowText(routine.name, sub));
   const toggle = switchControl({
     label: `Active: ${routine.name}`,
     checked: routine.active,
     focusKey: `active-${routine.id}`,
     onChange: (active) => store.saveConfig({ routines: setRoutineActive(store.state.config.routines, routine.id, active) }),
   });
-  return h('li', { class: 'plan-row', 'data-id': routine.id },
+  return h('li', { class: ['plan-row routine-card', !routine.active && 'routine-card--off'], 'data-id': routine.id },
     grip && gripButton(routine.name, `grip-${routine.id}`),
-    link, h('span', { class: 'plan-row__end' }, toggle));
+    link, h('span', { class: 'plan-row__end' }, toggle),
+    routineWorkouts(routine, store));
+}
+
+// What's in the routine: each workout's name, and "7 exercises" or its
+// cardio line. Only text, so a tap on it opens the routine like the rest of
+// the card.
+function routineWorkouts(routine, store) {
+  const { shown, more } = cardWorkouts(routine.workouts);
+  if (shown.length === 0) return h('p', { class: 'routine-card__lines row__sub' }, 'Add the days you train.');
+  const cardioOf = cardioLineFor(routine, store);
+  return h('ul', { class: 'routine-card__lines', role: 'list', 'aria-label': `Workouts in ${routine.name}` },
+    shown.map((workout) => h('li', { class: 'routine-card__line' },
+      h('span', { class: 'routine-card__workout' }, workout.name),
+      cardioOf(workout) ?? h('span', { class: 'row__sub' }, countLabel(workout.slots.length, 'exercise')))),
+    more > 0 && h('li', { class: 'row__sub' }, `+${more} more`));
 }
 
 // ── Routine editor ──────────────────────────────────────────────────
@@ -406,11 +435,13 @@ function cardioLineFor(routine, store) {
   };
 }
 
-// Name, "6 exercises" (or "Run · 30:00" for a cardio-only workout) and ⋯.
-// A tap anywhere else opens the workout editor. With more than one workout,
-// a grip at the leading edge drags the row into order.
-function workoutRow(routine, workout, onMore, cardioOf, { grip = false } = {}) {
-  return h('li', { class: 'plan-row', 'data-id': workout.id },
+// The emoji, the grip and ⋯ on top; the name and "6 exercises" (or "Run ·
+// 30:00" for a cardio-only workout) under them. A tap anywhere but the grip
+// and ⋯ opens the workout editor. The emoji is a picture here: it's changed
+// on Train or in the workout editor. With only one workout there's no grip.
+function workoutCard(routine, workout, onMore, cardioOf, { grip = false, emoji = '' } = {}) {
+  return h('li', { class: 'plan-row plan-card', 'data-id': workout.id },
+    h('span', { class: 'emoji-tile emoji-tile--flat', 'aria-hidden': 'true' }, emoji),
     grip && gripButton(workout.name, `grip-${workout.id}`),
     h('a', {
       class: 'plan-row__link',

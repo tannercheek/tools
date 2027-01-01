@@ -432,6 +432,22 @@ test('setsLine: a drop or myo set adds D or M and stands as its own group', () =
   assert.equal(line([ds('a', { seconds: 45, type: 'drop', parts: [] })], 'timed').text, '0:45');
 });
 
+test('setsLine, no weight (phase 19): reps alone, from the entry and never from a blank weight', () => {
+  const off = { noWeight: true };
+  const sets = [ds('a', { reps: 20 }), ds('b', { reps: 19 }), ds('c', { reps: 18 })];
+  const plain = line(sets, 'weighted', 'lb', off);
+  assert.equal(plain.text, '20, 19, 18 reps');
+  assert.equal(plain.spoken, '20, 19 and 18 reps');
+  assert.equal(line(sets, 'weighted').text, '— × 20, 19, 18');
+  assert.equal(line(sets.slice(0, 1), 'weighted', 'lb', off).text, '20 reps');
+
+  const typed = line([...sets.slice(0, 2), ds('d', {
+    reps: 15, type: 'drop', parts: [{ id: 'p', weight: null, unit: 'lb', reps: 10 }],
+  })], 'weighted', 'lb', off);
+  assert.equal(typed.text, '20, 19 reps · D 15 reps');
+  assert.equal(typed.spoken, '20 and 19 reps; then drop set, 15 reps');
+});
+
 test('setsLine: only done sets; null for a skipped entry or one with none done', () => {
   assert.equal(line([ds('a', { weight: 95, reps: 5 }), ds('b', { weight: 95, reps: 5, done: false })], 'weighted').text, '95 × 5');
   assert.equal(line([ds('a', { weight: 95, reps: 5, done: false })], 'weighted'), null);

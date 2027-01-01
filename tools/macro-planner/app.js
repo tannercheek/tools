@@ -12,13 +12,14 @@ import { buildTabBar, renderHeader, showAccent, showTheme, updateTabBar } from '
 import { themeOf } from './js/theme.js';
 import * as today from './js/views/today.js';
 import * as plan from './js/views/plan.js';
+import * as groceries from './js/views/groceries.js';
 import * as meals from './js/views/meals.js';
 import * as meal from './js/views/meal-editor.js';
 import * as stats from './js/views/stats.js';
 import * as settings from './js/views/settings.js';
 
 // By tab or pushed screen; a tab with segments renders whichever one the route names.
-const VIEWS = { today, plan, meals, stats, settings, meal };
+const VIEWS = { today, plan, meals, stats, settings, meal, groceries };
 
 const app = document.getElementById('app');
 const header = document.getElementById('header');
@@ -28,7 +29,7 @@ const tabBar = document.getElementById('tabbar');
 let currentRoute = null;
 // True when a pushed screen was opened from inside the app, so Back can pop history.
 // After a refresh or a deep link there is nothing of ours to pop, so Back goes to the
-// screen's parent: Meals for a meal, Today otherwise.
+// screen's parent: Meals for a meal, Plan for the grocery list, Today otherwise.
 let canPopToPrevious = false;
 
 function goBack() {

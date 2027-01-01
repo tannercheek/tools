@@ -76,20 +76,22 @@ export function lastOfType(history, type) {
 // - else the defaults: 2 drops, each 20% lighter than the one before, with
 //   the main set's reps; or 3 myo-rep parts of 5 reps
 // Blank drop weights are then filled from the main weight (fillDrops).
-export function startingParts(type, { set, last = null, ids }) {
+// noWeight: the exercise doesn't track weight (phase 19), so drops start
+// with reps only, even when `last` had weights.
+export function startingParts(type, { set, last = null, ids, noWeight = false }) {
   checkType(type);
   const unit = set.unit;
   let parts;
   if (last) {
     parts = last.parts.map((p) => (type === 'drop'
-      ? { id: ids.id(), weight: unit ? displayWeight(p.weight, p.unit, unit) : null, unit, reps: p.reps ?? null }
+      ? { id: ids.id(), weight: unit && !noWeight ? displayWeight(p.weight, p.unit, unit) : null, unit, reps: p.reps ?? null }
       : { id: ids.id(), weight: null, unit: null, reps: p.reps ?? null }));
   } else if (type === 'drop') {
     parts = Array.from({ length: DEFAULT_DROPS }, () => ({ id: ids.id(), weight: null, unit, reps: set.reps ?? null }));
   } else {
     parts = Array.from({ length: DEFAULT_MYO.parts }, () => ({ id: ids.id(), weight: null, unit: null, reps: DEFAULT_MYO.reps }));
   }
-  return type === 'drop' ? fillParts(parts, set.weight, unit) : parts;
+  return type === 'drop' && !noWeight ? fillParts(parts, set.weight, unit) : parts;
 }
 
 // The set as `type` with these parts, or Normal (type null) without any.
@@ -197,7 +199,8 @@ export function followMainWeight(before, after) {
 }
 
 // Whether a drop set still has a blank part weight. A weighted drop set
-// can't be logged until it has none (Log asks for the weight).
+// can't be logged until it has none (Log asks for the weight), unless its
+// exercise doesn't track weight (session.missingValue).
 export function hasBlankDrop(set) {
   return set.type === 'drop' && set.parts.some((p) => p.weight === null);
 }
@@ -213,24 +216,27 @@ export function setWord(set) {
 //   drop, weighted     95 × 5 · 75 × 8 · 60 × 8
 //   drop, bodyweight   BW × 8 · BW × 6, or +20 × 8 · +10 × 8 with added weight
 //   myo                95 × 12 · 5 · 4 · 3   (mini-sets use the main weight)
-// A blank weight or rep count is "—". Returns
+// With noWeight (the entry doesn't track weight, phase 19) every stage is
+// its reps only: 18 · 12 · 10. A blank weight or rep count is "—". Returns
 //   stages: every stage's text, the main set's first
 //   main:   the main stage's load and reps on their own ({ load: '95',
 //           reps: '5' }), so the row can show a miss (4/5) or AMRAP (5+)
-//           on it; stages[0] is `${load} × ${reps}`
+//           on it; stages[0] is `${load} × ${reps}`, or the reps alone when
+//           load is null (noWeight)
 //   spoken: the whole list for a screen reader: "Drop set: 95 pounds, 5
 //           reps; then 75 pounds, 8 reps; then 60 pounds, 8 reps"
 // null for a Normal set.
 const UNIT_WORDS = Object.freeze({ lb: 'pounds', kg: 'kilograms' });
 const BLANK = '—';
 
-export function stagesText(set, kind, units) {
+export function stagesText(set, kind, units, { noWeight = false } = {}) {
   if (!set.type) return null;
   const added = kind !== 'weighted';
   const reps = (r) => (isNum(r) ? String(r) : BLANK);
   const spokenReps = (r) => `${isNum(r) ? r : 'no'} reps`;
   // A weight in `units`: "95", "+20", "BW" or "—", and how it's read.
   const load = (weight, unit) => {
+    if (noWeight) return { text: null, spoken: null };
     const shown = isNum(weight) && UNITS.includes(unit) ? displayWeight(weight, unit, units) : null;
     if (shown === null || (added && shown === 0)) {
       return added ? { text: 'BW', spoken: 'bodyweight' } : { text: BLANK, spoken: 'no weight' };
@@ -239,18 +245,21 @@ export function stagesText(set, kind, units) {
     return { text: `${sign}${formatWeight(shown, units)}`, spoken: `${added ? 'plus ' : ''}${formatWeight(shown, units)} ${UNIT_WORDS[units]}` };
   };
 
+  const stage = (loaded, r) => (loaded.text === null ? reps(r) : `${loaded.text} × ${reps(r)}`);
+  const spokenStage = (loaded, r) => (loaded.spoken === null ? spokenReps(r) : `${loaded.spoken}, ${spokenReps(r)}`);
+
   const mainLoad = load(set.weight, set.unit ?? units);
   const main = { load: mainLoad.text, reps: reps(set.reps) };
-  const stages = [`${main.load} × ${main.reps}`];
-  const spoken = [`${mainLoad.spoken}, ${spokenReps(set.reps)}`];
+  const stages = [stage(mainLoad, set.reps)];
+  const spoken = [spokenStage(mainLoad, set.reps)];
   for (const p of set.parts) {
     if (set.type === 'myo') {
       stages.push(reps(p.reps));
       spoken.push(spokenReps(p.reps));
     } else {
       const partLoad = load(p.weight, p.unit);
-      stages.push(`${partLoad.text} × ${reps(p.reps)}`);
-      spoken.push(`${partLoad.spoken}, ${spokenReps(p.reps)}`);
+      stages.push(stage(partLoad, p.reps));
+      spoken.push(spokenStage(partLoad, p.reps));
     }
   }
   return { stages, main, spoken: `${SET_TYPE_NAMES[set.type]}: ${spoken.join('; then ')}` };

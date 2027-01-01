@@ -212,6 +212,7 @@ function sessionDetail(session, store, ids = makeIds()) {
       units: settings().units,
       effort: entryEffortScale(settings().effort, exercise.kind, entry),
       cardioShow: exercise.cardioShow,
+      noWeight: entry.noWeight === true,
       // Every set here is done, so there are no later sets to carry to.
       hasLater: false,
       // A drop set's or myo-reps' parts can be edited here too (phase 9).

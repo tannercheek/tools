@@ -16,7 +16,9 @@ import {
   blocksOf, moveIn, canMoveIn, canSupersetWithNextIn, supersetWithNextIn, ungroupIn, dropLoneGroups,
 } from './blocks.js';
 import { TYPED_KINDS } from './set-types.js';
-import { KIND_RULES, LOAD_RULES, DEFAULT_INCREMENT, repRange, effortTargetFor } from './targets.js';
+import {
+  KIND_RULES, LOAD_RULES, DEFAULT_INCREMENT, repRange, effortTargetFor, effortRepRange, tracksWeight,
+} from './targets.js';
 import { displayWeight, formatWeight, formatTime, formatEffort, parseTime, INCREMENT_STEP } from './units.js';
 
 // ── Names ───────────────────────────────────────────────────────────
@@ -61,6 +63,17 @@ export function ensureSolo(routines, ids) {
 // The routines Plan lists, in Plan order: every one but the container.
 export function planRoutines(routines) {
   return routines.filter((r) => !isSolo(r));
+}
+
+// The workouts a routine's card in Plan names (SPEC §3 Plan, phase 20), in
+// Plan order, and how many more there are. All of them when they fit in
+// CARD_LINES lines; otherwise the last line is for the count.
+export const CARD_LINES = 4;
+
+export function cardWorkouts(workouts) {
+  if (workouts.length <= CARD_LINES) return { shown: workouts, more: 0 };
+  const shown = workouts.slice(0, CARD_LINES - 1);
+  return { shown, more: workouts.length - shown.length };
 }
 
 // Add a routine (from model.createRoutine) at the end. Its name is cleaned;
@@ -387,20 +400,25 @@ export function slotRuleChoices(kind) {
 }
 
 // The settings sheet's fields, in order (DESIGN §8 Exercise settings), for
-// a kind and the rule the slot ends up using (targets.resolveRule).
+// a kind and the rule the slot ends up using (targets.resolveRule). `slot`
+// is the slot as edited so far, for the two options under Effort target.
 //   'minutes'  edits `seconds` in whole minutes (cardio)
 //   'repRange' edits repMin and repMax; it takes the place of Reps under
-//              Double progression
+//              Double progression, and of Start reps with a rep target
 //   'effortTarget' the RPE or RIR to aim for, under Effort target
+//   'repTarget' whether the slot has a rep range to aim for, under Effort
+//              target (repTargetChanges; phase 19)
 //   'startReps' edits `reps` as the first time's reps; it takes the place
-//              of Reps under Effort target, which has no rep target
+//              of Reps under Effort target without a rep target
+//   'trackWeight' edits noWeight, for weighted slots under Effort target
+//              (phase 19). Off hides 'startWeight'
 //   'rule'     the slot's override, for kinds with a choice
 //   'increment' for weighted slots under a rule that adds weight
 //              (targets.LOAD_RULES), so never under Effort target
 //   'rest'     seconds after a set; every kind has it
 //   'setType'  setType and setTypeOn, for weighted and bodyweight slots
 //              (set-types.TYPED_KINDS) under any rule (phase 9)
-export function slotFields(kind, rule) {
+export function slotFields(kind, rule, slot = null) {
   const k = kindOf({ kind });
   const effort = rule === 'effort' && (k === 'weighted' || k === 'bodyweight');
   const amount = {
@@ -409,8 +427,10 @@ export function slotFields(kind, rule) {
   return [
     'sets',
     effort && 'effortTarget',
-    effort ? 'startReps' : amount,
-    k !== 'cardio' && 'startWeight',
+    effort && 'repTarget',
+    effort ? (effortRepRange(slot) ? 'repRange' : 'startReps') : amount,
+    effort && k === 'weighted' && 'trackWeight',
+    k !== 'cardio' && tracksWeight({ slot, rule, exercise: { kind: k } }) && 'startWeight',
     slotRuleChoices(k).length > 0 && 'rule',
     k === 'weighted' && LOAD_RULES.includes(rule) && 'increment',
     'rest',
@@ -488,7 +508,8 @@ export function ungroup(routines, routineId, workoutId, slotId) {
 // A slot with new settings. changes may hold:
 //   sets, reps, seconds, repMin, repMax: whole numbers within SLOT_LIMITS
 //                            (reps' limits for the rep range); repMin
-//                            can't end up above repMax
+//                            can't end up above repMax. null for both
+//                            clears the range
 //   startWeight + startUnit: a weight and its unit; startWeight null or 0
 //                            clears both (no start weight)
 //   increment + incrementUnit: the jump after a hit and its unit, at least
@@ -504,6 +525,9 @@ export function ungroup(routines, routineId, workoutId, slotId) {
 //                            clears setTypeOn too (phase 9)
 //   setTypeOn:               'last' or 'all'; only with a set type, and
 //                            'last' when a set type is chosen without one
+//   noWeight:                true to stop tracking weight, or false to track
+//                            it again, which removes the key (phase 19). The
+//                            start weight stays either way
 // kind: the slot's exercise kind. A cardio slot's seconds are whole minutes
 // within SLOT_LIMITS.minutes (checkCardioSeconds), since its stepper is in
 // minutes; any other kind, or none given, uses SLOT_LIMITS.seconds.
@@ -564,6 +588,13 @@ export function withSettings(slot, changes, { kind } = {}) {
     } else if (key === 'setTypeOn') {
       if (!SET_TYPE_ON.includes(value)) throw new Error(`Unknown setTypeOn "${value}"`);
       next.setTypeOn = value;
+    } else if (key === 'noWeight') {
+      if (typeof value !== 'boolean') throw new Error(`noWeight must be true or false, got ${value}`);
+      if (value) next.noWeight = true;
+      else delete next.noWeight;
+    } else if ((key === 'repMin' || key === 'repMax') && value === null) {
+      if (changes.repMin !== null || changes.repMax !== null) throw new Error('A rep range is cleared whole: repMin and repMax together');
+      delete next[key];
     } else if (key === 'seconds' && kind === 'cardio') {
       checkCardioSeconds(value);
       next.seconds = value;
@@ -593,6 +624,15 @@ export function withSettings(slot, changes, { kind } = {}) {
 export function fitRepRange({ min, max }, moved) {
   if (min <= max) return { min, max };
   return moved === 'min' ? { min, max: min } : { min: max, max };
+}
+
+// The changes the Rep target switch makes (withSettings; phase 19). On: a
+// range with both ends at the slot's start reps (its kind's default reps if
+// it has none). Off: no range.
+export function repTargetChanges(slot, on, exercise) {
+  if (!on) return { repMin: null, repMax: null };
+  const reps = slot.reps ?? SLOT_DEFAULTS[kindOf(exercise)].reps;
+  return { repMin: reps, repMax: reps };
 }
 
 // The changes an Increment value makes (withSettings): the region's
@@ -670,26 +710,28 @@ export function supersetLabels(slots) {
 //   timed       3 × 0:45 · +25 lb
 //   cardio      20:00   (2 × 20:00 for more than one set)
 // Under Effort target (weighted and bodyweight) it's the sets and the
-// effort, "3 sets · RPE 8" (DESIGN §8): the scale's name comes first, so
-// that part has `unitFirst`. Start reps and weight only pre-fill sets, so
+// effort, "3 sets · RPE 8" (DESIGN §8), or "3 × 15–20 · RPE 8" with a rep
+// range (phase 19): the scale's name comes first, so that part has
+// `unitFirst`. Start reps and weight only pre-fill sets, so
 // they aren't shown. `effortSetting` is settings.effort, for the default
 // target when the slot has none (targets.effortTargetFor).
 export function slotTarget(slot, exercise, units, rule = null, effortSetting = 'off') {
   const kind = kindOf(exercise);
   if (rule === 'effort' && (kind === 'weighted' || kind === 'bodyweight')) {
     const effort = effortTargetFor(slot, { effort: effortSetting });
+    const aim = effortRepRange(slot);
     return [
-      { num: `${slot.sets} ${slot.sets === 1 ? 'set' : 'sets'}` },
+      { num: aim ? `${slot.sets} × ${rangeText(aim)}` : setsText(slot.sets) },
       { num: formatEffort(effort), unit: effort.scale.toUpperCase(), unitFirst: true },
     ];
   }
   const range = kind === 'weighted' && rule === 'double' ? repRange(slot) : null;
   let amount;
-  if (range) amount = range.min === range.max ? range.min : `${range.min}–${range.max}`;
+  if (range) amount = rangeText(range);
   else if (kind === 'weighted' || kind === 'bodyweight') amount = slot.reps;
   else amount = slot.seconds === undefined ? undefined : formatTime(slot.seconds);
   let first;
-  if (amount === undefined || amount === null || amount === '') first = `${slot.sets} ${slot.sets === 1 ? 'set' : 'sets'}`;
+  if (amount === undefined || amount === null || amount === '') first = setsText(slot.sets);
   else if (kind === 'cardio' && slot.sets === 1) first = String(amount);
   else first = `${slot.sets} × ${amount}`;
   const parts = [{ num: first }];
@@ -701,6 +743,11 @@ export function slotTarget(slot, exercise, units, rule = null, effortSetting = '
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────
+
+const setsText = (n) => `${n} ${n === 1 ? 'set' : 'sets'}`;
+
+// A rep range as text: "8–12", or "5" when both ends are the same.
+const rangeText = ({ min, max }) => (min === max ? String(min) : `${min}–${max}`);
 
 // A cardio slot's time: whole minutes within SLOT_LIMITS.minutes, in
 // seconds (Add cardio and Exercise settings both edit it in minutes).

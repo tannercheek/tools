@@ -238,8 +238,8 @@ export function rowList(rows) {
 // Rows that belong together, as one card under an eyebrow, like a locked day's slot (DESIGN §8):
 // the rows share the card's outline, with a divider between them. rows: listRows with no eyebrow
 // of their own, since the group's names them. card: false leaves each row its own outline and
-// fill, for a group of one row that keeps its own look, like a Today or Plan slot (solid, dashed
-// or muted), with no second outline around it.
+// fill, with no second outline around it: a group of one row that keeps its own look, like a Today
+// or Plan slot (solid, dashed or muted), or of rows that are each a key, like the grocery list's.
 export function rowGroup({ eyebrow, rows, card = true }) {
   const heading = document.createElement('h2');
   heading.className = 'row__eyebrow';

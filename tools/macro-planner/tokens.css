@@ -144,6 +144,7 @@
   --icon-size:      24px;
   --icon-size-sm:   20px; /* quiet hints, e.g. a row's trailing action icon */
   --icon-size-key:  22px; /* on a key */
+  --icon-size-check: 16px; /* in a checkable row's circle */
   --icon-size-tile: 26px; /* in a 48px tile */
   --icon-stroke:    2.25;
   --icon-stroke-strong: 2.5; /* chevrons, the active tab, tile icons */
@@ -152,6 +153,7 @@
   --emoji-size:     24px;
   --emoji-size-sm:  22px;
   --marker-size:    32px; /* Stats' days-on-target day marker */
+  --check-size:     28px; /* a checkable row's circle */
   --qty-input-w:    4ch;  /* quantity in an ingredient row: room for "1000" or "12.5" */
   --qty-input-w-lg: 5ch;  /* quantity in the Ingredients sheet: room for an amount at a portion, like "262.5" */
   --swatch-size:    44px; /* accent picker circle */

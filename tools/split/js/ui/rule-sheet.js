@@ -26,7 +26,7 @@ export const RULE_LINES = Object.freeze({
   greyskull: 'Last set AMRAP, reset on a miss',
   double: 'Fill the rep range, then add weight',
   time: 'Holds and cardio add time after a hit',
-  effort: 'Aim for an RPE or RIR, with no weight or rep target',
+  effort: 'Aim for an RPE or RIR. Reps and weight are optional',
 });
 
 export const ruleLabel = (rule) => RULE_LABELS[rule] ?? rule;

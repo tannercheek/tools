@@ -55,6 +55,13 @@ export function isEffortTarget(target) {
   return Object.hasOwn(EFFORT_VALUES, scale) && EFFORT_VALUES[scale].includes(value);
 }
 
+// A rep range to aim for under Effort target (SPEC §5, phase 19): whole
+// numbers of at least 1, in order. Both ends or neither: one alone isn't a
+// range.
+export function isRepRange(min, max) {
+  return Number.isInteger(min) && Number.isInteger(max) && min >= 1 && min <= max;
+}
+
 // ── Ids ─────────────────────────────────────────────────────────────
 
 export const ID_LENGTH = 8;
@@ -164,12 +171,13 @@ export function createWorkout(ids, { name = '', slots = [] } = {}) {
 // increment and is never present without one. effortTarget is only present
 // when given; without one the Effort target rule uses its default
 // (targets.effortTargetFor). setType is only present for a drop set or
-// myo-reps, and setTypeOn comes with it ('last' unless given).
+// myo-reps, and setTypeOn comes with it ('last' unless given). noWeight is
+// true or missing (phase 19).
 export function createSlot(ids, {
   exerciseId, group = null, sets = 3,
   reps, repMin, repMax, seconds, startWeight, startUnit,
   increment = null, incrementUnit, rule = null, rest = null, effortTarget,
-  setType, setTypeOn,
+  setType, setTypeOn, noWeight,
 } = {}) {
   if (!exerciseId) throw new Error('A slot needs an exerciseId');
   if (rule !== null && !RULES.includes(rule)) throw new Error(`Unknown rule "${rule}"`);
@@ -189,6 +197,7 @@ export function createSlot(ids, {
   if (setType !== undefined && !SET_TYPES.includes(setType)) throw new Error(`Unknown set type "${setType}"`);
   if (setTypeOn !== undefined && setType === undefined) throw new Error('setTypeOn only goes with a setType');
   if (setTypeOn !== undefined && !SET_TYPE_ON.includes(setTypeOn)) throw new Error(`Unknown setTypeOn "${setTypeOn}"`);
+  checkNoWeight(noWeight);
   const slot = { id: ids.id(), exerciseId, group, sets };
   for (const [key, value] of Object.entries({ reps, repMin, repMax, seconds, startWeight, startUnit })) {
     if (value !== undefined) slot[key] = value;
@@ -197,6 +206,7 @@ export function createSlot(ids, {
     ...slot, increment, ...(increment !== null && { incrementUnit }), rule, rest,
     ...(effortTarget !== undefined && { effortTarget }),
     ...(setType !== undefined && { setType, setTypeOn: setTypeOn ?? 'last' }),
+    ...(noWeight && { noWeight }),
   };
 }
 
@@ -209,22 +219,36 @@ export function createSession(ids, { name = '', routineId = null, workoutId = nu
 }
 
 // `planned` is the slot's set count when the session started. Entries with
-// no plan (added mid-session) don't have the key (SPEC §9).
-export function createEntry(ids, { exerciseId, group = null, why = '', planned, sets = [] } = {}) {
+// no plan (added mid-session) don't have the key (SPEC §9). `noWeight` is
+// true when the exercise didn't track weight then, else missing (phase 19).
+export function createEntry(ids, { exerciseId, group = null, why = '', planned, noWeight, sets = [] } = {}) {
   if (!exerciseId) throw new Error('An entry needs an exerciseId');
-  return { id: ids.id(), exerciseId, group, why, ...(planned !== undefined && { planned }), sets: [...sets] };
+  checkNoWeight(noWeight);
+  return {
+    id: ids.id(), exerciseId, group, why,
+    ...(planned !== undefined && { planned }),
+    ...(noWeight && { noWeight }),
+    sets: [...sets],
+  };
 }
 
 // A set as it starts in a session: not done. Values are whatever the caller
 // passes (session.js pre-fills them). Only a target from the Effort target
-// rule has `effort` (SPEC §9). A drop set or myo-reps has `type` and its
-// `parts` (set-types.js); a Normal set has neither key.
+// rule has `effort`, and maybe a rep range beside it, `repMin` and `repMax`
+// (SPEC §9). A drop set or myo-reps has `type` and its `parts`
+// (set-types.js); a Normal set has neither key.
 export function createSet(ids, {
   target = {}, weight = null, unit = null, reps = null, seconds = null,
   distance = null, effort = null, type, parts,
 } = {}) {
   if (unit !== null && !UNITS.includes(unit)) throw new Error(`Unknown unit "${unit}"`);
   if (target.effort !== undefined) checkEffortTarget(target.effort);
+  if (target.repMin !== undefined || target.repMax !== undefined) {
+    if (target.effort === undefined) throw new Error('A target rep range only goes with an effort target');
+    if (!isRepRange(target.repMin, target.repMax)) {
+      throw new Error(`Not a valid rep range: ${target.repMin}–${target.repMax}`);
+    }
+  }
   if (type !== undefined && !SET_TYPES.includes(type)) throw new Error(`Unknown set type "${type}"`);
   if ((type === undefined) !== (parts === undefined)) throw new Error('A set type and its parts go together');
   if (parts !== undefined && !(Array.isArray(parts) && parts.length >= PART_LIMITS.min && parts.length <= PART_LIMITS.max)) {
@@ -242,6 +266,10 @@ export function createSet(ids, {
 
 function checkEffortTarget(target) {
   if (!isEffortTarget(target)) throw new Error(`Not a valid effort target: ${JSON.stringify(target)}`);
+}
+
+function checkNoWeight(value) {
+  if (value !== undefined && value !== true) throw new Error(`noWeight is true or missing, got ${value}`);
 }
 
 function isIsoTimestamp(value) {

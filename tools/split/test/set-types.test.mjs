@@ -643,6 +643,24 @@ test('stagesText: 8 parts make 9 stages, and 102.5 stays whole; a Normal set is 
   assert.equal(stagesText(mainSet({}), 'bodyweight', 'kg'), null);
 });
 
+test('stagesText, no weight (phase 19): every stage is its reps only, and no weight is read out', () => {
+  const off = { noWeight: true };
+  const drop = dropOf({ reps: 18 }, [[null, 12], [null, null]]);
+  assert.deepEqual(stagesText(drop, 'weighted', 'lb', off), {
+    stages: ['18', '12', '—'],
+    main: { load: null, reps: '18' },
+    spoken: 'Drop set: 18 reps; then 12 reps; then no reps',
+  });
+  assert.deepEqual(stagesText(myoOf({ reps: 18 }, [5, 4]), 'weighted', 'kg', off), {
+    stages: ['18', '5', '4'],
+    main: { load: null, reps: '18' },
+    spoken: 'Myo-reps: 18 reps; then 5 reps; then 4 reps',
+  });
+  // The option decides, not a blank weight.
+  assert.equal(stagesText(drop, 'weighted', 'lb').stages[0], '— × 18');
+  assert.equal(stagesText(dropOf({ weight: 95, reps: 5 }, [[75, 8]]), 'weighted', 'lb', off).stages.join(' · '), '5 · 8');
+});
+
 test('stagesText: the main stage is the first stage', () => {
   for (const [set, kind] of [
     [dropSet(), 'weighted'], [dropOf({ weight: 20, reps: 8 }, [[10, 8]]), 'bodyweight'], [myoOf({ weight: 95, reps: 12 }, [5]), 'weighted'],
@@ -734,4 +752,59 @@ test('Changing a slot\'s set type changes only later sessions, not one in progre
   assert.equal('setTypeOn' in routines[0].workouts[0].slots[0], false);
   assert.ok(startOn(routines[0], { sessions: [done] }).entries[0].sets.every((set) => !('type' in set)));
   assert.deepEqual(done, doneBefore);
+});
+
+// ── No weight (SPEC §4–5, phase 19) ─────────────────────────────────
+
+const effortSlot = (extra = {}) => slot('s1', 'Bench', {
+  rule: 'effort', effortTarget: { scale: 'rpe', value: 8 }, startWeight: 100, startUnit: 'lb', setType: 'drop', ...extra,
+});
+const typedSet = (s) => s.entries[0].sets[2];
+
+test('No weight: drops start with reps only and log; the start weight doesn\'t fill them', () => {
+  const s = startOn(routineWith([effortSlot({ noWeight: true })]));
+  assert.deepEqual(shape(typedSet(s).parts), [[null, 'lb', 5], [null, 'lb', 5]]);
+  assert.equal(missingValue(typedSet(s), 'weighted', s.entries[0]), null);
+});
+
+test('No weight: last time\'s drops keep their reps but lose their weights, and the reverse fills them', () => {
+  const ids = fixedIds();
+  const on = routineWith([effortSlot()]);
+  const off = routineWith([effortSlot({ noWeight: true })]);
+  const withWeight = logAll(startOn(on, { ids }), at(2026, 11, 20));
+  assert.deepEqual(shape(typedSet(withWeight).parts), [[80, 'lb', 5], [60, 'lb', 5]]);
+  const without = startOn(off, { ids, sessions: [withWeight] });
+  assert.equal(typedSet(without).weight, null);
+  assert.deepEqual(shape(typedSet(without).parts), [[null, 'lb', 5], [null, 'lb', 5]]);
+
+  const again = startOn(on, { ids, sessions: [logAll(without, at(2026, 11, 22))] });
+  assert.equal(typedSet(again).weight, 100);
+  assert.deepEqual(shape(typedSet(again).parts), [[80, 'lb', 5], [60, 'lb', 5]]);
+});
+
+test('No weight: a set changed to a drop set mid-session gets no weights, from history or defaults', () => {
+  const ids = fixedIds();
+  const past = logAll(startOn(routineWith([effortSlot()]), { ids }), at(2026, 11, 20));
+  for (const sessions of [[], [past]]) {
+    let s = startOn(routineWith([effortSlot({ noWeight: true, setType: undefined })]), { ids, sessions });
+    const [e] = s.entries;
+    s = changeSetType(s, e.id, e.sets[0].id, 'drop', { ids, kind: 'weighted', sessions });
+    s = addSetPart(s, e.id, e.sets[0].id, { ids });
+    const [first] = s.entries[0].sets;
+    assert.deepEqual(first.parts.map((p) => p.weight), [null, null, null]);
+    assert.equal(missingValue(first, 'weighted', s.entries[0]), null);
+  }
+});
+
+test('No weight: myo-reps start as usual and log', () => {
+  const s = startOn(routineWith([effortSlot({ noWeight: true, setType: 'myo' })]));
+  assert.deepEqual(shape(typedSet(s).parts), [[null, null, 5], [null, null, 5], [null, null, 5]]);
+  assert.equal(missingValue(typedSet(s), 'weighted', s.entries[0]), null);
+});
+
+test('No weight: no e1RM, but the muscle map counts the sets', () => {
+  const past = logAll(startOn(routineWith([effortSlot({ noWeight: true })])), at(2026, 11, 20));
+  assert.equal(bestE1rm({ sessions: [past], exercise: bench, units: 'lb' }), null);
+  const counts = sessionSets([past], (id) => exercises.get(id));
+  assert.deepEqual([counts.chest, counts.triceps], [3, 1.5]);
 });

@@ -8,9 +8,9 @@ import {
   cleanName, copyName, findRoutine, addRoutine, renameRoutine, setRoutineActive, setRoutineRule, deleteRoutine, moveRoutine,
   workoutsPerWeek, perWeekChoice, setRoutinePerWeek, setNextWorkout, PICKER_RULES,
   findWorkout, addWorkout, renameWorkout, setWorkoutEmoji, duplicateWorkout, deleteWorkout, moveWorkout, reorderWorkouts,
-  canMove, moveItem, cardioWorkout, isSolo, soloRoutine, ensureSolo, planRoutines, canMoveRoutine, reorderRoutines,
+  canMove, moveItem, cardWorkouts, CARD_LINES, cardioWorkout, isSolo, soloRoutine, ensureSolo, planRoutines, canMoveRoutine, reorderRoutines,
   workoutFromSession, savableCounts, savedWorkoutName, saveWorkoutTo,
-  SLOT_DEFAULTS, SLOT_LIMITS, slotFields, slotRuleChoices, slotSetType, fitRepRange, incrementChanges, restChanges, snapRest, formatRest, parseRest, slotFor, findSlot, addSlots, removeSlot,
+  SLOT_DEFAULTS, SLOT_LIMITS, slotFields, slotRuleChoices, slotSetType, fitRepRange, repTargetChanges, incrementChanges, restChanges, snapRest, formatRest, parseRest, slotFor, findSlot, addSlots, removeSlot,
   moveSlotIn, canMoveSlot, moveSlot, canSupersetWithNext, supersetWithNextIn, supersetWithNext,
   ungroupIn, ungroup, withSettings, updateSlot, supersetLabels, slotTarget,
 } from '../js/plan.js';
@@ -263,6 +263,21 @@ test('setWorkoutEmoji: same array when nothing changes, and only takes one emoji
   assert.equal(setWorkoutEmoji(routines, 'r1', 'nope', '💪'), routines);
   assert.equal(setWorkoutEmoji(routines, 'nope', 'w1', '💪'), routines);
   for (const bad of ['', 'a', '5', '💪🔥', undefined]) assert.throws(() => setWorkoutEmoji(routines, 'r1', 'w1', bad), /Not one emoji/);
+});
+
+test('setWorkoutEmoji works in an inactive routine and in Solo workouts', () => {
+  for (const extra of [{ active: false }, { active: false, solo: true }]) {
+    const routines = plan().map((r) => (r.id === 'r1' ? { ...r, ...extra } : r));
+    const next = setWorkoutEmoji(routines, 'r1', 'w2', '🔥');
+    assert.equal(findWorkout(next, 'r1', 'w2').emoji, '🔥');
+    assert.deepEqual(setWorkoutEmoji(next, 'r1', 'w2', null), routines);
+  }
+});
+
+test('a name and then an emoji: both are kept', () => {
+  const named = renameWorkout(plan(), 'r1', 'w2', 'Leg day');
+  const { name, emoji } = findWorkout(setWorkoutEmoji(named, 'r1', 'w2', '🔥'), 'r1', 'w2');
+  assert.deepEqual({ name, emoji }, { name: 'Leg day', emoji: '🔥' });
 });
 
 test('a duplicate keeps the emoji, and renaming or reordering never changes it', () => {
@@ -617,11 +632,44 @@ test('slotFields: by kind and the rule the slot uses', () => {
 });
 
 test('slotFields: Effort target has the target and Start reps in place of Reps, and no Increment', () => {
-  assert.deepEqual(slotFields('weighted', 'effort'), ['sets', 'effortTarget', 'startReps', 'startWeight', 'rule', 'rest', 'setType']);
-  assert.deepEqual(slotFields('bodyweight', 'effort'), ['sets', 'effortTarget', 'startReps', 'startWeight', 'rule', 'rest', 'setType']);
+  assert.deepEqual(slotFields('weighted', 'effort'), ['sets', 'effortTarget', 'repTarget', 'startReps', 'trackWeight', 'startWeight', 'rule', 'rest', 'setType']);
+  assert.deepEqual(slotFields('bodyweight', 'effort'), ['sets', 'effortTarget', 'repTarget', 'startReps', 'startWeight', 'rule', 'rest', 'setType']);
   // Timed and cardio never use it (targets.resolveRule), so nothing changes.
   assert.deepEqual(slotFields('timed', 'effort'), slotFields('timed', 'repeat'));
   assert.deepEqual(slotFields('cardio', 'effort'), slotFields('cardio', 'repeat'));
+});
+
+test('slotFields: Rep target swaps Start reps for the range, and Track weight off hides Start weight (phase 19)', () => {
+  const range = { repMin: 15, repMax: 20 };
+  const off = { noWeight: true };
+  const fields = (kind, rule, extra) => slotFields(kind, rule, { ...slot('s', 'x'), ...extra });
+  assert.deepEqual(fields('weighted', 'effort', {}), slotFields('weighted', 'effort'));
+  assert.deepEqual(fields('weighted', 'effort', range), ['sets', 'effortTarget', 'repTarget', 'repRange', 'trackWeight', 'startWeight', 'rule', 'rest', 'setType']);
+  assert.deepEqual(fields('weighted', 'effort', off), ['sets', 'effortTarget', 'repTarget', 'startReps', 'trackWeight', 'rule', 'rest', 'setType']);
+  assert.deepEqual(fields('weighted', 'effort', { ...range, ...off }), ['sets', 'effortTarget', 'repTarget', 'repRange', 'trackWeight', 'rule', 'rest', 'setType']);
+  // Bodyweight has no Track weight, and ignores a noWeight left on its slot.
+  assert.deepEqual(fields('bodyweight', 'effort', { ...range, ...off }), ['sets', 'effortTarget', 'repTarget', 'repRange', 'startWeight', 'rule', 'rest', 'setType']);
+  // Half a range, or a cleared one, isn't a target.
+  assert.ok(fields('weighted', 'effort', { repMin: 15 }).includes('startReps'));
+  assert.ok(fields('weighted', 'effort', { repMin: null, repMax: null }).includes('startReps'));
+  // Every other rule ignores both options.
+  for (const rule of ['repeat', 'linear', 'greyskull', 'double']) {
+    assert.deepEqual(fields('weighted', rule, { ...range, ...off }), slotFields('weighted', rule), rule);
+  }
+  for (const kind of ['timed', 'cardio']) assert.deepEqual(fields(kind, 'effort', { ...range, ...off }), slotFields(kind, 'repeat'), kind);
+});
+
+test('repTargetChanges: on starts both ends at the start reps, off clears the range (phase 19)', () => {
+  const before = createSlot(fixedIds(), { exerciseId: 'Barbell_Squat', reps: 12 });
+  const on = repTargetChanges(before, true, SQUAT);
+  assert.deepEqual(on, { repMin: 12, repMax: 12 });
+  const ranged = withSettings(before, on);
+  assert.equal(ranged.reps, 12, 'the start reps stay');
+  assert.deepEqual(withSettings(ranged, repTargetChanges(ranged, false, SQUAT)), before);
+  // Off with no range is no change.
+  assert.equal(withSettings(before, repTargetChanges(before, false, SQUAT)), before);
+  // No start reps: the kind's default.
+  assert.deepEqual(repTargetChanges({ sets: 3 }, true, PULLUP), { repMin: 8, repMax: 8 });
 });
 
 test('slotFields: Set type is last, on weighted and bodyweight only (phase 9)', () => {
@@ -671,6 +719,31 @@ test('withSettings: the effort rule and target are set and cleared; the same slo
   assert.equal(withSettings(cleared, { effortTarget: null }), cleared);
   for (const bad of [{}, 8, { scale: 'rpe', value: 5 }, { scale: 'rir', value: 2.5 }]) {
     assert.throws(() => withSettings(before, { effortTarget: bad }), /Not a valid effort target/);
+  }
+});
+
+test('withSettings: noWeight is on or gone, and the start weight stays (phase 19)', () => {
+  const before = createSlot(fixedIds(), { exerciseId: 'Barbell_Squat', reps: 5, startWeight: 30, startUnit: 'lb' });
+  const off = withSettings(before, { noWeight: true });
+  assert.deepEqual(off, { ...before, noWeight: true });
+  assert.equal('noWeight' in before, false);
+  assert.equal(withSettings(off, { noWeight: true }), off);
+  const on = withSettings(off, { noWeight: false });
+  assert.deepEqual(on, before);
+  assert.equal('noWeight' in on, false);
+  assert.equal(withSettings(on, { noWeight: false }), on);
+  for (const bad of [null, 1, 'yes', undefined]) assert.throws(() => withSettings(before, { noWeight: bad }), /noWeight must be true or false/);
+});
+
+test('withSettings: null for both ends clears the rep range (phase 19)', () => {
+  const before = createSlot(fixedIds(), { exerciseId: 'Barbell_Squat', reps: 5 });
+  const ranged = withSettings(before, { repMin: 15, repMax: 20 });
+  assert.deepEqual([ranged.repMin, ranged.repMax], [15, 20]);
+  const cleared = withSettings(ranged, { repMin: null, repMax: null });
+  assert.deepEqual(cleared, before);
+  assert.equal(withSettings(cleared, { repMin: null, repMax: null }), cleared);
+  for (const half of [{ repMin: null }, { repMax: null }, { repMin: null, repMax: 12 }, { repMin: 8, repMax: null }]) {
+    assert.throws(() => withSettings(ranged, half), /cleared whole/);
   }
 });
 
@@ -1013,6 +1086,54 @@ test('slotTarget: Effort target reads "3 sets · RPE 8", with no reps or start w
   assert.equal(text(slotTarget(s({ reps: undefined, seconds: 45 }), PLANK, 'lb', 'effort')), '3 × 0:45');
 });
 
+test('slotTarget: a rep target reads "3 × 15–20 · RPE 8" (phase 19)', () => {
+  const s = (extra) => ({ ...slot('s', 'x'), startWeight: 30, startUnit: 'lb', ...extra });
+  const range = { repMin: 15, repMax: 20 };
+  for (const exercise of [SQUAT, PULLUP]) assert.equal(text(slotTarget(s(range), exercise, 'lb', 'effort')), '3 × 15–20 · RPE 8');
+  assert.equal(text(slotTarget(s({ ...range, noWeight: true }), SQUAT, 'lb', 'effort')), '3 × 15–20 · RPE 8');
+  assert.equal(text(slotTarget(s({ sets: 1, repMin: 12, repMax: 12 }), SQUAT, 'lb', 'effort')), '1 × 12 · RPE 8');
+  // Without one, or with half of one, it's the sets; no weight changes nothing.
+  for (const extra of [{}, { noWeight: true }, { repMin: 15 }]) {
+    assert.equal(text(slotTarget(s(extra), SQUAT, 'lb', 'effort')), '3 sets · RPE 8');
+  }
+  // Another rule reads as before, its start weight included.
+  assert.equal(text(slotTarget(s({ ...range, noWeight: true }), SQUAT, 'lb', 'linear')), '3 × 5 · 30 lb');
+  assert.equal(text(slotTarget(s({ ...range, noWeight: true }), SQUAT, 'lb', 'double')), '3 × 15–20 · 30 lb');
+});
+
+// PLAN 19.3 "Done when": a curl set to 3 × 15–20 at RPE 8 with no weight.
+test('both options survive a save and reload, and export → import, and start a session with no weight (phase 19)', async () => {
+  const items = new Map();
+  const storage = { getItem: (k) => (items.has(k) ? items.get(k) : null), setItem: (k, v) => items.set(k, String(v)) };
+  const now = () => '2026-12-31T12:00:00.000Z';
+  const store = await loadStore({ backend: localBackend(storage), now });
+  const before = plan();
+  const curl = withSettings(before[0].workouts[0].slots[0], { startWeight: 30, startUnit: 'lb' });
+  before[0].workouts[0].slots[0] = curl;
+  const changes = { rule: 'effort', effortTarget: { scale: 'rpe', value: 8 }, repMin: 15, repMax: 20, noWeight: true };
+  const routines = updateSlot(before, 'r1', 'w1', 's1', changes);
+  store.saveConfig({ routines });
+
+  const reloaded = await loadStore({ backend: localBackend(storage), now });
+  assert.deepEqual(reloaded.state.config.routines, routines);
+  const parsed = parseImport(JSON.stringify(buildExport(reloaded.state, now())));
+  assert.equal(parsed.ok, true, parsed.error);
+  const imported = importPlan(parsed.data).config.routines;
+  assert.deepEqual(imported, routines);
+
+  const start = (list) => startSession({
+    ids: fixedIds(900), now: now(), routine: list[0], workout: list[0].workouts[0],
+    exercises: new Map([['Barbell_Squat', { ...SQUAT, id: 'Barbell_Squat' }]]), sessions: [], settings: defaultSettings(),
+  }).entries[0];
+  const entry = start(imported);
+  assert.equal(entry.noWeight, true);
+  assert.deepEqual(entry.sets.map((x) => [x.weight, x.reps]), [[null, 15], [null, 15], [null, 15]]);
+  // Track weight back on: the start weight is still there.
+  const on = start(updateSlot(imported, 'r1', 'w1', 's1', { noWeight: false }));
+  assert.equal('noWeight' in on, false);
+  assert.deepEqual(on.sets.map((x) => x.weight), [30, 30, 30]);
+});
+
 // PLAN 1.10 "Done when": a workout with a superset and one exercise of each
 // kind saves and reloads exactly.
 test('a workout with a superset and every kind survives a save and reload', async () => {
@@ -1066,6 +1187,22 @@ test('withSettings: a set type, with Use on last by default; Normal clears both'
   assert.throws(() => withSettings(before, { setType: 'cluster' }), /Unknown set type/);
   assert.throws(() => withSettings(drop, { setTypeOn: 'first' }), /Unknown setTypeOn/);
   assert.throws(() => withSettings(before, { setTypeOn: 'all' }), /only goes with a set type/);
+});
+
+// ── Routine cards (step 20.4b) ──
+
+test('cardWorkouts: every workout in Plan order while they fit, else three and a count', () => {
+  const of = (n) => {
+    const workouts = Array.from({ length: n }, (_, i) => ({ id: `w${i + 1}` }));
+    const { shown, more } = cardWorkouts(workouts);
+    return [shown.map((w) => w.id).join(' '), more];
+  };
+  assert.equal(CARD_LINES, 4);
+  assert.deepEqual(of(0), ['', 0]);
+  assert.deepEqual(of(1), ['w1', 0]);
+  assert.deepEqual(of(4), ['w1 w2 w3 w4', 0]);
+  assert.deepEqual(of(5), ['w1 w2 w3', 2]);
+  assert.deepEqual(of(8), ['w1 w2 w3', 5]);
 });
 
 // ── Add cardio (step 15.7) ──
@@ -1409,6 +1546,14 @@ test('workoutFromSession: no weight, or 0, means no start weight', () => {
     assert.equal('startWeight' in s, false);
     assert.equal('startUnit' in s, false);
   }
+});
+
+test('workoutFromSession: no weight and a rep range aren\'t carried, like the effort target (phase 19)', () => {
+  const target = { weight: null, reps: null, seconds: null, distance: null, amrap: false, effort: { scale: 'rpe', value: 8 }, repMin: 15, repMax: 20 };
+  const entry = { ...entryOf('e1', 'Bench', [doneSet('a', { target, unit: 'lb', reps: 18 })]), noWeight: true };
+  assert.deepEqual(fromSession(sessionOf([entry])).slots.map(plain), [{
+    exerciseId: 'Bench', group: null, sets: 1, reps: 18, increment: null, rule: null, rest: null,
+  }]);
 });
 
 test('workoutFromSession: values kept within Exercise settings\' limits', () => {

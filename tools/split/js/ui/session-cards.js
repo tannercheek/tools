@@ -6,7 +6,8 @@
 // Every value cell opens the Value sheet; cardio's pace or speed column is
 // worked out, so it's read-only. The effort column shows on weighted,
 // bodyweight and timed rows when the setting is on, or when the exercise
-// has an effort target, in the target's scale (SPEC §3).
+// has an effort target, in the target's scale (SPEC §3). An entry that
+// doesn't track weight (entry.noWeight, phase 19) never shows one.
 
 import { blocksOf, entryDone, targetShape, entryEffortScale, formatEffort } from '../session.js';
 import { setResult, whyParts } from '../targets.js';
@@ -159,21 +160,24 @@ function exerciseTile(state, iconName) {
 // The number to act on, then the set structure (DESIGN §7.12):
 //   weighted 95 lb  3 × 5 · bodyweight 8 reps  3 sets · BW
 //   timed 0:45  3 sets · cardio 20:00  5 km (pace) or 12.0 km/h (speed)
-//   effort target  RPE 8  3 sets: the scale's name comes first, and weight
-//   and reps stay in the rows as values, never targets
+//   effort target  RPE 8  3 sets, or 3 × 15–20 with a rep range: the
+//   scale's name comes first, and weight and reps stay in the rows as
+//   values, never targets
 function hero(entry, exercise, units) {
   const shape = targetShape(entry);
+  const setsText = `${shape.sets} ${shape.sets === 1 ? 'set' : 'sets'}`;
   if (shape.effort) {
+    const { repRange } = shape;
+    const aim = repRange && (repRange.min === repRange.max ? repRange.min : `${repRange.min}–${repRange.max}`);
     return h('p', { class: 'ex-hero' },
       h('span', { class: 'ex-hero__value' },
         h('span', { class: 'unit unit--first ex-hero__unit' }, SCALE_WORDS[shape.effort.scale]),
         h('span', { class: 'ex-hero__num num' }, formatEffort(shape.effort))),
-      h('span', { class: 'ex-hero__after num' }, `${shape.sets} ${shape.sets === 1 ? 'set' : 'sets'}`));
+      h('span', { class: 'ex-hero__after num' }, aim ? `${shape.sets} × ${aim}` : setsText));
   }
   // Targets are snapshots in the unit the sets started in.
   const targetUnit = entry.sets[0]?.unit ?? units;
   const weight = displayWeight(shape.weight, targetUnit, units);
-  const setsText = `${shape.sets} ${shape.sets === 1 ? 'set' : 'sets'}`;
   const reps = shape.reps;
   const sameReps = reps.length > 0 && reps.every((r) => r === reps[0]) && reps[0] !== null;
   let num;
@@ -232,7 +236,7 @@ function columnsFor(exercise, entry, scale) {
     case 'bodyweight': return ['reps', 'weight', ...effort];
     case 'timed': return [...(entry.sets.some((s) => s.weight) ? ['weight'] : []), 'seconds', ...effort];
     case 'cardio': return ['seconds', 'distance', 'rate'];
-    default: return ['weight', 'reps', ...effort];
+    default: return [...(entry.noWeight ? [] : ['weight']), 'reps', ...effort];
   }
 }
 
@@ -258,7 +262,7 @@ function headerText(col, exercise, { units }, scale) {
 function setTable(entry, exercise, ctx) {
   const scale = entryEffortScale(ctx.effort, exercise.kind, entry);
   const cols = columnsFor(exercise, entry, scale);
-  const plain = exercise.kind === 'timed' && !cols.includes('weight');
+  const plain = ['timed', 'weighted'].includes(exercise.kind) && !cols.includes('weight');
   return h('div', {
     class: ['sets', `sets--${exercise.kind}`, plain && 'sets--plain', cols.includes('effort') && 'sets--effort'],
   },
@@ -287,8 +291,8 @@ function setRow(entry, set, number, { exercise, cols, scale, ctx }) {
   const judged = judgedColumn(kind, set);
   // A drop set or myo-reps reads as its type (DESIGN §7.13 [12]): a type
   // line where the value cells were, and its stages listed under it.
-  const typed = set.type ? stagesText(set, kind, ctx.units) : null;
-  const describe = rowDescription(number, state, set, exercise, ctx.units, values, typed);
+  const typed = set.type ? stagesText(set, kind, ctx.units, { noWeight: entry.noWeight }) : null;
+  const describe = rowDescription(number, state, set, exercise, values, typed, entry);
 
   const shownCols = typed ? cols.filter((col) => col === 'effort') : cols;
   const cells = shownCols.map((col) => {
@@ -352,7 +356,7 @@ function setRow(entry, set, number, { exercise, cols, scale, ctx }) {
 // between stages, never inside one: the space before each "·" doesn't
 // break.
 function stageList(entry, set, typed, { missed, reps, ctx }) {
-  const first = [`${typed.main.load} × `, markedValue({ ...reps, text: typed.main.reps }, missed)];
+  const first = [typed.main.load !== null && `${typed.main.load} × `, markedValue({ ...reps, text: typed.main.reps }, missed)];
   return h('button', {
     type: 'button',
     class: ['set-stages', 'num', ctx.logged && 'set-stages--calm'],
@@ -411,11 +415,11 @@ function cellValues(set, exercise, units, { effort = set.effort, scale = null } 
 
 // "Set 4, current, drop set, 3 stages, 95 pounds, 5 reps" (DESIGN §7.13):
 // the main set's values. The stage list reads out every stage.
-function rowDescription(number, state, set, exercise, units, v, typed) {
+function rowDescription(number, state, set, exercise, v, typed, entry) {
   const parts = [`Set ${number}`, state];
   if (typed) parts.push(SET_TYPE_NAMES[set.type].toLowerCase(), `${typed.stages.length} stages`);
   const { kind } = exercise;
-  if (kind === 'weighted') parts.push(v.weight.blank ? 'no weight' : v.weight.spoken);
+  if (kind === 'weighted' && !entry.noWeight) parts.push(v.weight.blank ? 'no weight' : v.weight.spoken);
   if (kind === 'weighted' || kind === 'bodyweight') {
     parts.push(state === 'missed' ? `${set.reps ?? 0} of ${set.target?.reps} reps` : v.reps.spoken);
   }
@@ -431,11 +435,11 @@ function rowDescription(number, state, set, exercise, units, v, typed) {
 
 // ── Collapsed exercise ──────────────────────────────────────────────
 
-// The weight, then a chip per set (done, missed with ↓, or skipped).
+// The weight (if it's tracked), then a chip per set (done, missed with ↓, or skipped).
 function collapsedRow(entry, exercise, ctx) {
   const { kind } = exercise;
   const first = entry.sets[0];
-  const weight = first && kind !== 'cardio' ? displayWeight(first.weight, first.unit ?? ctx.units, ctx.units) : null;
+  const weight = first && kind !== 'cardio' && !entry.noWeight ? displayWeight(first.weight, first.unit ?? ctx.units, ctx.units) : null;
   const showWeight = weight !== null && (kind === 'weighted' || weight > 0);
   return h('div', { class: 'ex-sets' },
     showWeight && h('span', { class: 'ex-sets__weight' },

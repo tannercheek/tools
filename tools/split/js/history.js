@@ -107,6 +107,7 @@ const DISTANCE_WORDS = Object.freeze({ mi: 'miles', km: 'kilometers' });
 // [15]), weights and distances in `units`:
 //   weighted     185 × 5, 5, 4          the same weight
 //                185 × 5 · 175 × 6      a new weight starts a new group
+//                20, 19, 18 reps        the entry doesn't track weight (phase 19)
 //   bodyweight   BW × 8, 8, 7  ·  +20 × 8
 //   timed        0:45, 0:40   (+25 × 0:45 with added weight)
 //   cardio       30:00 · 5 km
@@ -118,7 +119,8 @@ const DISTANCE_WORDS = Object.freeze({ mi: 'miles', km: 'kilometers' });
 //   done set:
 //   chunks: one per set, never to be broken: { sep, text, unit }. sep is
 //           what goes before it ('' first, ', ' in a group, ' · ' between
-//           groups); unit is a distance unit to show after the text, or null
+//           groups); unit is a unit to show after the text (a distance's, or
+//           "reps" at the end of a group with no weight), or null
 //   text:   the whole line, for tests and plain text
 //   spoken: the line for a screen reader: "185 pounds, 5, 5 and 4 reps;
 //           then 175 pounds, 6 reps"
@@ -127,25 +129,28 @@ export function setsLine(entry, kind, units) {
   const sets = entry.sets.filter((set) => set.done);
   if (sets.length === 0) return null;
   const k = ['weighted', 'bodyweight', 'timed', 'cardio'].includes(kind) ? kind : 'weighted';
-  return k === 'cardio' ? cardioLine(sets, units) : groupedLine(sets, k, units);
+  return k === 'cardio' ? cardioLine(sets, units) : groupedLine(sets, k, units, k === 'weighted' && entry.noWeight === true);
 }
 
-function groupedLine(sets, kind, units) {
+function groupedLine(sets, kind, units, noWeight) {
+  const unit = noWeight ? 'reps' : null;
   const chunks = [];
   const spoken = [];
   let group = null;
   for (const set of sets) {
-    const load = loadOf(set, kind, units);
+    const load = noWeight ? { text: null, spoken: null } : loadOf(set, kind, units);
     const value = kind === 'timed' ? timeOf(set.seconds) : repsOf(set.reps);
     const type = TYPED_KINDS.includes(kind) && set.type ? set.type : null;
     const joins = group !== null && !type && !group.type && group.load.text === load.text;
     if (joins) {
-      chunks.push({ sep: ', ', text: value.text, unit: null });
+      // The unit moves to the group's last set.
+      chunks.at(-1).unit = null;
+      chunks.push({ sep: ', ', text: value.text, unit });
       group.values.push(value.spoken);
       continue;
     }
     const head = [type && SET_TYPE_LETTERS[type], load.text !== null && `${load.text} ×`, value.text].filter(Boolean).join(' ');
-    chunks.push({ sep: chunks.length === 0 ? '' : ' · ', text: head, unit: null });
+    chunks.push({ sep: chunks.length === 0 ? '' : ' · ', text: head, unit });
     group = { type, load, values: [value.spoken] };
     spoken.push(group);
   }

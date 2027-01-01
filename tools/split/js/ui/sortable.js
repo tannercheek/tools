@@ -1,7 +1,11 @@
-// Split — drag to reorder (SPEC §3 Plan, DESIGN §8 Plan [16]), after Daily
-// Flow's enableSortable: a grip on each row, the row follows the pointer,
-// the other rows slide out of its way as it passes their middle, and the
-// order is handed over once, on release, and only if it changed.
+// Split — drag to reorder (SPEC §3 Plan, DESIGN §8 Plan [16] [20]), after
+// Daily Flow's enableSortable: a grip on each row, the row follows the
+// pointer, the other rows slide out of its way, and the order is handed over
+// once, on release, and only if it changed.
+//
+// It works on a single column of rows and on a grid of cards. Which one it
+// is, is read from where the rows are when a drag or an arrow key starts;
+// js/reorder.js works out the places. "Row" below means either.
 //
 // Rows are found by data-id, never by index. The helper only reports an
 // order: what it means (reorderRoutines, …) is the caller's business, and
@@ -19,13 +23,28 @@
 // page, the page scrolls so a long list can still be reordered.
 //
 // Keyboard: ArrowUp / ArrowDown on a grip move its row one place and
-// announce "Upper/Lower, 2 of 4". The grip keeps its focus key, so focus
+// announce "Upper/Lower, 2 of 4". In a grid they move it one row, and
+// ArrowLeft / ArrowRight one place. The grip keeps its focus key, so focus
 // comes back to it after the re-render.
 
+import { clampMove, columnCount, movedTo, placeAt, placeForKey, slides } from '../reorder.js';
 import { announce } from './components.js';
 
 const rowsOf = (listEl) => [...listEl.children].filter((li) => li.dataset.id);
 const idsOf = (rows) => rows.map((li) => li.dataset.id);
+
+// Where the rows are at rest, in page coordinates, so scrolling mid-drag
+// doesn't move the places. Rows still sliding home from a cancelled drag
+// jump there first, or they'd be measured on the way.
+function boxesOf(listEl, rows) {
+  listEl.classList.add('sortable--settling');
+  const boxes = rows.map((row) => {
+    const { left, top, width, height } = row.getBoundingClientRect();
+    return { left: left + window.scrollX, top: top + window.scrollY, width, height };
+  });
+  listEl.classList.remove('sortable--settling');
+  return boxes;
+}
 
 // A length token in px (the edge zone and the scroll step come from tokens,
 // never from numbers here).
@@ -35,16 +54,17 @@ function tokenPx(el, name) {
 
 export function sortable(listEl, { handle, onDrop, nameOf = (id) => id } = {}) {
   listEl.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    if (!/^Arrow(Up|Down|Left|Right)$/.test(e.key)) return;
     const grip = e.target.closest(handle);
     const row = grip?.closest('li');
     if (!row || row.parentElement !== listEl) return;
+    const rows = rowsOf(listEl);
+    const from = rows.indexOf(row);
+    const to = placeForKey(e.key, { from, count: rows.length, columns: columnCount(boxesOf(listEl, rows)) });
+    if (to === null) return;
     e.preventDefault();
-    const ids = idsOf(rowsOf(listEl));
-    const from = ids.indexOf(row.dataset.id);
-    const to = from + (e.key === 'ArrowUp' ? -1 : 1);
-    if (to < 0 || to >= ids.length) return;
-    [ids[from], ids[to]] = [ids[to], ids[from]];
+    if (to === from) return;
+    const ids = movedTo(idsOf(rows), from, to);
     announce(`${nameOf(row.dataset.id)}, ${to + 1} of ${ids.length}`);
     onDrop(ids);
   });
@@ -63,20 +83,13 @@ export function sortable(listEl, { handle, onDrop, nameOf = (id) => id } = {}) {
 
 function drag({ e, grip, row, rows, listEl, onDrop }) {
   const from = rows.indexOf(row);
-  // Page coordinates, so scrolling mid-drag doesn't move the targets.
-  const tops = rows.map((r) => r.getBoundingClientRect().top + window.scrollY);
-  const heights = rows.map((r) => r.getBoundingClientRect().height);
-  const mids = tops.map((t, i) => t + heights[i] / 2);
-  const height = heights[from];
-  // The rows are keys, a gap apart: a neighbour moves by the dragged row's
-  // height and that gap, into exactly the place it leaves.
-  const shift = height + (tops[1] - tops[0] - heights[0]);
-  const minDy = tops[0] - tops[from];
-  const maxDy = tops.at(-1) + heights.at(-1) - (tops[from] + height);
+  const boxes = boxesOf(listEl, rows);
+  const startX = e.clientX + window.scrollX;
   const startY = e.clientY + window.scrollY;
+  let lastClientX = e.clientX;
   let lastClientY = e.clientY;
   let to = from;
-  let dyNow = 0;
+  let moved = { dx: 0, dy: 0 };
   let frame = 0;
 
   const edge = tokenPx(listEl, '--tap-min');
@@ -88,20 +101,11 @@ function drag({ e, grip, row, rows, listEl, onDrop }) {
   try { grip.setPointerCapture(e.pointerId); } catch { /* capture is a nicety */ }
 
   function place() {
-    const dy = Math.min(maxDy, Math.max(minDy, lastClientY + window.scrollY - startY));
-    dyNow = dy;
-    row.style.transform = `translateY(${dy}px)`;
-    // A neighbour gives way once the dragged row's leading edge passes its
-    // middle, so the ends are always reachable, whatever the rows' heights.
-    const top = tops[from] + dy;
-    const bottom = top + height;
-    to = from;
-    while (to < rows.length - 1 && bottom > mids[to + 1]) to += 1;
-    while (to > 0 && top < mids[to - 1]) to -= 1;
-    rows.forEach((r, k) => {
-      if (r === row) return;
-      const off = (k > from && k <= to) ? -shift : (k < from && k >= to) ? shift : 0;
-      r.style.transform = off ? `translateY(${off}px)` : '';
+    moved = clampMove(boxes, from, lastClientX + window.scrollX - startX, lastClientY + window.scrollY - startY);
+    row.style.transform = `translate(${moved.dx}px, ${moved.dy}px)`;
+    to = placeAt(boxes, from, moved.dx, moved.dy);
+    slides(boxes, from, to).forEach(({ dx, dy }, k) => {
+      if (k !== from) rows[k].style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : '';
     });
   }
 
@@ -124,6 +128,7 @@ function drag({ e, grip, row, rows, listEl, onDrop }) {
 
   function onMove(ev) {
     if (ev.pointerId !== e.pointerId) return;
+    lastClientX = ev.clientX;
     lastClientY = ev.clientY;
     place();
     if (!frame) frame = requestAnimationFrame(autoScroll);
@@ -142,8 +147,7 @@ function drag({ e, grip, row, rows, listEl, onDrop }) {
       // Put the row in its place without animating, so nothing jumps while
       // the save re-renders the list.
       listEl.classList.add('sortable--settling');
-      const ids = idsOf(rows);
-      ids.splice(to, 0, ...ids.splice(from, 1));
+      const ids = movedTo(idsOf(rows), from, to);
       for (const r of rows) r.style.transform = '';
       const anchor = rows.filter((r) => r !== row)[to] ?? null;
       listEl.insertBefore(row, anchor);
@@ -162,7 +166,7 @@ function drag({ e, grip, row, rows, listEl, onDrop }) {
       row.classList.remove('sortable__row--lifted');
       listEl.classList.remove('sortable--active');
     };
-    if (dyNow === 0) { settle(); return; }
+    if (moved.dx === 0 && moved.dy === 0) { settle(); return; }
     // The row stays lifted until it's back, so it slides over its
     // neighbours, not under them. transitionend can be skipped (a
     // re-render, a hidden tab), so the slide's duration is the backstop.
